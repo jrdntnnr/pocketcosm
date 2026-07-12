@@ -24,8 +24,8 @@
 #X obj 300 80 line~;
 #X obj 20 410 +~;
 #X obj 130 410 +~;
-#X obj 20 440 vd~ pc-memory;
-#X obj 130 440 vd~ pc-memory;
+#X obj 20 440 vd~ pc-memory-l;
+#X obj 130 440 vd~ pc-memory-r;
 #X obj 20 470 *~;
 #X obj 130 470 *~;
 #X obj 20 500 throw~ pc-fx-l;

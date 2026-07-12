@@ -57,7 +57,7 @@ MODE_COLOR = (TEAL, PURPLE, ORANGE, RED, BLUE, GREEN)
 # Per-engine variants (sub-modes). Selecting a variant applies a parameter
 # macro for that engine. Names match the design handoff.
 VARIANT_NAMES = (
-    ("DRIFT", "SHIMMER", "DENSE"),
+    ("GRANULAR", "STRETCH", "SPECTRAL"),
     ("STUTTER", "SCATTER", "CHOP"),
     ("UP", "DOWN", "RANDOM"),
     ("TAPE", "SWELL", "WARP"),
@@ -66,9 +66,9 @@ VARIANT_NAMES = (
 )
 VARIANTS = (
     (
-        {"grain": 320, "texture": 0.70, "density": 0.40, "feedback": 0.70, "space": 0.45, "tone": 100, "pitch": 0, "pitchmix": 0.0},
-        {"grain": 120, "texture": 0.55, "density": 0.75, "feedback": 0.80, "space": 0.60, "tone": 112, "pitch": 12, "pitchmix": 0.4},
-        {"grain": 600, "texture": 0.85, "density": 0.95, "feedback": 0.85, "space": 0.50, "tone": 96, "pitch": 0, "pitchmix": 0.0},
+        {"grain": 180, "delay": 600, "texture": 0.45, "density": 0.55, "feedback": 0.25, "space": 0.20, "tone": 110, "pitch": 0, "pitchmix": 0.0, "mix": 0.55},
+        {"grain": 500, "delay": 900, "texture": 0.55, "density": 0.35, "feedback": 0.30, "space": 0.35, "tone": 108, "pitch": 0, "pitchmix": 0.0, "mix": 0.65},
+        {"grain": 140, "delay": 480, "texture": 0.70, "density": 0.50, "feedback": 0.20, "space": 0.45, "tone": 112, "pitch": 0, "pitchmix": 0.0, "mix": 0.60},
     ),
     (
         {"grain": 90, "density": 0.60, "bpm": 120, "texture": 0.40, "feedback": 0.60, "space": 0.30, "tone": 105},
@@ -135,10 +135,10 @@ PARAM_KEYS = ("grain", "delay", "bpm", "pitch", "pitchmix", "texture",
 
 
 DEFAULTS = {
-    "demo": 1.0, "freeze": 0.0, "bypass": 0.0, "mode": 0.0, "subdivision": 0.5, "reverb_style": 0.0, "midiclock": 0.0,
+    "demo": 1.0, "freeze": 0.0, "bypass": 0.0, "mode": 0.0, "clouds_mode": 0.0, "subdivision": 0.5, "reverb_style": 0.0, "midiclock": 0.0,
     "grain": 220.0, "delay": 480.0, "bpm": 100.0, "pitch": 0.0, "pitchmix": 0.0,
-    "texture": 0.55, "density": 0.5, "onset": 0.5, "tone": 100.0,
-    "feedback": 0.72, "space": 0.35, "mix": 0.75,
+    "texture": 0.55, "density": 0.5, "onset": 0.5, "tone": 110.0,
+    "feedback": 0.45, "space": 0.3, "mix": 0.6,
     "loop_record": 0.0, "loop_play": 0.0, "loop_reverse": 0.0, "loop_route": 0.0,
     "loop_halfspeed": 0.0, "loop_ms": 1000.0, "loop_phase": 0.0,
     "undo_valid": 0.0, "overdub_active": 0.0, "preset_slot": 0.0,
@@ -187,7 +187,7 @@ class PocketcosmUI:
         self.state = dict(DEFAULTS)
         self.page = 0
         self.preset_bank = 0
-        self.sub = [1, 0, 0, 0, 0, 0]  # remembered variant per engine
+        self.sub = [0, 0, 0, 0, 0, 0]  # remembered variant per engine
         self.subdiv = 1  # tempo subdivision index
         self.revstyle = 0  # reverb style index
         self.engine_mem = {}  # per-engine remembered sound params
@@ -354,6 +354,8 @@ class PocketcosmUI:
 
     def apply_variant(self, mode, variant):
         self.set_value("mode", mode)
+        if mode == 0:
+            self.set_value("clouds_mode", (0, 1, 3)[variant])
         for key, value in VARIANTS[mode][variant].items():
             self.set_value(key, value)
         self.sub[mode] = variant

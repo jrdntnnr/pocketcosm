@@ -9,6 +9,7 @@ with a dedicated native Pygame touchscreen interface.
 - Pure Data 0.55 or newer
 - Python 3 and Pygame 2
 - ALSA output
+- CMake, a C++ compiler, and Pure Data development headers
 - Optional class-compliant USB audio interface for live input
 
 The touchscreen interface uses a 1970s instrument-panel visual design. The
@@ -17,8 +18,17 @@ in `fonts/` and loaded relative to the app; no system font install is needed.
 
 ## Installation
 
-Clone the project to `/home/pi/pocketcosm`, then install the included user
-service and desktop launcher:
+Clone the project and its pinned DSP dependencies to `/home/pi/pocketcosm`,
+then build the Mutable Instruments Clouds external:
+
+```sh
+git clone --recursive <repository-url> /home/pi/pocketcosm
+cd /home/pi/pocketcosm
+sudo apt-get install cmake build-essential puredata-dev
+./build-dsp.sh
+```
+
+Then install the included user service and desktop launcher:
 
 ```sh
 mkdir -p ~/.config/systemd/user ~/Desktop
@@ -69,18 +79,38 @@ Controls:
 
 Modes:
 
-- Cloud: overlapping diffuse grains
-- Glitch: tempo-quantized random micro-cuts
-- Arp: sequenced memory taps with resonant pitch coloring
-- Reverse: overlapping backward fragments
+- Cloud: Mutable Instruments Clouds DSP with Granular, Stretch, and Spectral variants
+- Glitch: probabilistic stereo chunk capture and repetition
+- Arp: tempo-sequenced repeat-and-pitch processing
+- Reverse: overlapping backward fragments from stereo rolling memories
+- Multi Delay: rjlib filtered stereo dub delay
+- Micro Loop: rjlib short-chunk capture and repetition
 
-The main effect memory is an always-listening eight-second rolling buffer.
-Freeze stops new input from replacing that memory; the separate phrase looper
-is optional.
+The Cloud engine uses the original open-source Mutable Instruments Clouds DSP
+for stereo granular processing, freeze, pitch, feedback, diffusion, and
+reverb. Reverse retains an always-listening eight-second stereo memory. The
+separate phrase looper is optional.
 
 The PocketTerm hardware exposes playback only. A class-compliant USB audio
-interface is detected automatically at launch and used for live stereo input;
-otherwise enable DEMO.
+interface is detected automatically at launch and used for true-stereo input;
+otherwise enable DEMO. Input trim, sample rate, and audio buffering can be set
+in `config.env`; see `config.env.example`.
+
+## DSP dependencies
+
+- `Mi4Pd/clds~`: Pure Data wrapper around the MIT-licensed Mutable Instruments
+  Clouds DSP. Built locally for the PocketTerm's aarch64 Pi 5.
+- `rjlib`: portable Pure Data effects library. Pocketcosm currently uses its
+  stereo pitch-shifting building blocks.
+
+Both dependencies are pinned as Git submodules. Run `git submodule update
+--init --recursive` followed by `./build-dsp.sh` after a fresh checkout.
+
+Run the non-hardware regression checks with:
+
+```sh
+./tests/check.sh
+```
 
 Phrase looper:
 

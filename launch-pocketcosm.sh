@@ -7,8 +7,17 @@ if [ -f "$project_dir/config.env" ]; then
   source "$project_dir/config.env"
 fi
 
+clouds_external="$project_dir/build/mi4pd/release/lib/clds~.pd_linux"
+if [ ! -f "$clouds_external" ]; then
+  printf 'Pocketcosm: Clouds DSP is not built; run %s/build-dsp.sh\n' "$project_dir" >&2
+  exit 1
+fi
+
 pd_output_device=${POCKETCOSM_OUTPUT_DEVICE:-1}
 pd_midi_device=${POCKETCOSM_MIDI_DEVICE:-1}
+audio_buffer_ms=${POCKETCOSM_AUDIO_BUFFER_MS:-80}
+sample_rate=${POCKETCOSM_SAMPLE_RATE:-48000}
+input_gain=${POCKETCOSM_INPUT_GAIN:-0.8}
 input_args="-noadc"
 has_capture=0
 
@@ -47,6 +56,20 @@ cleanup() {
   if [ -n "${pd_pid:-}" ]; then
     kill "$pd_pid" 2>/dev/null || true
   fi
+  for _ in $(seq 1 20); do
+    ui_alive=0
+    pd_alive=0
+    [ -n "${ui_pid:-}" ] && kill -0 "$ui_pid" 2>/dev/null && ui_alive=1
+    [ -n "${pd_pid:-}" ] && kill -0 "$pd_pid" 2>/dev/null && pd_alive=1
+    [ "$ui_alive" -eq 0 ] && [ "$pd_alive" -eq 0 ] && break
+    sleep 0.1
+  done
+  if [ -n "${ui_pid:-}" ] && kill -0 "$ui_pid" 2>/dev/null; then
+    kill -KILL "$ui_pid" 2>/dev/null || true
+  fi
+  if [ -n "${pd_pid:-}" ] && kill -0 "$pd_pid" 2>/dev/null; then
+    kill -KILL "$pd_pid" 2>/dev/null || true
+  fi
   wait "${ui_pid:-}" 2>/dev/null || true
   wait "${pd_pid:-}" 2>/dev/null || true
 }
@@ -65,8 +88,11 @@ trap on_term INT TERM
   $input_args \
   -alsamidi \
   -mididev "$pd_midi_device" \
-  -audiobuf 80 \
+  -r "$sample_rate" \
+  -audiobuf "$audio_buffer_ms" \
   -blocksize 128 \
+  -path "$project_dir/build/mi4pd/release/lib" \
+  -path "$project_dir/third_party/rjlib/rj" \
   -path /home/pi/pocketcosm \
   -open /home/pi/pocketcosm/pocketcosm-engine.pd &
 pd_pid=$!
@@ -80,6 +106,7 @@ fi
 if [ "$has_capture" -eq 1 ]; then
   printf 'set demo 0;\n' | /usr/bin/pdsend 9001 localhost udp >/dev/null 2>&1 || true
 fi
+printf 'set input_gain %s;\n' "$input_gain" | /usr/bin/pdsend 9001 localhost udp >/dev/null 2>&1 || true
 
 /usr/bin/python3 /home/pi/pocketcosm/pocketcosm-ui.py &
 ui_pid=$!
