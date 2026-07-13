@@ -55,8 +55,10 @@ Interface:
 - Edit: 16 presets (A/B banks) and detailed sound controls. Tapping a preset
   number recalls it immediately; LOAD reloads the selected slot and SAVE
   overwrites it.
-- Levels: H1n input gain, post-effect output trim, final system volume, mute,
-  and unity reset
+- Levels: H1n input gain, post-effect output trim, final system volume,
+  independent SOURCE/LOOP monitor mutes, master mute, and unity reset. Muting
+  SOURCE or LOOP removes only its direct monitor path; it can still feed the
+  active effect, allowing wet-output-only monitoring.
 - Tap the bottom navigation bar or press Tab to change pages
 - Tap the EXIT button in the top-right corner to close Pocketcosm
 - Press F10 to close Pocketcosm

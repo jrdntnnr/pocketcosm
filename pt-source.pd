@@ -50,6 +50,8 @@
 #X obj 300 140 +~;
 #X obj 300 170 *~ 0.5;
 #X obj 300 200 s~ pc-input;
+#X obj 500 200 s~ pc-source-l;
+#X obj 620 200 s~ pc-source-r;
 #X connect 0 0 1 0;
 #X connect 0 1 3 0;
 #X connect 1 0 2 0;
@@ -85,6 +87,8 @@
 #X connect 47 0 24 1;
 #X connect 48 0 49 0;
 #X connect 49 0 50 0;
+#X connect 20 0 51 0;
+#X connect 21 0 52 0;
 #X connect 24 0 25 0;
 #X connect 25 0 26 0;
 #X connect 46 0 31 0;

@@ -145,6 +145,7 @@ DEFAULTS = {
     "variant": 0.0, "clouds_mode": 0.0, "subdivision": 0.5,
     "reverb_style": 0.0, "midiclock": 0.0,
     "input_gain": 0.8, "output_gain": 1.0, "master_volume": 1.0,
+    "source_monitor": 1.0, "loop_monitor": 1.0,
     "grain": 220.0, "delay": 480.0, "bpm": 100.0, "pitch": 0.0, "pitchmix": 0.0,
     "texture": 0.55, "density": 0.5, "onset": 0.5, "tone": 110.0,
     "feedback": 0.45, "space": 0.3, "mix": 0.6,
@@ -633,8 +634,11 @@ class PocketcosmUI:
     def levels_layout(self):
         L = {}
         L["faders"] = [pygame.Rect(18, 105 + i * 88, 604, 58) for i in range(3)]
-        L["unity"] = pygame.Rect(18, 375, 287, 42)
-        L["mute"] = pygame.Rect(320, 375, 302, 42)
+        bw, gap = 143, 10
+        L["source"] = pygame.Rect(18, 375, bw, 42)
+        L["loop"] = pygame.Rect(18 + bw + gap, 375, bw, 42)
+        L["unity"] = pygame.Rect(18 + 2 * (bw + gap), 375, bw, 42)
+        L["mute"] = pygame.Rect(18 + 3 * (bw + gap), 375, bw, 42)
         return L
 
     # ============ PAGES ======================================================
@@ -752,10 +756,16 @@ class PocketcosmUI:
         for r, spec in zip(L["faders"], LEVEL_SLIDERS):
             self.fader(r, spec[4], self.state[spec[0]], spec[2], spec[3],
                        spec[1], spec[5], spec[6])
-        self.lamp(L["unity"], BLUE, "off", "RESET TO UNITY", 15, radius=7)
+        source_muted = self.state["source_monitor"] < 0.5
+        loop_muted = self.state["loop_monitor"] < 0.5
+        self.lamp(L["source"], RED, "on" if source_muted else "off", "SOURCE", 13,
+                  radius=7, sublabel="MUTED" if source_muted else "MONITOR")
+        self.lamp(L["loop"], RED, "on" if loop_muted else "off", "LOOP", 13,
+                  radius=7, sublabel="MUTED" if loop_muted else "MONITOR")
+        self.lamp(L["unity"], BLUE, "off", "UNITY", 14, radius=7)
         muted = self.state["master_volume"] <= 0.001
         self.lamp(L["mute"], RED, "on" if muted else "off",
-                  "UNMUTE" if muted else "MUTE", 16, radius=7)
+                  "UNMUTE" if muted else "MASTER MUTE", 13, radius=7)
 
     def draw(self):
         self.screen.blit(self.faceplate, (0, 0))
@@ -895,9 +905,14 @@ class PocketcosmUI:
                     self.drag = ("fader", r, spec)
                     self._fader_value(r, spec, pos[0])
                     return
-            if L["unity"].collidepoint(pos):
+            if L["source"].collidepoint(pos):
+                self.toggle("source_monitor")
+            elif L["loop"].collidepoint(pos):
+                self.toggle("loop_monitor")
+            elif L["unity"].collidepoint(pos):
                 for key, value in (("input_gain", 1.0), ("output_gain", 1.0),
-                                   ("master_volume", 1.0)):
+                                   ("master_volume", 1.0), ("source_monitor", 1.0),
+                                   ("loop_monitor", 1.0)):
                     self.set_value(key, value)
                 self.unmuted_master = 1.0
             elif L["mute"].collidepoint(pos):

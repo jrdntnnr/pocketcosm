@@ -159,6 +159,8 @@
 #X obj 560 480 *~;
 #X obj 420 510 s~ pc-loop-pre-l;
 #X obj 560 510 s~ pc-loop-pre-r;
+#X obj 700 450 s~ pc-loop-monitor-l;
+#X obj 700 480 s~ pc-loop-monitor-r;
 #X connect 2 0 9 0;
 #X connect 3 0 10 0;
 #X connect 4 0 5 0;
@@ -330,3 +332,5 @@
 #X connect 155 0 159 0;
 #X connect 156 0 45 0;
 #X connect 157 0 48 0;
+#X connect 44 0 160 0;
+#X connect 47 0 161 0;
