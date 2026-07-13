@@ -1,0 +1,19 @@
+#!/bin/bash
+set -eu
+
+project_dir="$(cd "$(dirname "$0")/.." && pwd)"
+loop_file="$project_dir/loops/slot-999.wav"
+log="$(mktemp -t pocketcosm-loop-persistence.XXXXXX.log)"
+trap 'rm -f "$log" "$loop_file"' EXIT
+
+rm -f "$loop_file"
+pd -nogui -noaudio -stderr \
+  -path "$project_dir" \
+  -open "$project_dir/tests/loop-persistence.pd" \
+  >"$log" 2>&1
+
+test -s "$loop_file"
+grep -q '^persist-left: 0.25' "$log"
+grep -q '^persist-right: -0.5' "$log"
+
+printf 'Loop persistence behavior test passed\n'

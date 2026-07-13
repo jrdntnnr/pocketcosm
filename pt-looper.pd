@@ -182,6 +182,11 @@
 #X obj 300 450 +~;
 #X obj 300 480 tabwrite~ pc-loop-a-r;
 #X obj 450 480 tabwrite~ pc-loop-b-r;
+#X obj 1040 270 r pc-loop-finish;
+#X msg 1040 300 1;
+#X obj 1040 330 s pc-loop-valid;
+#X obj 1140 270 r pc-loop-clear;
+#X msg 1140 300 0;
 #X connect 2 0 9 0;
 #X connect 3 0 10 0;
 #X connect 4 0 5 0;
@@ -386,3 +391,7 @@
 #X connect 179 0 180 1;
 #X connect 180 0 181 0;
 #X connect 180 0 182 0;
+#X connect 183 0 184 0;
+#X connect 184 0 185 0;
+#X connect 186 0 187 0;
+#X connect 187 0 185 0;

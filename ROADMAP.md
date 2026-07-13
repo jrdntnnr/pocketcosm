@@ -50,6 +50,11 @@ tests over feature-count comparisons.
 
 ## Performance workflow roadmap
 
+Pocketcosm is an effect instrument/pedal, not a dry signal with decorative
+processing. The final bus, presets, and looper should therefore make the
+transformed return dominant by default while retaining deliberate dry-input,
+direct-loop, and true-bypass controls.
+
 ### Phase 1: quantized phrase looping (in progress)
 
 - [x] FREE, BEAT, and BAR boundaries for record, stop, and overdub
@@ -57,12 +62,12 @@ tests over feature-count comparisons.
 - [ ] Keep reverse and half-speed transitions phase-aligned
 - [x] Show armed state and clock position clearly on the Loop page
 
-### Phase 2: loops stored with presets
+### Phase 2: loops stored with presets (complete)
 
-- Save the active stereo loop alongside each of the 16 preset slots
-- Restore loop audio, length, routing, tempo, and modulation on recall
-- Validate missing/corrupt loop files without breaking preset recall
-- Minimize audio interruption while writing long loops to storage
+- [x] Save the active stereo loop alongside each of the 16 preset slots
+- [x] Restore loop audio, length, routing, tempo, and modulation on recall
+- [x] Validate missing/corrupt loop files without breaking preset recall
+- [x] Ramp the final bus around synchronous disk reads and writes
 
 ### Phase 3: onset-driven Granules
 

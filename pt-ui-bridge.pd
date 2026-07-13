@@ -144,6 +144,8 @@
 #X obj 1200 635 pt-ui-send loop_bars pc-loop-bars;
 #X obj 1200 660 pt-ui-send loop_armed pc-loop-armed;
 #X obj 1200 585 pt-ui-send beat_step pc-beat-step;
+#X obj 1100 760 pt-ui-send loop_valid pc-loop-valid;
+#X obj 1200 760 pt-ui-send persistence_busy pc-persistence-busy;
 #X connect 0 0 1 0;
 #X connect 1 0 2 0;
 #X connect 1 1 66 0;

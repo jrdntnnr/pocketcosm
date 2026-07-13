@@ -17,3 +17,4 @@
 #X obj 280 125 pt-pattern-clock;
 #X obj 280 160 pt-hold;
 #X obj 280 195 pt-loop-quantize;
+#X obj 390 20 pt-loop-persistence;

@@ -112,7 +112,7 @@ PERFORM_SLIDERS = (
     ("delay", "MEMORY", 20, 1000, BLUE, "ms", "log"),
     ("feedback", "FEEDBACK", 0, 0.97, ORANGE, "%", "lin"),
     ("space", "SPACE", 0, 1, PURPLE, "%", "lin"),
-    ("mix", "DRY / WET", 0, 1, GREEN, "%", "lin"),
+    ("mix", "EFFECT FOCUS", 0, 1, GREEN, "%", "lin"),
 )
 EDIT_SLIDERS = (
     ("grain", "GRAIN", 40, 1000, TEAL, "ms", "log"),
@@ -158,10 +158,11 @@ DEFAULTS = {
     "mod_depth": 0.0, "mod_rate": 0.3,
     "grain": 220.0, "delay": 480.0, "bpm": 100.0, "pitch": 0.0, "pitchmix": 0.0,
     "texture": 0.55, "density": 0.5, "onset": 0.5, "tone": 110.0,
-    "feedback": 0.45, "space": 0.3, "mix": 0.6,
+    "feedback": 0.45, "space": 0.3, "mix": 0.82,
     "loop_record": 0.0, "loop_play": 0.0, "loop_reverse": 0.0, "loop_route": 0.0,
     "loop_halfspeed": 0.0, "loop_ms": 1000.0, "loop_phase": 0.0,
     "loop_quantize": 0.0, "loop_bars": 0.0, "loop_armed": 0.0,
+    "loop_valid": 0.0, "persistence_busy": 0.0,
     "undo_valid": 0.0, "overdub_active": 0.0, "preset_slot": 0.0,
     "pattern_step": 0.0, "beat_step": 0.0,
     "inmeter": -100.0, "outmeter": -100.0, "clip": 0.0,
@@ -711,6 +712,8 @@ class PocketcosmUI:
         armed = self.state["loop_armed"] >= 0.5
         playing = self.state["loop_play"] >= 0.5 and not rec
         self.text("PHRASE LOOP", (18, 82), "display", 20, (42, 34, 24), "midleft", (255, 255, 255))
+        if self.state["loop_valid"] >= 0.5:
+            self.text("IN MEMORY", (176, 82), "mono", 11, TEAL, "midleft")
         secs = self.state["loop_ms"] / 1000.0
         self.led(f"{secs:05.1f} SEC", (622, 82), 16, "midright")
         beat = int(self.state["beat_step"]) % 4
@@ -787,7 +790,9 @@ class PocketcosmUI:
             elif i == 9:
                 self.lamp(r, GREEN, "on" if self.is_flash("preset_recall") else "off", "LOAD", 15)
             else:
-                self.lamp(r, ORANGE, "on" if self.is_flash("preset_save") else "off", "SAVE", 15)
+                busy = self.state["persistence_busy"] >= 0.5
+                self.lamp(r, ORANGE, "on" if (busy or self.is_flash("preset_save")) else "off",
+                          "WRITING" if busy else "SAVE", 12 if busy else 15)
         for r, (k, label, lo, hi, c, unit, curve) in zip(L["params"], EDIT_SLIDERS):
             self.fader(r, c, self.state[k], lo, hi, label, unit, curve)
         self.lamp(L["demo"], GREEN, "on" if self.state["demo"] >= 0.5 else "off", "DEMO INPUT", 14, radius=8)
@@ -806,9 +811,9 @@ class PocketcosmUI:
                        spec[1], spec[5], spec[6])
         source_muted = self.state["source_monitor"] < 0.5
         loop_muted = self.state["loop_monitor"] < 0.5
-        self.lamp(L["source"], RED, "on" if source_muted else "off", "SOURCE", 13,
+        self.lamp(L["source"], RED, "on" if source_muted else "off", "DRY INPUT", 12,
                   radius=7, sublabel="MUTED" if source_muted else "MONITOR")
-        self.lamp(L["loop"], RED, "on" if loop_muted else "off", "LOOP", 13,
+        self.lamp(L["loop"], RED, "on" if loop_muted else "off", "DIRECT LOOP", 11,
                   radius=7, sublabel="MUTED" if loop_muted else "MONITOR")
         self.lamp(L["unity"], BLUE, "off", "UNITY", 14, radius=7)
         muted = self.state["master_volume"] <= 0.001
