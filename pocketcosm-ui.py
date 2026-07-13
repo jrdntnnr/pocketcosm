@@ -57,7 +57,7 @@ MODE_COLOR = (TEAL, PURPLE, ORANGE, RED, BLUE, GREEN)
 # Per-engine variants (sub-modes). Selecting a variant applies a parameter
 # macro for that engine. Names match the design handoff.
 VARIANT_NAMES = (
-    ("GRANULAR", "STRETCH", "SPECTRAL"),
+    ("HAZE", "TUNNEL", "STRUM"),
     ("BLOCKS", "INTERRUPT", "CHOP"),
     ("UP", "DOWN", "RANDOM"),
     ("TAPE", "SWELL", "WARP"),
@@ -66,9 +66,9 @@ VARIANT_NAMES = (
 )
 VARIANTS = (
     (
-        {"grain": 180, "delay": 600, "texture": 0.45, "density": 0.55, "feedback": 0.25, "space": 0.20, "tone": 110, "pitch": 0, "pitchmix": 0.0, "mix": 0.55},
-        {"grain": 500, "delay": 900, "texture": 0.55, "density": 0.35, "feedback": 0.30, "space": 0.35, "tone": 108, "pitch": 0, "pitchmix": 0.0, "mix": 0.65},
-        {"grain": 140, "delay": 480, "texture": 0.70, "density": 0.50, "feedback": 0.20, "space": 0.45, "tone": 112, "pitch": 0, "pitchmix": 0.0, "mix": 0.60},
+        {"grain": 240, "delay": 520, "texture": 0.68, "density": 0.52, "onset": 0.62, "feedback": 0.48, "space": 0.55, "tone": 106, "pitch": 0, "pitchmix": 0.0, "mix": 0.84},
+        {"grain": 720, "delay": 900, "texture": 0.76, "density": 0.64, "onset": 0.52, "feedback": 0.70, "space": 0.72, "tone": 96, "pitch": -12, "pitchmix": 0.0, "mix": 0.91},
+        {"grain": 105, "delay": 420, "texture": 0.46, "density": 0.72, "onset": 0.72, "feedback": 0.42, "space": 0.38, "tone": 110, "pitch": 0, "pitchmix": 0.0, "mix": 0.88},
     ),
     (
         {"grain": 90, "density": 0.60, "bpm": 120, "texture": 0.40, "feedback": 0.60, "space": 0.30, "tone": 105},
@@ -164,7 +164,7 @@ DEFAULTS = {
     "loop_quantize": 0.0, "loop_bars": 0.0, "loop_armed": 0.0,
     "loop_valid": 0.0, "persistence_busy": 0.0,
     "undo_valid": 0.0, "overdub_active": 0.0, "preset_slot": 0.0,
-    "pattern_step": 0.0, "beat_step": 0.0,
+    "pattern_step": 0.0, "beat_step": 0.0, "granule_chain": 0.0,
     "inmeter": -100.0, "outmeter": -100.0, "clip": 0.0,
 }
 
@@ -372,7 +372,9 @@ class PocketcosmUI:
                     value = float(parts[1])
                 except ValueError:
                     continue
-                if key != "hit":
+                if key in ("hit", "granule_hit"):
+                    self.flash(key)
+                else:
                     self.state[key] = value
                     self.previous[key] = value
                     if key in ("mode", "variant"):
@@ -392,7 +394,7 @@ class PocketcosmUI:
         self.set_value("mode", mode)
         self.set_value("variant", variant)
         if mode == 0:
-            self.set_value("clouds_mode", (0, 1, 3)[variant])
+            self.set_value("clouds_mode", (0, 1, 0)[variant])
         for key, value in VARIANTS[mode][variant].items():
             self.set_value(key, value)
         self.sub[mode] = variant
@@ -679,7 +681,15 @@ class PocketcosmUI:
         for i, r in enumerate(L["subs"]):
             on = self.sub[mode] == i
             self.lamp(r, color, "on" if on else "off", VARIANT_NAMES[mode][i], 12, radius=5)
-        if mode in (1, 2, 4, 5):
+        if mode == 0:
+            chain = max(0, min(8, int(self.state["granule_chain"])))
+            firing = self.is_flash("granule_hit")
+            for i in range(8):
+                x = 28 + round(i * 306 / 7)
+                active = i < chain
+                pygame.draw.circle(self.screen, color if (active or firing) else (173, 158, 122),
+                                   (x, 153), 4 if (firing and i == chain % 8) else 2)
+        elif mode in (1, 2, 4, 5):
             step = int(self.state["pattern_step"]) % 16
             for i in range(16):
                 x = 20 + round(i * 322 / 15)

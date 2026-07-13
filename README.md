@@ -90,7 +90,8 @@ Controls:
 
 Modes:
 
-- Cloud: Mutable Instruments Clouds DSP with Granular, Stretch, and Spectral variants
+- Cloud: onset-driven HAZE attack clouds, TUNNEL drone cycles, and STRUM
+  replay chains, built on Mutable Instruments Clouds DSP
 - Glitch: BLOCKS, probabilistic INTERRUPT, and syncopated CHOP patterns
 - Arp: ascending, descending, or randomized repeat-and-pitch sequences
 - Reverse: TAPE, slow SWELL, and faster WARP fragment motion
@@ -99,7 +100,9 @@ Modes:
 
 The Cloud engine uses the original open-source Mutable Instruments Clouds DSP
 for stereo granular processing, freeze, pitch, feedback, diffusion, and
-reverb. Reverse retains an always-listening eight-second stereo memory. The
+reverb. Density controls event activity/chain length and Texture controls
+position drift and ordering in its onset-driven behaviors. Reverse retains an
+always-listening eight-second stereo memory. The
 separate phrase looper is optional. Rhythmic effects share one
 tempo/subdivision clock so changing engines does not restart their phase.
 HOLD uses Clouds' native freeze in Cloud mode and a sustained micro-sampler in

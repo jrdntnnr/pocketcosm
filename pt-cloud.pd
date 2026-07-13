@@ -32,11 +32,8 @@
 #X msg 330 240 reverb \$1;
 #X obj 500 180 r pc-clouds-mode;
 #X msg 500 210 mode \$1;
-#X obj 650 180 r pc-onset;
-#X obj 650 210 t b b;
-#X msg 650 240 trig 1;
-#X obj 730 240 delay 20;
-#X msg 730 270 trig 0;
+#X obj 650 180 r pc-cloud-event;
+#X obj 650 210 pt-cloud-events;
 #X obj 20 300 loadbang;
 #X msg 20 330 mix 1 \, spread 0.85 \, bypass 0 \, mode 0;
 #X connect 0 0 2 0;
@@ -72,11 +69,6 @@
 #X connect 30 0 2 0;
 #X connect 31 0 32 0;
 #X connect 32 0 2 0;
-#X connect 33 0 34 0;
-#X connect 34 0 35 0;
-#X connect 34 1 36 0;
-#X connect 35 0 2 0;
-#X connect 36 0 37 0;
-#X connect 37 0 2 0;
-#X connect 38 0 39 0;
-#X connect 39 0 2 0;
+#X connect 33 0 2 0;
+#X connect 35 0 36 0;
+#X connect 36 0 2 0;

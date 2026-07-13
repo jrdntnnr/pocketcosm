@@ -28,6 +28,8 @@ tests over feature-count comparisons.
 - Added separate source/loop monitor mutes and gain staging controls
 - Converted phrase-loop recording, overdubbing, playback, and undo to true stereo
 - Added adjustable pitch-LFO depth/rate with touch controls and preset storage
+- Replaced the Cloud parameter variants with onset-driven HAZE, TUNNEL, and
+  STRUM performance behaviors
 
 ## Next hardware session
 
@@ -41,8 +43,6 @@ tests over feature-count comparisons.
 ## Remaining engineering work
 
 - Add rendered-audio regression fixtures and threshold checks.
-- Add more onset-driven Granules behavior inspired by note-chain and wash
-  workflows, without presenting Pocketcosm as a hardware clone.
 - Add rendered stereo fixtures that verify looper channel separation and
   preset modulation values in CI.
 - Add an input calibration screen with peak hold.
@@ -69,12 +69,12 @@ direct-loop, and true-bypass controls.
 - [x] Validate missing/corrupt loop files without breaking preset recall
 - [x] Ramp the final bus around synchronous disk reads and writes
 
-### Phase 3: onset-driven Granules
+### Phase 3: onset-driven Granules (complete)
 
-- HAZE-style evolving clouds built from recent attacks
-- TUNNEL-style cyclical drone fragments
-- STRUM-style chains that rhythmically replay recent note onsets
-- Map Density to event activity and Texture to ordering/variation
+- [x] HAZE-style evolving clouds built from recent attacks
+- [x] TUNNEL-style cyclical drone fragments
+- [x] STRUM-style chains that rhythmically replay recent note onsets
+- [x] Map Density to event activity and Texture to ordering/variation
 
 ### Phase 4: calibration and regression
 

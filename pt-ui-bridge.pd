@@ -146,6 +146,8 @@
 #X obj 1200 585 pt-ui-send beat_step pc-beat-step;
 #X obj 1100 760 pt-ui-send loop_valid pc-loop-valid;
 #X obj 1200 760 pt-ui-send persistence_busy pc-persistence-busy;
+#X obj 1100 785 pt-ui-bang granule_hit pc-cloud-granule;
+#X obj 1200 785 pt-ui-send granule_chain pc-cloud-chain;
 #X connect 0 0 1 0;
 #X connect 1 0 2 0;
 #X connect 1 1 66 0;

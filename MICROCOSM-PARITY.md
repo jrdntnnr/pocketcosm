@@ -16,7 +16,8 @@ phrase looper while replacing the weakest home-grown processing:
   DSP through Mi4Pd's `clds~` external.
 - Input remains stereo through the main effects path.
 - The former 14x wet-bus boost and repeated hard clipping are removed.
-- Dry/wet uses equal-power gain curves and the output uses soft saturation.
+- The EFFECT FOCUS taper is deliberately effect-forward and the output uses
+  soft saturation.
 - The global pitch voice uses rjlib's established pitch-shift abstraction.
 
 ## Still to validate or improve
