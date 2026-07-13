@@ -24,14 +24,14 @@
 #X obj 1170 140 r pc-mix;
 #X obj 250 170 r pc-subdivision;
 #X obj 360 170 r pc-reverb-style;
-#X obj 180 210 pack f f f f f f f f f f f f f f f f f;
+#X obj 180 210 pack f f f f f f f f f f f f f f f f f f f;
 #X obj 180 240 t b l;
 #X obj 280 270 text set pc-presets;
 #X msg 180 270 write /home/pi/pocketcosm/presets.txt;
 #X obj 20 160 r pc-preset-recall;
 #X obj 20 190 f 0;
 #X obj 20 220 text get pc-presets;
-#X obj 20 250 unpack f f f f f f f f f f f f f f f f f;
+#X obj 20 250 unpack f f f f f f f f f f f f f f f f f f f;
 #X obj 20 290 t f f;
 #X obj 85 290 t f f;
 #X obj 150 290 t f f;
@@ -84,6 +84,14 @@
 #X obj 1060 340 s pc-reverb-style-r;
 #X obj 1060 370 s pc-reverb-style;
 #X obj 180 115 r pc-mode;
+#X obj 470 170 r pc-mod-depth;
+#X obj 580 170 r pc-mod-rate;
+#X obj 1125 290 t f f;
+#X obj 1190 290 t f f;
+#X obj 1125 340 s pc-mod-depth-r;
+#X obj 1125 370 s pc-mod-depth;
+#X obj 1190 340 s pc-mod-rate-r;
+#X obj 1190 370 s pc-mod-rate;
 #X connect 1 0 2 0;
 #X connect 1 0 3 0;
 #X connect 2 0 0 0;
@@ -109,6 +117,8 @@
 #X connect 22 0 25 14;
 #X connect 23 0 25 15;
 #X connect 24 0 25 16;
+#X connect 85 0 25 17;
+#X connect 86 0 25 18;
 #X connect 25 0 26 0;
 #X connect 26 0 28 0;
 #X connect 26 1 27 0;
@@ -133,6 +143,8 @@
 #X connect 32 14 47 0;
 #X connect 32 15 48 0;
 #X connect 32 16 49 0;
+#X connect 32 17 87 0;
+#X connect 32 18 88 0;
 #X connect 33 0 50 0;
 #X connect 33 1 51 0;
 #X connect 34 0 52 0;
@@ -168,3 +180,7 @@
 #X connect 49 0 82 0;
 #X connect 49 1 83 0;
 #X connect 84 0 8 1;
+#X connect 87 0 89 0;
+#X connect 87 1 90 0;
+#X connect 88 0 91 0;
+#X connect 88 1 92 0;

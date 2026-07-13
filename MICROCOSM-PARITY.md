@@ -26,7 +26,7 @@ phrase looper while replacing the weakest home-grown processing:
 - Further listening-led refinement of the new clocked Glitch, Arp, Reverse,
   Multi Delay, and Micro Loop patterns
 - Automated rendered-audio tests for level, clipping, stereo, and latency
-- Conversion of the phrase looper's mono capture/undo core to true stereo
+- Hardware listening validation of the new true-stereo looper and pitch LFO
 
 Feature counts are not a useful quality metric here. New claims should be
 based on repeatable recordings and direct hardware listening tests.

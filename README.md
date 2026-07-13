@@ -56,6 +56,8 @@ Interface:
 - Edit: 16 presets (A/B banks) and detailed sound controls. Tapping a preset
   number recalls it immediately; LOAD reloads the selected slot and SAVE
   overwrites it.
+- Mod: independent base pitch, shifted-voice blend, LFO depth, and LFO rate,
+  with OFF, SUBTLE, and WIDE shortcuts
 - Levels: H1n input gain, post-effect output trim, final system volume,
   independent SOURCE/LOOP monitor mutes, master mute, and unity reset. Muting
   SOURCE or LOOP removes only its direct monitor path; it can still feed the
@@ -127,6 +129,7 @@ Run the non-hardware regression checks with:
 Phrase looper:
 
 - Up to 60 seconds
+- True-stereo PRE/POST-FX recording and playback with two stereo undo banks
 - Record, overdub, play, undo, reverse, half-speed, fade, and clear
 - PRE FX records the input and feeds loop playback through the active engine;
   POST FX records the effected signal and plays that printed result directly

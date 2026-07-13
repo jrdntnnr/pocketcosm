@@ -1,7 +1,7 @@
 #N canvas 20 20 1240 820 10;
 #X obj 20 20 netreceive -u 9001;
 #X obj 20 50 route set action sync;
-#X obj 20 85 route demo freeze bypass mode grain delay bpm pitch pitchmix texture density onset tone feedback space mix loop_record loop_play loop_reverse loop_route preset_slot loop_halfspeed subdivision reverb_style midiclock clouds_mode input_gain output_gain master_volume variant source_monitor loop_monitor;
+#X obj 20 85 route demo freeze bypass mode grain delay bpm pitch pitchmix texture density onset tone feedback space mix loop_record loop_play loop_reverse loop_route preset_slot loop_halfspeed subdivision reverb_style midiclock clouds_mode input_gain output_gain master_volume variant source_monitor loop_monitor mod_depth mod_rate;
 #X obj 20 130 t f f;
 #X obj 20 160 s pc-demo;
 #X obj 85 160 s pc-demo-r;
@@ -132,6 +132,10 @@
 #X obj 1100 710 pt-ui-send source_monitor pc-source-monitor;
 #X obj 1100 735 pt-ui-send loop_monitor pc-loop-monitor;
 #X obj 1200 735 pt-ui-send pattern_step pc-pattern-step;
+#X obj 980 380 s pc-mod-depth;
+#X obj 980 405 s pc-mod-rate;
+#X obj 1200 685 pt-ui-send mod_depth pc-mod-depth;
+#X obj 1200 710 pt-ui-send mod_rate pc-mod-rate;
 #X connect 0 0 1 0;
 #X connect 1 0 2 0;
 #X connect 1 1 66 0;
@@ -225,3 +229,5 @@
 #X connect 2 29 123 0;
 #X connect 2 30 128 0;
 #X connect 2 31 129 0;
+#X connect 2 32 133 0;
+#X connect 2 33 134 0;

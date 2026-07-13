@@ -26,6 +26,8 @@ tests over feature-count comparisons.
 - Made Hold capture and sustain non-Cloud engines as well as Clouds
 - Routed PRE FX phrase loops through the active engine
 - Added separate source/loop monitor mutes and gain staging controls
+- Converted phrase-loop recording, overdubbing, playback, and undo to true stereo
+- Added adjustable pitch-LFO depth/rate with touch controls and preset storage
 
 ## Next hardware session
 
@@ -40,12 +42,10 @@ tests over feature-count comparisons.
 
 - Add rendered-audio regression fixtures and threshold checks.
 - Persist the selected Clouds playback mode in preset files.
-- Convert the phrase looper from mono-with-stereo-spread to true-stereo
-  recording while preserving its two-bank undo system.
 - Add more onset-driven Granules behavior inspired by note-chain and wash
   workflows, without presenting Pocketcosm as a hardware clone.
-- Add adjustable LFO pitch modulation depth/rate rather than only a static
-  shifted voice.
+- Add rendered stereo fixtures that verify looper channel separation and
+  preset modulation values in CI.
 - Add an input calibration screen with peak hold.
 - Evaluate a global rjlib plate-reverb option against Clouds' internal reverb.
 

@@ -9,5 +9,5 @@ bash -n build-dsp.sh launch-pocketcosm.sh restore-desktop-audio.sh \
 python3 -m py_compile pocketcosm-ui.py
 git diff --check
 test "$(wc -l < presets.txt)" -eq 16
-awk 'NF != 17 { exit 1 }' presets.txt
+awk 'NF != 19 { exit 1 }' presets.txt
 tests/pd-load.sh
