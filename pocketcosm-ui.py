@@ -717,8 +717,9 @@ class PocketcosmUI:
         else:
             status, scol = "EMPTY", (169, 156, 124)
         self.text(status, (18, 405), "display", 22, scol, "midleft", (255, 255, 255))
-        self.text("RECORD SOURCE", (520, 408), "body", 12, MUTED, "midright")
-        self.text("DRY INPUT", (622, 408), "bold", 12, SECONDARY, "midright")
+        self.text("LOOP PATH", (520, 408), "body", 12, MUTED, "midright")
+        self.text("DIRECT OUT" if route else "ACTIVE ENGINE", (622, 408),
+                  "bold", 12, SECONDARY, "midright")
 
     def edit_page(self):
         L = self.edit_layout()

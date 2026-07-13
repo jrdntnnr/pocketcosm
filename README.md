@@ -122,7 +122,8 @@ Phrase looper:
 
 - Up to 60 seconds
 - Record, overdub, play, undo, reverse, half-speed, fade, and clear
-- Pre/post-effects recording route
+- PRE FX records the input and feeds loop playback through the active engine;
+  POST FX records the effected signal and plays that printed result directly
 
 MIDI:
 
