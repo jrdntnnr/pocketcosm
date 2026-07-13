@@ -18,6 +18,8 @@ pd_midi_device=${POCKETCOSM_MIDI_DEVICE:-1}
 audio_buffer_ms=${POCKETCOSM_AUDIO_BUFFER_MS:-80}
 sample_rate=${POCKETCOSM_SAMPLE_RATE:-48000}
 input_gain=${POCKETCOSM_INPUT_GAIN:-0.8}
+output_gain=${POCKETCOSM_OUTPUT_GAIN:-1.0}
+master_volume=${POCKETCOSM_MASTER_VOLUME:-1.0}
 input_args="-noadc"
 has_capture=0
 
@@ -107,6 +109,8 @@ if [ "$has_capture" -eq 1 ]; then
   printf 'set demo 0;\n' | /usr/bin/pdsend 9001 localhost udp >/dev/null 2>&1 || true
 fi
 printf 'set input_gain %s;\n' "$input_gain" | /usr/bin/pdsend 9001 localhost udp >/dev/null 2>&1 || true
+printf 'set output_gain %s;\n' "$output_gain" | /usr/bin/pdsend 9001 localhost udp >/dev/null 2>&1 || true
+printf 'set master_volume %s;\n' "$master_volume" | /usr/bin/pdsend 9001 localhost udp >/dev/null 2>&1 || true
 
 /usr/bin/python3 /home/pi/pocketcosm/pocketcosm-ui.py &
 ui_pid=$!

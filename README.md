@@ -52,7 +52,11 @@ Interface:
   Texture/Density XY pad, macro controls, Freeze, Capture, and Bypass
 - Loop: record, play, overdub, undo, reverse, pre/post routing, half-speed,
   fade, loop progress, and hold-to-clear
-- Edit: 16 presets (A/B banks) and detailed sound controls
+- Edit: 16 presets (A/B banks) and detailed sound controls. Tapping a preset
+  number recalls it immediately; LOAD reloads the selected slot and SAVE
+  overwrites it.
+- Levels: H1n input gain, post-effect output trim, final system volume, mute,
+  and unity reset
 - Tap the bottom navigation bar or press Tab to change pages
 - Tap the EXIT button in the top-right corner to close Pocketcosm
 - Press F10 to close Pocketcosm
@@ -91,10 +95,12 @@ for stereo granular processing, freeze, pitch, feedback, diffusion, and
 reverb. Reverse retains an always-listening eight-second stereo memory. The
 separate phrase looper is optional.
 
-The PocketTerm hardware exposes playback only. A class-compliant USB audio
-interface is detected automatically at launch and used for true-stereo input;
-otherwise enable DEMO. Input trim, sample rate, and audio buffering can be set
-in `config.env`; see `config.env.example`.
+The PocketTerm playback endpoint exposes no hardware mixer, so SYSTEM VOLUME
+is Pocketcosm's final software volume while the app owns ALSA. A
+class-compliant USB audio interface is detected automatically at launch and
+used for true-stereo input; otherwise enable DEMO. Input gain, output trim,
+startup system volume, sample rate, and audio buffering can be set in
+`config.env`; see `config.env.example`.
 
 ## DSP dependencies
 

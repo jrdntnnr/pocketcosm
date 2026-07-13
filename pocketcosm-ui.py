@@ -125,6 +125,12 @@ EDIT_SLIDERS = (
     ("density", "DENSITY", 0, 1, PURPLE, "%", "lin"),
 )
 
+LEVEL_SLIDERS = (
+    ("input_gain", "INPUT GAIN", 0, 2, TEAL, "x", "lin"),
+    ("output_gain", "OUTPUT TRIM", 0, 2, ORANGE, "x", "lin"),
+    ("master_volume", "SYSTEM VOLUME", 0, 1, GREEN, "%", "lin"),
+)
+
 
 # Tempo subdivisions for synced engines (label, beat fraction).
 SUBDIVISIONS = (("1/4", 1.0), ("1/8", 0.5), ("1/8T", 1.0 / 3.0), ("1/16", 0.25), ("1/8D", 0.75))
@@ -135,7 +141,10 @@ PARAM_KEYS = ("grain", "delay", "bpm", "pitch", "pitchmix", "texture",
 
 
 DEFAULTS = {
-    "demo": 1.0, "freeze": 0.0, "bypass": 0.0, "mode": 0.0, "clouds_mode": 0.0, "subdivision": 0.5, "reverb_style": 0.0, "midiclock": 0.0,
+    "demo": 1.0, "freeze": 0.0, "bypass": 0.0, "mode": 0.0,
+    "variant": 0.0, "clouds_mode": 0.0, "subdivision": 0.5,
+    "reverb_style": 0.0, "midiclock": 0.0,
+    "input_gain": 0.8, "output_gain": 1.0, "master_volume": 1.0,
     "grain": 220.0, "delay": 480.0, "bpm": 100.0, "pitch": 0.0, "pitchmix": 0.0,
     "texture": 0.55, "density": 0.5, "onset": 0.5, "tone": 110.0,
     "feedback": 0.45, "space": 0.3, "mix": 0.6,
@@ -200,6 +209,7 @@ class PocketcosmUI:
         self.last_sync = 0.0
         self.flash_until = {}
         self.tap_times: list[float] = []
+        self.unmuted_master = self.state["master_volume"]
         self.previous = dict(self.state)
 
         self.tx = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -351,9 +361,22 @@ class PocketcosmUI:
                 if key != "hit":
                     self.state[key] = value
                     self.previous[key] = value
+                    if key in ("mode", "variant"):
+                        mode = int(self.state["mode"]) % len(MODES)
+                        self.sub[mode] = max(0, min(2, round(self.state["variant"])))
+                    elif key == "subdivision":
+                        self.subdiv = min(
+                            range(len(SUBDIVISIONS)),
+                            key=lambda i: abs(SUBDIVISIONS[i][1] - value),
+                        )
+                    elif key == "reverb_style":
+                        self.revstyle = max(0, min(len(REVERB_STYLES) - 1, round(value)))
+                    elif key == "master_volume" and value > 0.001:
+                        self.unmuted_master = value
 
     def apply_variant(self, mode, variant):
         self.set_value("mode", mode)
+        self.set_value("variant", variant)
         if mode == 0:
             self.set_value("clouds_mode", (0, 1, 3)[variant])
         for key, value in VARIANTS[mode][variant].items():
@@ -367,6 +390,7 @@ class PocketcosmUI:
             return
         self.engine_mem[cur] = {k: self.state[k] for k in PARAM_KEYS}
         self.set_value("mode", new)
+        self.set_value("variant", self.sub[new])
         saved = self.engine_mem.get(new)
         if saved:
             for k, v in saved.items():
@@ -394,6 +418,8 @@ class PocketcosmUI:
             return f"{round(value)} {unit}"
         if unit == "st":
             return f"{value:+.0f} st"
+        if unit == "x":
+            return f"{value:.2f}x"
         return f"{value:.2f}"
 
     # ============ DRAWING PRIMITIVES =========================================
@@ -542,9 +568,9 @@ class PocketcosmUI:
         y = HEIGHT - 50
         self.screen.blit(self.vgrad(WIDTH, 50, [(0.0, HEADER_BOT), (1.0, HEADER_TOP)]), (0, y))
         pygame.draw.line(self.screen, BAR_BORDER, (0, y), (WIDTH, y), 2)
-        labels = ("PERFORM", "LOOP", "EDIT")
+        labels = ("PERFORM", "LOOP", "EDIT", "LEVELS")
         for i, label in enumerate(labels):
-            cx = WIDTH * (2 * i + 1) // 6
+            cx = WIDTH * (2 * i + 1) // 8
             active = i == self.page
             led_x = cx - self.f("display", 16).size(label)[0] // 2 - 14
             if active:
@@ -602,6 +628,13 @@ class PocketcosmUI:
         L["subdiv"] = pygame.Rect(196, 381, 104, 36)
         L["revstyle"] = pygame.Rect(308, 381, 104, 36)
         L["clk"] = pygame.Rect(420, 381, 100, 36)
+        return L
+
+    def levels_layout(self):
+        L = {}
+        L["faders"] = [pygame.Rect(18, 105 + i * 88, 604, 58) for i in range(3)]
+        L["unity"] = pygame.Rect(18, 375, 287, 42)
+        L["mute"] = pygame.Rect(320, 375, 302, 42)
         return L
 
     # ============ PAGES ======================================================
@@ -709,6 +742,20 @@ class PocketcosmUI:
         self.lamp(L["revstyle"], PURPLE, "on", REVERB_STYLES[self.revstyle][0], 14, radius=8, sublabel="VERB")
         self.lamp(L["clk"], BLUE, "on" if self.state["midiclock"] >= 0.5 else "off", "MIDI CLK", 13, radius=8)
 
+    def levels_page(self):
+        L = self.levels_layout()
+        self.text("LEVELS", (18, 75), "display", 21, (42, 34, 24),
+                  "midleft", (255, 255, 255))
+        self.text("H1N → EFFECTS → SPEAKER", (622, 75), "mono", 12,
+                  SECONDARY, "midright")
+        for r, spec in zip(L["faders"], LEVEL_SLIDERS):
+            self.fader(r, spec[4], self.state[spec[0]], spec[2], spec[3],
+                       spec[1], spec[5], spec[6])
+        self.lamp(L["unity"], BLUE, "off", "RESET TO UNITY", 15, radius=7)
+        muted = self.state["master_volume"] <= 0.001
+        self.lamp(L["mute"], RED, "on" if muted else "off",
+                  "UNMUTE" if muted else "MUTE", 16, radius=7)
+
     def draw(self):
         self.screen.blit(self.faceplate, (0, 0))
         self.header()
@@ -716,8 +763,10 @@ class PocketcosmUI:
             self.perform_page()
         elif self.page == 1:
             self.loop_page()
-        else:
+        elif self.page == 2:
             self.edit_page()
+        else:
+            self.levels_page()
         self.footer()
         self.screen.blit(self.overlay, (0, 0))
         pygame.display.flip()
@@ -750,7 +799,7 @@ class PocketcosmUI:
             self.running = False
             return
         if pos[1] >= HEIGHT - 50:
-            self.page = min(2, pos[0] * 3 // WIDTH)
+            self.page = min(3, pos[0] * 4 // WIDTH)
             return
 
         if self.page == 0:
@@ -806,7 +855,7 @@ class PocketcosmUI:
                         self.action("fade"); self.flash("fade")
                     return
 
-        else:
+        elif self.page == 2:
             L = self.edit_layout()
             for i, r in enumerate(L["presets"]):
                 if not r.collidepoint(pos):
@@ -815,6 +864,7 @@ class PocketcosmUI:
                     self.preset_bank ^= 1
                 elif 1 <= i <= 8:
                     self.set_value("preset_slot", self.preset_bank * 8 + (i - 1))
+                    self.action("preset_recall"); self.flash("preset_recall")
                 elif i == 9:
                     self.action("preset_recall"); self.flash("preset_recall")
                 else:
@@ -837,6 +887,25 @@ class PocketcosmUI:
             elif L["clk"].collidepoint(pos):
                 self.toggle("midiclock")
 
+        else:
+            L = self.levels_layout()
+            for r, spec in zip(L["faders"], LEVEL_SLIDERS):
+                if r.collidepoint(pos):
+                    self.drag = ("fader", r, spec)
+                    self._fader_value(r, spec, pos[0])
+                    return
+            if L["unity"].collidepoint(pos):
+                for key, value in (("input_gain", 1.0), ("output_gain", 1.0),
+                                   ("master_volume", 1.0)):
+                    self.set_value(key, value)
+                self.unmuted_master = 1.0
+            elif L["mute"].collidepoint(pos):
+                if self.state["master_volume"] <= 0.001:
+                    self.set_value("master_volume", max(0.05, self.unmuted_master))
+                else:
+                    self.unmuted_master = self.state["master_volume"]
+                    self.set_value("master_volume", 0)
+
     def pointer_move(self, pos):
         if not self.drag:
             return
@@ -857,7 +926,7 @@ class PocketcosmUI:
         elif key == pygame.K_ESCAPE:
             self.page = 0
         elif key == pygame.K_TAB:
-            self.page = (self.page + 1) % 3
+            self.page = (self.page + 1) % 4
         elif key == pygame.K_SPACE:
             self.toggle("freeze")
         elif key == pygame.K_1:
