@@ -18,3 +18,5 @@
 #X obj 280 160 pt-hold;
 #X obj 280 195 pt-loop-quantize;
 #X obj 390 20 pt-loop-persistence;
+#X obj 390 55 pt-state-transition;
+#X obj 390 90 pt-loop-motion;

@@ -34,6 +34,9 @@ tests over feature-count comparisons.
 - Added true-stereo input/output meters with resettable peak hold
 - Added offline 48 kHz stereo renders and safety measurements for all six
   base engines
+- Added phase-preserving loop-motion and preset-state transition envelopes
+- Made all 18 engine variants part of rendered-audio regression coverage
+- Added PRE/POST-FX looper route renders with stereo-correlation assertions
 
 ## Next hardware session
 
@@ -63,11 +66,11 @@ processing. The final bus, presets, and looper should therefore make the
 transformed return dominant by default while retaining deliberate dry-input,
 direct-loop, and true-bypass controls.
 
-### Phase 1: quantized phrase looping (in progress)
+### Phase 1: quantized phrase looping (complete)
 
 - [x] FREE, BEAT, and BAR boundaries for record, stop, and overdub
 - [x] Optional automatic 1, 2, 4, or 8-bar recording lengths
-- [ ] Keep reverse and half-speed transitions phase-aligned
+- [x] Keep reverse and half-speed transitions phase-aligned and click-safe
 - [x] Show armed state and clock position clearly on the Loop page
 
 ### Phase 2: loops stored with presets (complete)
@@ -87,9 +90,11 @@ direct-loop, and true-bypass controls.
 ### Phase 4: calibration and regression
 
 - [x] Render 48 kHz stereo fixtures for all six base engines
-- [ ] Extend fixtures to every variant, looper route, and representative preset
+- [x] Extend fixtures to every variant and both looper routes
+- [ ] Add representative full-preset fixtures
 - [x] Measure peak, RMS, DC, clipping, and stereo correlation
-- [ ] Add LUFS, channel-separation assertions, and long feedback stability runs
+- [x] Add stereo channel-separation assertions for PRE/POST loop routes
+- [ ] Add LUFS and long feedback stability runs
 - [x] Add input/output peak hold and a repeatable H1n calibration workflow
 - [ ] Reduce the 80 ms hardware buffer after underrun and drift testing
 

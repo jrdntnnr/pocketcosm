@@ -53,6 +53,12 @@ TRACK_BOT = (230, 219, 191)
 MODES = ("CLOUD", "GLITCH", "ARP", "REVERSE", "MULTI", "MICRO")
 MODE_FULL = ("CLOUD", "GLITCH", "ARP", "REVERSE", "MULTI DELAY", "MICRO LOOP")
 MODE_COLOR = (TEAL, PURPLE, ORANGE, RED, BLUE, GREEN)
+PRESET_NAMES = (
+    "DUST HAZE", "DEEP TUNNEL", "GLASS STRUM", "CLOUD BLOOM",
+    "HARD BLOCKS", "INTERRUPT", "CHOP SHOP", "ARP RISE",
+    "ARP SCATTER", "TAPE RETURN", "REVERSE WARP", "DELAY FIELD",
+    "RESONANT WARP", "MOSAIC", "MICRO SEQ", "GLIDE DOWN",
+)
 
 # Per-engine variants (sub-modes). Selecting a variant applies a parameter
 # macro for that engine. Names match the design handoff.
@@ -71,29 +77,29 @@ VARIANTS = (
         {"grain": 105, "delay": 420, "texture": 0.46, "density": 0.72, "onset": 0.72, "feedback": 0.42, "space": 0.38, "tone": 110, "pitch": 0, "pitchmix": 0.0, "mix": 0.88},
     ),
     (
-        {"grain": 90, "density": 0.60, "bpm": 120, "texture": 0.40, "feedback": 0.60, "space": 0.30, "tone": 105},
-        {"grain": 60, "density": 0.85, "bpm": 140, "texture": 0.80, "feedback": 0.70, "space": 0.45, "tone": 100},
-        {"grain": 200, "density": 0.40, "bpm": 100, "texture": 0.50, "feedback": 0.50, "space": 0.35, "tone": 92},
+        {"grain": 115, "density": 0.38, "bpm": 92, "subdivision": 0.5, "texture": 0.28, "feedback": 0.38, "space": 0.22, "tone": 108, "mix": 0.88},
+        {"grain": 48, "density": 0.92, "bpm": 142, "subdivision": 0.25, "texture": 0.88, "feedback": 0.68, "space": 0.48, "tone": 94, "mix": 0.94},
+        {"grain": 210, "density": 0.70, "bpm": 108, "subdivision": 0.333333, "texture": 0.52, "feedback": 0.52, "space": 0.30, "tone": 88, "mix": 0.91},
     ),
     (
-        {"grain": 180, "bpm": 120, "density": 0.60, "tone": 105, "pitch": 0, "feedback": 0.60, "space": 0.50},
-        {"grain": 150, "bpm": 128, "density": 0.70, "tone": 110, "pitch": -12, "feedback": 0.65, "space": 0.55},
-        {"grain": 240, "bpm": 96, "density": 0.55, "tone": 100, "pitch": 0, "feedback": 0.70, "space": 0.60},
+        {"grain": 150, "bpm": 116, "subdivision": 0.5, "density": 0.48, "tone": 108, "pitch": 0, "feedback": 0.42, "space": 0.34, "mix": 0.90},
+        {"grain": 125, "bpm": 132, "subdivision": 0.25, "density": 0.72, "tone": 100, "pitch": -12, "feedback": 0.58, "space": 0.48, "mix": 0.93},
+        {"grain": 260, "bpm": 88, "subdivision": 0.75, "density": 0.88, "tone": 92, "pitch": -5, "feedback": 0.74, "space": 0.68, "mix": 0.95},
     ),
     (
-        {"grain": 300, "delay": 600, "texture": 0.60, "feedback": 0.70, "space": 0.55, "tone": 100},
-        {"grain": 700, "delay": 1200, "texture": 0.70, "feedback": 0.80, "space": 0.60, "tone": 96},
-        {"grain": 400, "delay": 800, "texture": 0.50, "feedback": 0.75, "space": 0.50, "tone": 104, "pitch": -12, "pitchmix": 0.4},
+        {"grain": 260, "delay": 420, "texture": 0.38, "feedback": 0.46, "space": 0.30, "tone": 108, "mix": 0.88},
+        {"grain": 820, "delay": 1500, "texture": 0.82, "feedback": 0.82, "space": 0.74, "tone": 90, "mix": 0.96},
+        {"grain": 360, "delay": 760, "texture": 0.62, "feedback": 0.74, "space": 0.52, "tone": 98, "pitch": -12, "pitchmix": 0.45, "mix": 0.93},
     ),
     (  # MULTI DELAY
-        {"bpm": 120, "feedback": 0.45, "space": 0.30, "mix": 0.60, "tone": 105},
-        {"bpm": 120, "feedback": 0.65, "space": 0.45, "mix": 0.70, "tone": 100},
-        {"bpm": 140, "feedback": 0.80, "space": 0.60, "mix": 0.80, "tone": 96},
+        {"bpm": 104, "subdivision": 0.5, "feedback": 0.38, "space": 0.22, "mix": 0.82, "tone": 110},
+        {"bpm": 122, "subdivision": 0.333333, "feedback": 0.66, "space": 0.46, "mix": 0.90, "tone": 98},
+        {"bpm": 146, "subdivision": 0.25, "feedback": 0.84, "space": 0.72, "mix": 0.96, "tone": 86},
     ),
     (  # MICRO LOOP
-        {"grain": 160, "feedback": 0.40, "space": 0.30, "mix": 0.70, "tone": 105},
-        {"grain": 70, "feedback": 0.30, "space": 0.20, "mix": 0.75, "tone": 110},
-        {"grain": 400, "feedback": 0.50, "space": 0.50, "mix": 0.70, "tone": 96},
+        {"grain": 185, "subdivision": 0.5, "feedback": 0.42, "space": 0.28, "mix": 0.88, "tone": 106},
+        {"grain": 62, "subdivision": 0.25, "feedback": 0.28, "space": 0.16, "mix": 0.94, "tone": 112},
+        {"grain": 460, "subdivision": 0.75, "feedback": 0.62, "space": 0.58, "mix": 0.91, "tone": 90},
     ),
 )
 
@@ -398,10 +404,11 @@ class PocketcosmUI:
                         self.unmuted_master = value
 
     def apply_variant(self, mode, variant):
+        self.action("transition")
         self.set_value("mode", mode)
         self.set_value("variant", variant)
         if mode == 0:
-            self.set_value("clouds_mode", (0, 1, 0)[variant])
+            self.set_value("clouds_mode", 0)
         for key, value in VARIANTS[mode][variant].items():
             self.set_value(key, value)
         self.sub[mode] = variant
@@ -411,6 +418,7 @@ class PocketcosmUI:
         cur = int(self.state["mode"]) % 6
         if new == cur:
             return
+        self.action("transition")
         self.engine_mem[cur] = {k: self.state[k] for k in PARAM_KEYS}
         self.set_value("mode", new)
         self.set_value("variant", self.sub[new])
@@ -799,6 +807,8 @@ class PocketcosmUI:
         self.text("PRESETS", (18, 64), "bold", 11, MUTED)
         bank = self.preset_bank
         slot = int(self.state["preset_slot"])
+        self.text(f"#{slot + 1}  {PRESET_NAMES[slot % len(PRESET_NAMES)]}",
+                  (622, 64), "mono", 11, PURPLE, "midright")
         for i, r in enumerate(L["presets"]):
             if i == 0:
                 self.lamp(r, PURPLE, "off", "A/B", 15, sublabel="9-16" if bank else "1-8")

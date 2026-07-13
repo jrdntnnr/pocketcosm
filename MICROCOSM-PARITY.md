@@ -28,8 +28,8 @@ phrase looper while replacing the weakest home-grown processing:
 - Further listening-led refinement of the new clocked Glitch, Arp, Reverse,
   Multi Delay, and Micro Loop patterns
 - Broader rendered-audio coverage for variants, looper routes, feedback
-  stability, and latency (base-engine level, clipping, DC, and stereo checks
-  are now automated)
+  stability, and latency (all engine variants and both looper routes now have
+  automated level, clipping, DC, and stereo checks)
 - Hardware listening validation of the new true-stereo looper and pitch LFO
 
 Feature counts are not a useful quality metric here. New claims should be

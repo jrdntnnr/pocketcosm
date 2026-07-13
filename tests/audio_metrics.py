@@ -81,7 +81,7 @@ def analyze(path):
     return result
 
 
-def safety_errors(metrics):
+def safety_errors(metrics, max_abs_correlation=None):
     errors = []
     if metrics["channels"] != 2:
         errors.append("fixture is not stereo")
@@ -100,6 +100,11 @@ def safety_errors(metrics):
     for index, channel in enumerate(metrics["channel"]):
         if abs(channel["dc"]) > 0.1:
             errors.append(f"channel {index + 1} DC offset exceeds 0.1")
+    if (max_abs_correlation is not None
+            and abs(metrics.get("stereo_correlation", 1)) > max_abs_correlation):
+        errors.append(
+            f"stereo correlation exceeds {max_abs_correlation} absolute"
+        )
     return errors
 
 
@@ -107,11 +112,12 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("wav")
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--max-abs-correlation", type=float)
     args = parser.parse_args()
     metrics = analyze(args.wav)
     print(json.dumps(metrics, sort_keys=True))
     if args.check:
-        errors = safety_errors(metrics)
+        errors = safety_errors(metrics, args.max_abs_correlation)
         if errors:
             for error in errors:
                 print(error, file=sys.stderr)

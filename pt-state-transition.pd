@@ -1,0 +1,12 @@
+#N canvas 80 80 460 260 10;
+#X obj 20 20 r pc-transition-begin;
+#X msg 20 55 1 8 \, 0 45 30;
+#X obj 20 90 vline~;
+#X obj 150 90 sig~ 1;
+#X obj 150 125 -~;
+#X obj 150 165 s~ pc-transition-gain;
+#X connect 0 0 1 0;
+#X connect 1 0 2 0;
+#X connect 2 0 4 1;
+#X connect 3 0 4 0;
+#X connect 4 0 5 0;

@@ -58,7 +58,9 @@ Interface:
   number recalls it immediately; LOAD reloads the selected slot and SAVE
   overwrites it. If a phrase loop exists, SAVE also writes its true-stereo
   audio and restores it with that preset. Recalling a slot with no saved loop,
-  or whose loop file is unavailable, leaves the current phrase playing.
+  or whose loop file is unavailable, leaves the current phrase playing. The
+  selected slot's performance name is shown above the bank so its intended
+  character is visible rather than represented by a number alone.
 - Mod: independent base pitch, shifted-voice blend, LFO depth, and LFO rate,
   with OFF, SUBTLE, and WIDE shortcuts
 - Levels: true-stereo H1n input/output meters with peak hold, H1n input gain,
@@ -110,7 +112,10 @@ always-listening eight-second stereo memory. The
 separate phrase looper is optional. Rhythmic effects share one
 tempo/subdivision clock so changing engines does not restart their phase.
 HOLD uses Clouds' native freeze in Cloud mode and a sustained micro-sampler in
-the other engines.
+the other engines. Preset and engine-macro changes use a short output safety
+crossfade. Phrase-loop reverse and half-speed changes retain the current
+reader phase and use a separate short transition envelope, so they do not
+restart or invalidate the phrase.
 
 The PocketTerm playback endpoint exposes no hardware mixer, so SYSTEM VOLUME
 is Pocketcosm's final software volume while the app owns ALSA. A

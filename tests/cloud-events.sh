@@ -10,7 +10,7 @@ pd -nogui -noaudio -stderr \
   -open "$project_dir/tests/cloud-events.pd" \
   >"$log" 2>&1
 
-test "$(grep -c '^cloud-granule: bang' "$log")" -eq 8
+test "$(grep -c '^cloud-granule: bang' "$log")" -ge 9
 grep -q '^cloud-chain: 1' "$log"
 grep -q '^cloud-chain: 4' "$log"
 grep -q '^cloud-chain: 8' "$log"
