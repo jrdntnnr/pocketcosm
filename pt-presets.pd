@@ -114,8 +114,8 @@
 #X obj 660 410 t f;
 #X obj 740 410 t f;
 #X obj 820 410 t f;
-#X obj 20 450 s pc-loop-valid-r;
-#X obj 20 480 s pc-loop-valid;
+#X obj 20 450 s pc-loop-preset-valid;
+#X obj 20 480 s pc-loop-preset-valid-r;
 #X obj 100 450 s pc-loop-ms-r;
 #X obj 100 480 s pc-loop-ms;
 #X obj 180 450 s pc-loop-route-r;

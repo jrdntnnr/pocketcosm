@@ -23,10 +23,13 @@ phrase looper while replacing the weakest home-grown processing:
 ## Still to validate or improve
 
 - Listening tests with the H1n and representative instruments
-- Calibrated input trim and output loudness presets
+- Hardware-tuned input trim and output loudness presets (the stereo meters and
+  repeatable peak-hold calibration workflow are now implemented)
 - Further listening-led refinement of the new clocked Glitch, Arp, Reverse,
   Multi Delay, and Micro Loop patterns
-- Automated rendered-audio tests for level, clipping, stereo, and latency
+- Broader rendered-audio coverage for variants, looper routes, feedback
+  stability, and latency (base-engine level, clipping, DC, and stereo checks
+  are now automated)
 - Hardware listening validation of the new true-stereo looper and pitch LFO
 
 Feature counts are not a useful quality metric here. New claims should be

@@ -165,7 +165,9 @@ DEFAULTS = {
     "loop_valid": 0.0, "persistence_busy": 0.0,
     "undo_valid": 0.0, "overdub_active": 0.0, "preset_slot": 0.0,
     "pattern_step": 0.0, "beat_step": 0.0, "granule_chain": 0.0,
-    "inmeter": -100.0, "outmeter": -100.0, "clip": 0.0,
+    "inmeter": -100.0, "outmeter": -100.0,
+    "inmeter_l": -100.0, "inmeter_r": -100.0,
+    "outmeter_l": -100.0, "outmeter_r": -100.0, "clip": 0.0,
 }
 
 
@@ -225,6 +227,7 @@ class PocketcosmUI:
         self.tap_times: list[float] = []
         self.unmuted_master = self.state["master_volume"]
         self.previous = dict(self.state)
+        self.peak_hold = {"in": -100.0, "out": -100.0}
 
         self.tx = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.rx = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -377,6 +380,10 @@ class PocketcosmUI:
                 else:
                     self.state[key] = value
                     self.previous[key] = value
+                    if key in ("inmeter_l", "inmeter_r"):
+                        self.peak_hold["in"] = max(self.peak_hold["in"], value)
+                    elif key in ("outmeter_l", "outmeter_r"):
+                        self.peak_hold["out"] = max(self.peak_hold["out"], value)
                     if key in ("mode", "variant"):
                         mode = int(self.state["mode"]) % len(MODES)
                         self.sub[mode] = max(0, min(2, round(self.state["variant"])))
@@ -654,7 +661,8 @@ class PocketcosmUI:
 
     def levels_layout(self):
         L = {}
-        L["faders"] = [pygame.Rect(18, 105 + i * 88, 604, 58) for i in range(3)]
+        L["meters"] = pygame.Rect(18, 89, 604, 40)
+        L["faders"] = [pygame.Rect(18, 137 + i * 72, 604, 50) for i in range(3)]
         bw, gap = 143, 10
         L["source"] = pygame.Rect(18, 375, bw, 42)
         L["loop"] = pygame.Rect(18 + bw + gap, 375, bw, 42)
@@ -814,8 +822,27 @@ class PocketcosmUI:
         L = self.levels_layout()
         self.text("LEVELS", (18, 75), "display", 21, (42, 34, 24),
                   "midleft", (255, 255, 255))
-        self.text("H1N → EFFECTS → SPEAKER", (622, 75), "mono", 12,
-                  SECONDARY, "midright")
+        peak = self.peak_hold["in"]
+        if peak > -3:
+            guide, guide_color = "HOT — LOWER INPUT", RED
+        elif peak >= -18:
+            guide, guide_color = "CALIBRATION GOOD", GREEN
+        else:
+            guide, guide_color = "LOW — RAISE INPUT", ORANGE
+        self.text(guide, (622, 75), "mono", 11, guide_color, "midright")
+        groups = (
+            ("IN", self.state["inmeter_l"], self.state["inmeter_r"],
+             self.peak_hold["in"], 18, TEAL),
+            ("OUT", self.state["outmeter_l"], self.state["outmeter_r"],
+             self.peak_hold["out"], 326, GREEN),
+        )
+        for label, left, right, held, x, color in groups:
+            self.text(label, (x, 108), "bold", 10, SECONDARY, "midleft")
+            self.meter(pygame.Rect(x + 31, 94, 174, 9), left, shade(color, 0.2), color)
+            self.meter(pygame.Rect(x + 31, 111, 174, 9), right, shade(color, 0.2), color)
+            self.text("L", (x + 25, 98), "mono", 8, MUTED, "midright")
+            self.text("R", (x + 25, 115), "mono", 8, MUTED, "midright")
+            self.led(f"PK {held:05.1f}", (x + 292, 107), 10, "midright")
         for r, spec in zip(L["faders"], LEVEL_SLIDERS):
             self.fader(r, spec[4], self.state[spec[0]], spec[2], spec[3],
                        spec[1], spec[5], spec[6])
@@ -1006,6 +1033,9 @@ class PocketcosmUI:
 
         else:
             L = self.levels_layout()
+            if L["meters"].collidepoint(pos):
+                self.peak_hold = {"in": -100.0, "out": -100.0}
+                return
             for r, spec in zip(L["faders"], LEVEL_SLIDERS):
                 if r.collidepoint(pos):
                     self.drag = ("fader", r, spec)

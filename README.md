@@ -57,13 +57,17 @@ Interface:
 - Edit: 16 presets (A/B banks) and detailed sound controls. Tapping a preset
   number recalls it immediately; LOAD reloads the selected slot and SAVE
   overwrites it. If a phrase loop exists, SAVE also writes its true-stereo
-  audio and restores it with that preset.
+  audio and restores it with that preset. Recalling a slot with no saved loop,
+  or whose loop file is unavailable, leaves the current phrase playing.
 - Mod: independent base pitch, shifted-voice blend, LFO depth, and LFO rate,
   with OFF, SUBTLE, and WIDE shortcuts
-- Levels: H1n input gain, post-effect output trim, final system volume,
-  independent SOURCE/LOOP monitor mutes, master mute, and unity reset. Muting
-  SOURCE or LOOP removes only its direct monitor path; it can still feed the
-  active effect, allowing wet-output-only monitoring.
+- Levels: true-stereo H1n input/output meters with peak hold, H1n input gain,
+  post-effect output trim, final system volume, independent SOURCE/LOOP
+  monitor mutes, master mute, and unity reset. Tap the meter panel to reset
+  held peaks; play the loudest expected source and adjust INPUT until the
+  guidance reads CALIBRATION GOOD. Muting SOURCE or LOOP removes only its
+  direct monitor path; it can still feed the active effect, allowing
+  wet-output-only monitoring.
 - Tap the bottom navigation bar or press Tab to change pages
 - Tap the EXIT button in the top-right corner to close Pocketcosm
 - Press F10 to close Pocketcosm
@@ -140,7 +144,9 @@ Phrase looper:
   POST FX records the effected signal and plays that printed result directly
 - Preset SAVE stores the active loop as a stereo WAV in `loops/`; recall
   restores its audio, length, play state, routing, reverse/half-speed state,
-  quantization, monitor routing, and output trim
+  quantization, monitor routing, and output trim. Empty slots preserve the
+  active phrase, and a saved phrase replaces it only after its WAV loads
+  successfully
 - PRE-FX direct loop monitoring follows EFFECT FOCUS, so the processed loop is
   dominant by default; POST-FX loops remain full-level because they are
   already printed effects

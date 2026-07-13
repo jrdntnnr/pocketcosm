@@ -15,5 +15,11 @@ pd -nogui -noaudio -stderr \
 test -s "$loop_file"
 grep -q '^persist-left: 0.25' "$log"
 grep -q '^persist-right: -0.5' "$log"
+grep -q '^preserve-empty-left: 0.25' "$log"
+grep -q '^preserve-empty-play: 1' "$log"
+grep -q '^preserve-empty-valid: 1' "$log"
+grep -q '^preserve-missing-left: 0.25' "$log"
+grep -q '^preserve-missing-play: 1' "$log"
+grep -q '^preserve-missing-valid: 1' "$log"
 
 printf 'Loop persistence behavior test passed\n'

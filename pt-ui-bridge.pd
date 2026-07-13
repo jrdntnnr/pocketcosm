@@ -148,6 +148,10 @@
 #X obj 1200 760 pt-ui-send persistence_busy pc-persistence-busy;
 #X obj 1100 785 pt-ui-bang granule_hit pc-cloud-granule;
 #X obj 1200 785 pt-ui-send granule_chain pc-cloud-chain;
+#X obj 720 760 pt-ui-meter inmeter_l pc-inmeter-l-r;
+#X obj 720 785 pt-ui-meter inmeter_r pc-inmeter-r-r;
+#X obj 930 760 pt-ui-meter outmeter_l pc-outmeter-l-r;
+#X obj 930 785 pt-ui-meter outmeter_r pc-outmeter-r-r;
 #X connect 0 0 1 0;
 #X connect 1 0 2 0;
 #X connect 1 1 66 0;

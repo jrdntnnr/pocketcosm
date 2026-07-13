@@ -30,22 +30,30 @@ tests over feature-count comparisons.
 - Added adjustable pitch-LFO depth/rate with touch controls and preset storage
 - Replaced the Cloud parameter variants with onset-driven HAZE, TUNNEL, and
   STRUM performance behaviors
+- Made empty or failed preset-loop recalls preserve the active phrase
+- Added true-stereo input/output meters with resettable peak hold
+- Added offline 48 kHz stereo renders and safety measurements for all six
+  base engines
 
 ## Next hardware session
 
 1. Connect the H1n and confirm it enumerates as a stereo capture device.
 2. Record the same dry source and each effect at matched perceived loudness.
-3. Check peak, RMS/LUFS, DC offset, clipping, stereo correlation, and noise.
-4. Tune input trim, per-engine output trims, feedback limits, and presets by ear.
-5. Reduce the 80 ms ALSA buffer in steps while watching for clock drift and
+3. Reset the Levels peak hold, play the loudest expected source, and set INPUT
+   so the display remains in CALIBRATION GOOD without reaching HOT.
+4. Check peak, RMS/LUFS, DC offset, clipping, stereo correlation, and noise.
+5. Tune input trim, per-engine output trims, feedback limits, and presets by ear.
+6. Reduce the 80 ms ALSA buffer in steps while watching for clock drift and
    underruns between USB capture and HDMI playback.
 
 ## Remaining engineering work
 
-- Add rendered-audio regression fixtures and threshold checks.
 - Add rendered stereo fixtures that verify looper channel separation and
   preset modulation values in CI.
-- Add an input calibration screen with peak hold.
+- Extend rendered-audio fixtures from each base engine to every variant,
+  looper route, and representative preset.
+- Add LUFS and long feedback-run thresholds to the existing peak, RMS, DC,
+  clipping, and stereo-correlation checks.
 - Evaluate a global rjlib plate-reverb option against Clouds' internal reverb.
 
 ## Performance workflow roadmap
@@ -78,9 +86,11 @@ direct-loop, and true-bypass controls.
 
 ### Phase 4: calibration and regression
 
-- Render stereo fixtures for every mode, variant, looper route, and preset
-- Measure channel separation, peak, RMS/LUFS, DC, and feedback stability
-- Add input peak hold and a repeatable H1n calibration workflow
-- Reduce the 80 ms hardware buffer only after underrun and drift testing
+- [x] Render 48 kHz stereo fixtures for all six base engines
+- [ ] Extend fixtures to every variant, looper route, and representative preset
+- [x] Measure peak, RMS, DC, clipping, and stereo correlation
+- [ ] Add LUFS, channel-separation assertions, and long feedback stability runs
+- [x] Add input/output peak hold and a repeatable H1n calibration workflow
+- [ ] Reduce the 80 ms hardware buffer after underrun and drift testing
 
 No parity percentage should be published without controlled listening tests.
