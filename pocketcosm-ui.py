@@ -142,6 +142,8 @@ MOD_SLIDERS = (
 # Tempo subdivisions for synced engines (label, beat fraction).
 SUBDIVISIONS = (("1/4", 1.0), ("1/8", 0.5), ("1/8T", 1.0 / 3.0), ("1/16", 0.25), ("1/8D", 0.75))
 REVERB_STYLES = (("ROOM", 0), ("HALL", 1), ("PLATE", 2), ("SPACE", 3))
+LOOP_QUANTIZE = (("FREE", 0), ("BEAT", 1), ("BAR", 2))
+LOOP_BARS = (("FREE", 0), ("1 BAR", 1), ("2 BARS", 2), ("4 BARS", 4), ("8 BARS", 8))
 # Sound params remembered per engine (Phase 16 per-effect memory).
 PARAM_KEYS = ("grain", "delay", "bpm", "pitch", "pitchmix", "texture",
               "density", "onset", "tone", "feedback", "space", "mix")
@@ -159,8 +161,9 @@ DEFAULTS = {
     "feedback": 0.45, "space": 0.3, "mix": 0.6,
     "loop_record": 0.0, "loop_play": 0.0, "loop_reverse": 0.0, "loop_route": 0.0,
     "loop_halfspeed": 0.0, "loop_ms": 1000.0, "loop_phase": 0.0,
+    "loop_quantize": 0.0, "loop_bars": 0.0, "loop_armed": 0.0,
     "undo_valid": 0.0, "overdub_active": 0.0, "preset_slot": 0.0,
-    "pattern_step": 0.0,
+    "pattern_step": 0.0, "beat_step": 0.0,
     "inmeter": -100.0, "outmeter": -100.0, "clip": 0.0,
 }
 
@@ -620,6 +623,8 @@ class PocketcosmUI:
         L["over"] = pygame.Rect(478, 134, 144, 144)
         mw = (604 - 13 * 5) // 6
         L["mods"] = [pygame.Rect(18 + i * (mw + 13), 292, mw, 58) for i in range(6)]
+        L["quant"] = pygame.Rect(320, 365, 143, 52)
+        L["bars"] = pygame.Rect(478, 365, 144, 52)
         return L
 
     def edit_layout(self):
@@ -688,8 +693,9 @@ class PocketcosmUI:
             self.fader(r, c, self.state[k], lo, hi, label, unit, curve)
         # actions
         rec = self.state["loop_record"] >= 0.5
+        armed = self.state["loop_armed"] >= 0.5
         self.lamp(L["actions"][0], TEAL, "on" if self.state["freeze"] >= 0.5 else "off", "HOLD", 16, radius=7)
-        self.lamp(L["actions"][1], RED, "on" if (rec or self.is_flash("capture")) else "off", "CAPTURE", 16, radius=7)
+        self.lamp(L["actions"][1], RED, "on" if (rec or armed or self.is_flash("capture")) else "off", "CAPTURE", 16, radius=7)
         self.lamp(L["actions"][2], GOLD, "on" if self.state["bypass"] >= 0.5 else "off", "BYPASS", 16, radius=7)
 
     def loop_phase(self):
@@ -702,10 +708,15 @@ class PocketcosmUI:
     def loop_page(self):
         L = self.loop_layout()
         rec = self.state["loop_record"] >= 0.5
+        armed = self.state["loop_armed"] >= 0.5
         playing = self.state["loop_play"] >= 0.5 and not rec
         self.text("PHRASE LOOP", (18, 82), "display", 20, (42, 34, 24), "midleft", (255, 255, 255))
         secs = self.state["loop_ms"] / 1000.0
         self.led(f"{secs:05.1f} SEC", (622, 82), 16, "midright")
+        beat = int(self.state["beat_step"]) % 4
+        for i in range(4):
+            pygame.draw.circle(self.screen, TEAL if i == beat else (173, 158, 122),
+                               (284 + i * 22, 82), 5 if i == beat else 3)
         # progress
         pr = L["progress"]
         pygame.draw.rect(self.screen, (199, 180, 136), pr, border_radius=4)
@@ -716,7 +727,9 @@ class PocketcosmUI:
             fw = max(4, round(pr.width * frac))
             self.screen.blit(self.rounded_grad(fw, pr.height, [(0.0, shade(c, 0.30)), (0.58, c), (1.0, shade(c, -0.16))], 4), pr.topleft)
         # transport
-        self.lamp(L["record"], RED, "on" if rec else "off", "STOP" if rec else "RECORD", 24, radius=9, sublabel="MAX 60 SECONDS", pulse=rec)
+        record_label = "STOP" if rec else ("ARMED" if armed else "RECORD")
+        self.lamp(L["record"], RED, "on" if (rec or armed) else "off", record_label,
+                  24, radius=9, sublabel="MAX 60 SECONDS", pulse=(rec or armed))
         self.lamp(L["play"], GREEN, "on" if playing else "off", "PLAY", 21, radius=9)
         self.lamp(L["over"], ORANGE, "on" if self.state["overdub_active"] >= 0.5 else "off", "OVERDUB", 17, radius=9)
         # mods
@@ -737,9 +750,19 @@ class PocketcosmUI:
                 pygame.draw.rect(self.screen, (60, 50, 30), bar)
                 bar.width = round(bar.width * self.clear_progress)
                 pygame.draw.rect(self.screen, GOLD, bar)
+        qidx = min(range(len(LOOP_QUANTIZE)),
+                   key=lambda i: abs(LOOP_QUANTIZE[i][1] - self.state["loop_quantize"]))
+        bidx = min(range(len(LOOP_BARS)),
+                   key=lambda i: abs(LOOP_BARS[i][1] - self.state["loop_bars"]))
+        self.lamp(L["quant"], TEAL, "on" if qidx else "off", LOOP_QUANTIZE[qidx][0],
+                  14, radius=7, sublabel="START / STOP")
+        self.lamp(L["bars"], PURPLE, "on" if bidx else "off", LOOP_BARS[bidx][0],
+                  14, radius=7, sublabel="AUTO LENGTH")
         # status
         if rec:
             status, scol = "RECORDING", RED
+        elif armed:
+            status, scol = "WAITING FOR CLOCK", TEAL
         elif self.state["overdub_active"] >= 0.5:
             status, scol = "OVERDUBBING", ORANGE
         elif playing:
@@ -749,9 +772,6 @@ class PocketcosmUI:
         else:
             status, scol = "EMPTY", (169, 156, 124)
         self.text(status, (18, 405), "display", 22, scol, "midleft", (255, 255, 255))
-        self.text("LOOP PATH", (520, 408), "body", 12, MUTED, "midright")
-        self.text("DIRECT OUT" if route else "ACTIVE ENGINE", (622, 408),
-                  "bold", 12, SECONDARY, "midright")
 
     def edit_page(self):
         L = self.edit_layout()
@@ -880,18 +900,26 @@ class PocketcosmUI:
             if L["actions"][0].collidepoint(pos):
                 self.toggle("freeze")
             elif L["actions"][1].collidepoint(pos):
-                self.toggle("loop_record"); self.flash("capture")
+                self.action("record_request"); self.flash("capture")
             elif L["actions"][2].collidepoint(pos):
                 self.toggle("bypass")
 
         elif self.page == 1:
             L = self.loop_layout()
             if L["record"].collidepoint(pos):
-                self.toggle("loop_record")
+                self.action("record_request")
             elif L["play"].collidepoint(pos):
                 self.toggle("loop_play")
             elif L["over"].collidepoint(pos):
-                self.action("overdub")
+                self.action("overdub_request")
+            elif L["quant"].collidepoint(pos):
+                qidx = min(range(len(LOOP_QUANTIZE)),
+                           key=lambda i: abs(LOOP_QUANTIZE[i][1] - self.state["loop_quantize"]))
+                self.set_value("loop_quantize", LOOP_QUANTIZE[(qidx + 1) % len(LOOP_QUANTIZE)][1])
+            elif L["bars"].collidepoint(pos):
+                bidx = min(range(len(LOOP_BARS)),
+                           key=lambda i: abs(LOOP_BARS[i][1] - self.state["loop_bars"]))
+                self.set_value("loop_bars", LOOP_BARS[(bidx + 1) % len(LOOP_BARS)][1])
             else:
                 for i, r in enumerate(L["mods"]):
                     if not r.collidepoint(pos):
@@ -1013,9 +1041,9 @@ class PocketcosmUI:
         elif key in (pygame.K_2, pygame.K_3, pygame.K_4, pygame.K_5):
             self.switch_engine(key - pygame.K_2)
         elif key == pygame.K_r:
-            self.toggle("loop_record")
+            self.action("record_request")
         elif key == pygame.K_o:
-            self.action("overdub")
+            self.action("overdub_request")
         elif key == pygame.K_p:
             self.toggle("loop_play")
         elif key == pygame.K_u:
@@ -1077,7 +1105,7 @@ class PocketcosmUI:
             self.clear_progress = min(1.0, (now - self.press_started) / 1.2)
             if self.clear_progress >= 1.0:
                 self.action("clear")
-                for k in ("loop_record", "loop_play", "overdub_active", "loop_phase", "undo_valid"):
+                for k in ("loop_record", "loop_play", "loop_armed", "overdub_active", "loop_phase", "undo_valid"):
                     self.state[k] = 0.0
                 self.state["loop_ms"] = 1000.0
                 self.press_target = None

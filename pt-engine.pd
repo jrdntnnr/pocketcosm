@@ -16,3 +16,4 @@
 #X obj 280 90 pt-microloop;
 #X obj 280 125 pt-pattern-clock;
 #X obj 280 160 pt-hold;
+#X obj 280 195 pt-loop-quantize;

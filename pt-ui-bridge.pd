@@ -1,7 +1,7 @@
 #N canvas 20 20 1240 820 10;
 #X obj 20 20 netreceive -u 9001;
 #X obj 20 50 route set action sync;
-#X obj 20 85 route demo freeze bypass mode grain delay bpm pitch pitchmix texture density onset tone feedback space mix loop_record loop_play loop_reverse loop_route preset_slot loop_halfspeed subdivision reverb_style midiclock clouds_mode input_gain output_gain master_volume variant source_monitor loop_monitor mod_depth mod_rate;
+#X obj 20 85 route demo freeze bypass mode grain delay bpm pitch pitchmix texture density onset tone feedback space mix loop_record loop_play loop_reverse loop_route preset_slot loop_halfspeed subdivision reverb_style midiclock clouds_mode input_gain output_gain master_volume variant source_monitor loop_monitor mod_depth mod_rate loop_quantize loop_bars;
 #X obj 20 130 t f f;
 #X obj 20 160 s pc-demo;
 #X obj 85 160 s pc-demo-r;
@@ -65,7 +65,7 @@
 #X obj 420 290 t f f;
 #X obj 420 320 s pc-preset-slot;
 #X obj 515 320 s pc-preset-slot-r;
-#X obj 20 370 route overdub undo clear preset_recall preset_save fade;
+#X obj 20 370 route overdub undo clear preset_recall preset_save fade record_request overdub_request;
 #X obj 20 400 s pc-loop-overdub;
 #X obj 145 400 s pc-loop-undo;
 #X obj 250 400 s pc-loop-clear;
@@ -136,6 +136,14 @@
 #X obj 980 405 s pc-mod-rate;
 #X obj 1200 685 pt-ui-send mod_depth pc-mod-depth;
 #X obj 1200 710 pt-ui-send mod_rate pc-mod-rate;
+#X obj 980 455 s pc-loop-quantize;
+#X obj 1100 455 s pc-loop-bars;
+#X obj 20 425 s pc-loop-record-request;
+#X obj 145 425 s pc-loop-overdub-request;
+#X obj 1200 610 pt-ui-send loop_quantize pc-loop-quantize;
+#X obj 1200 635 pt-ui-send loop_bars pc-loop-bars;
+#X obj 1200 660 pt-ui-send loop_armed pc-loop-armed;
+#X obj 1200 585 pt-ui-send beat_step pc-beat-step;
 #X connect 0 0 1 0;
 #X connect 1 0 2 0;
 #X connect 1 1 66 0;
@@ -231,3 +239,7 @@
 #X connect 2 31 129 0;
 #X connect 2 32 133 0;
 #X connect 2 33 134 0;
+#X connect 2 34 137 0;
+#X connect 2 35 138 0;
+#X connect 66 6 139 0;
+#X connect 66 7 140 0;

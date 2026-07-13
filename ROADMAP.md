@@ -41,12 +41,41 @@ tests over feature-count comparisons.
 ## Remaining engineering work
 
 - Add rendered-audio regression fixtures and threshold checks.
-- Persist the selected Clouds playback mode in preset files.
 - Add more onset-driven Granules behavior inspired by note-chain and wash
   workflows, without presenting Pocketcosm as a hardware clone.
 - Add rendered stereo fixtures that verify looper channel separation and
   preset modulation values in CI.
 - Add an input calibration screen with peak hold.
 - Evaluate a global rjlib plate-reverb option against Clouds' internal reverb.
+
+## Performance workflow roadmap
+
+### Phase 1: quantized phrase looping (in progress)
+
+- [x] FREE, BEAT, and BAR boundaries for record, stop, and overdub
+- [x] Optional automatic 1, 2, 4, or 8-bar recording lengths
+- [ ] Keep reverse and half-speed transitions phase-aligned
+- [x] Show armed state and clock position clearly on the Loop page
+
+### Phase 2: loops stored with presets
+
+- Save the active stereo loop alongside each of the 16 preset slots
+- Restore loop audio, length, routing, tempo, and modulation on recall
+- Validate missing/corrupt loop files without breaking preset recall
+- Minimize audio interruption while writing long loops to storage
+
+### Phase 3: onset-driven Granules
+
+- HAZE-style evolving clouds built from recent attacks
+- TUNNEL-style cyclical drone fragments
+- STRUM-style chains that rhythmically replay recent note onsets
+- Map Density to event activity and Texture to ordering/variation
+
+### Phase 4: calibration and regression
+
+- Render stereo fixtures for every mode, variant, looper route, and preset
+- Measure channel separation, peak, RMS/LUFS, DC, and feedback stability
+- Add input peak hold and a repeatable H1n calibration workflow
+- Reduce the 80 ms hardware buffer only after underrun and drift testing
 
 No parity percentage should be published without controlled listening tests.
