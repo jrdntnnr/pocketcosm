@@ -20,6 +20,12 @@ tests over feature-count comparisons.
 - Made Reverse use separate left and right rolling memories
 - Added reproducible dependency builds and headless load tests
 - Fixed slow service shutdowns
+- Added a shared 16-step tempo/subdivision pattern clock
+- Replaced Glitch and ARP parameter-only variants with real rhythmic patterns
+- Added MOSAIC/SEQ/GLIDE behavior to Micro Loop and distinct Multi Delay taps
+- Made Hold capture and sustain non-Cloud engines as well as Clouds
+- Routed PRE FX phrase loops through the active engine
+- Added separate source/loop monitor mutes and gain staging controls
 
 ## Next hardware session
 
@@ -34,9 +40,12 @@ tests over feature-count comparisons.
 
 - Add rendered-audio regression fixtures and threshold checks.
 - Persist the selected Clouds playback mode in preset files.
-- Give Glitch and ARP explicit rhythmic variant controls instead of parameter
-  macros alone.
-- Review the phrase looper's overdub gain and stereo record path.
+- Convert the phrase looper from mono-with-stereo-spread to true-stereo
+  recording while preserving its two-bank undo system.
+- Add more onset-driven Granules behavior inspired by note-chain and wash
+  workflows, without presenting Pocketcosm as a hardware clone.
+- Add adjustable LFO pitch modulation depth/rate rather than only a static
+  shifted voice.
 - Add an input calibration screen with peak hold.
 - Evaluate a global rjlib plate-reverb option against Clouds' internal reverb.
 

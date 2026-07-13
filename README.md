@@ -49,7 +49,8 @@ disabled automatically.
 Interface:
 
 - Perform: effect mode, per-engine variant row (three variants each),
-  Texture/Density XY pad, macro controls, Freeze, Capture, and Bypass
+  Texture/Density XY pad, macro controls, Hold, Capture, and Bypass. Rhythmic
+  modes show their current position on a shared 16-step clock.
 - Loop: record, play, overdub, undo, reverse, pre/post routing, half-speed,
   fade, loop progress, and hold-to-clear
 - Edit: 16 presets (A/B banks) and detailed sound controls. Tapping a preset
@@ -65,7 +66,7 @@ Interface:
 
 Controls:
 
-- Space: freeze/unfreeze
+- Space: hold/release the current effect texture
 - 1: demo generator on/off
 - 2 / 3 / 4 / 5: Cloud / Glitch / Arp / Reverse
 - T: tap tempo
@@ -86,16 +87,19 @@ Controls:
 Modes:
 
 - Cloud: Mutable Instruments Clouds DSP with Granular, Stretch, and Spectral variants
-- Glitch: probabilistic stereo chunk capture and repetition
-- Arp: tempo-sequenced repeat-and-pitch processing
-- Reverse: overlapping backward fragments from stereo rolling memories
-- Multi Delay: rjlib filtered stereo dub delay
-- Micro Loop: rjlib short-chunk capture and repetition
+- Glitch: BLOCKS, probabilistic INTERRUPT, and syncopated CHOP patterns
+- Arp: ascending, descending, or randomized repeat-and-pitch sequences
+- Reverse: TAPE, slow SWELL, and faster WARP fragment motion
+- Multi Delay: PATTERN, PING, and resonant WARP tap topologies
+- Micro Loop: pitched MOSAIC fragments, rearranged SEQ rhythms, and GLIDE runs
 
 The Cloud engine uses the original open-source Mutable Instruments Clouds DSP
 for stereo granular processing, freeze, pitch, feedback, diffusion, and
 reverb. Reverse retains an always-listening eight-second stereo memory. The
-separate phrase looper is optional.
+separate phrase looper is optional. Rhythmic effects share one
+tempo/subdivision clock so changing engines does not restart their phase.
+HOLD uses Clouds' native freeze in Cloud mode and a sustained micro-sampler in
+the other engines.
 
 The PocketTerm playback endpoint exposes no hardware mixer, so SYSTEM VOLUME
 is Pocketcosm's final software volume while the app owns ALSA. A

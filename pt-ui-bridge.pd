@@ -131,6 +131,7 @@
 #X obj 1180 380 s pc-loop-monitor;
 #X obj 1100 710 pt-ui-send source_monitor pc-source-monitor;
 #X obj 1100 735 pt-ui-send loop_monitor pc-loop-monitor;
+#X obj 1200 735 pt-ui-send pattern_step pc-pattern-step;
 #X connect 0 0 1 0;
 #X connect 1 0 2 0;
 #X connect 1 1 66 0;

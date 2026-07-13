@@ -23,10 +23,10 @@ phrase looper while replacing the weakest home-grown processing:
 
 - Listening tests with the H1n and representative instruments
 - Calibrated input trim and output loudness presets
-- Replacement or redesign of the legacy Glitch, Arp, Reverse, Multi Delay, and
-  Micro Loop engines
+- Further listening-led refinement of the new clocked Glitch, Arp, Reverse,
+  Multi Delay, and Micro Loop patterns
 - Automated rendered-audio tests for level, clipping, stereo, and latency
-- Phrase-looper behavior under true-stereo input
+- Conversion of the phrase looper's mono capture/undo core to true stereo
 
 Feature counts are not a useful quality metric here. New claims should be
 based on repeatable recordings and direct hardware listening tests.

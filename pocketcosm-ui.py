@@ -58,11 +58,11 @@ MODE_COLOR = (TEAL, PURPLE, ORANGE, RED, BLUE, GREEN)
 # macro for that engine. Names match the design handoff.
 VARIANT_NAMES = (
     ("GRANULAR", "STRETCH", "SPECTRAL"),
-    ("STUTTER", "SCATTER", "CHOP"),
+    ("BLOCKS", "INTERRUPT", "CHOP"),
     ("UP", "DOWN", "RANDOM"),
     ("TAPE", "SWELL", "WARP"),
-    ("DUAL", "PING", "SWARM"),
-    ("REPEAT", "STAB", "STRETCH"),
+    ("PATTERN", "PING", "WARP"),
+    ("MOSAIC", "SEQ", "GLIDE"),
 )
 VARIANTS = (
     (
@@ -152,6 +152,7 @@ DEFAULTS = {
     "loop_record": 0.0, "loop_play": 0.0, "loop_reverse": 0.0, "loop_route": 0.0,
     "loop_halfspeed": 0.0, "loop_ms": 1000.0, "loop_phase": 0.0,
     "undo_valid": 0.0, "overdub_active": 0.0, "preset_slot": 0.0,
+    "pattern_step": 0.0,
     "inmeter": -100.0, "outmeter": -100.0, "clip": 0.0,
 }
 
@@ -651,6 +652,12 @@ class PocketcosmUI:
         for i, r in enumerate(L["subs"]):
             on = self.sub[mode] == i
             self.lamp(r, color, "on" if on else "off", VARIANT_NAMES[mode][i], 12, radius=5)
+        if mode in (1, 2, 4, 5):
+            step = int(self.state["pattern_step"]) % 16
+            for i in range(16):
+                x = 20 + round(i * 322 / 15)
+                pygame.draw.circle(self.screen, color if i == step else (173, 158, 122),
+                                   (x, 153), 3 if i == step else 2)
         # XY pad
         xs, ys = XY_SPECS[mode]
         fx = self.normalized(xs[1], xs[2], self.state[xs[0]], xs[4])
@@ -660,7 +667,7 @@ class PocketcosmUI:
             self.fader(r, c, self.state[k], lo, hi, label, unit, curve)
         # actions
         rec = self.state["loop_record"] >= 0.5
-        self.lamp(L["actions"][0], TEAL, "on" if self.state["freeze"] >= 0.5 else "off", "FREEZE", 16, radius=7)
+        self.lamp(L["actions"][0], TEAL, "on" if self.state["freeze"] >= 0.5 else "off", "HOLD", 16, radius=7)
         self.lamp(L["actions"][1], RED, "on" if (rec or self.is_flash("capture")) else "off", "CAPTURE", 16, radius=7)
         self.lamp(L["actions"][2], GOLD, "on" if self.state["bypass"] >= 0.5 else "off", "BYPASS", 16, radius=7)
 

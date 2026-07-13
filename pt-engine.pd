@@ -14,3 +14,5 @@
 #X obj 280 20 pt-keys-extra;
 #X obj 280 55 pt-multidelay;
 #X obj 280 90 pt-microloop;
+#X obj 280 125 pt-pattern-clock;
+#X obj 280 160 pt-hold;

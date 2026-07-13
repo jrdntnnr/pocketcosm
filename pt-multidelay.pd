@@ -24,6 +24,11 @@
 #X obj 700 50 t b f;
 #X obj 620 110 f 100;
 #X obj 300 65 t f f;
+#X obj 560 150 r pc-variant;
+#X obj 560 180 sel 0 1 2;
+#X msg 560 215 dell 2 \, delr 3 \, bq 2;
+#X msg 650 245 dell 1 \, delr 2 \, bq 3;
+#X msg 740 275 dell 3 \, delr 5 \, bq 8;
 #X connect 0 0 2 0;
 #X connect 1 0 2 1;
 #X connect 2 0 3 0;
@@ -51,3 +56,10 @@
 #X connect 23 0 12 0;
 #X connect 24 0 12 0;
 #X connect 24 1 23 1;
+#X connect 25 0 26 0;
+#X connect 26 0 27 0;
+#X connect 26 1 28 0;
+#X connect 26 2 29 0;
+#X connect 27 0 2 2;
+#X connect 28 0 2 2;
+#X connect 29 0 2 2;

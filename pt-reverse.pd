@@ -2,7 +2,7 @@
 #X obj 20 20 r pc-grain;
 #X obj 20 50 max 120;
 #X obj 20 80 t f f;
-#X obj 20 110 expr 1000/$f1;
+#X obj 20 110 expr (1000/$f1)*if($f2==0\,1\,if($f2==1\,0.5\,1.5));
 #X obj 20 140 sig~;
 #X obj 20 170 phasor~;
 #X obj 130 170 +~ 0.5;
@@ -36,6 +36,7 @@
 #X obj 650 330 line~;
 #X obj 650 360 *~;
 #X obj 740 360 *~;
+#X obj 180 80 r pc-variant;
 #X connect 0 0 1 0;
 #X connect 1 0 2 0;
 #X connect 2 0 3 0;
@@ -78,3 +79,4 @@
 #X connect 28 0 36 0;
 #X connect 34 0 36 1;
 #X connect 36 0 30 0;
+#X connect 37 0 3 1;
