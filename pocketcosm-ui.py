@@ -208,14 +208,45 @@ VARIANTS = (
     ),
 )
 
-# XY pad mapping per engine: (param_key, low, high, label, curve)
+# XY pad macros per engine. Each axis is a label followed by two or more
+# (param_key, low, high, curve) targets. The first target also positions the
+# dot when a preset or fader changes externally.
 XY_SPECS = (
-    (("texture", 0, 1, "TEXTURE →", "lin"), ("density", 0, 1, "DENSITY", "lin")),
-    (("grain", 40, 350, "SLICE →", "log"), ("density", 0, 1, "DENSITY", "lin")),
-    (("bpm", 40, 200, "RATE →", "lin"), ("density", 0, 1, "RANGE", "lin")),
-    (("grain", 120, 1000, "SPEED →", "log"), ("delay", 20, 1000, "DEPTH", "log")),
-    (("bpm", 40, 200, "RATE →", "lin"), ("feedback", 0, 0.97, "REPEATS", "lin")),
-    (("grain", 40, 500, "SIZE →", "log"), ("feedback", 0, 0.97, "REPEATS", "lin")),
+    (  # Granules: grain character / event activity
+        ("SHAPE →", ("texture", 0.05, 0.95, "lin"), ("grain", 55, 850, "log"),
+         ("tone", 116, 84, "lin")),
+        ("ACTIVITY", ("density", 0.08, 1, "lin"), ("onset", 0.25, 0.92, "lin"),
+         ("bpm", 65, 165, "lin")),
+    ),
+    (  # Glitch: fragment shape / trigger activity
+        ("SHAPE →", ("grain", 350, 40, "log"), ("texture", 0.12, 0.95, "lin"),
+         ("tone", 114, 86, "lin")),
+        ("ACTIVITY", ("density", 0.08, 1, "lin"), ("bpm", 65, 185, "lin"),
+         ("onset", 0.28, 0.9, "lin")),
+    ),
+    (  # Arp: repeat articulation / clock and ambience
+        ("SHAPE →", ("grain", 320, 45, "log"), ("tone", 114, 84, "lin"),
+         ("pitchmix", 0, 0.55, "lin")),
+        ("ACTIVITY", ("bpm", 55, 190, "lin"), ("space", 0.08, 0.72, "lin"),
+         ("mix", 0.76, 0.98, "lin")),
+    ),
+    (  # Legacy Reverse: memory shape / depth
+        ("SHAPE →", ("grain", 120, 1000, "log"), ("texture", 0.08, 0.92, "lin"),
+         ("tone", 115, 84, "lin")),
+        ("ACTIVITY", ("delay", 20, 1000, "log"), ("space", 0.08, 0.78, "lin"),
+         ("mix", 0.76, 0.98, "lin")),
+    ),
+    (  # Multi Delay: timing/filter shape / repeat intensity
+        ("SHAPE →", ("bpm", 50, 190, "lin"), ("tone", 116, 82, "lin")),
+        ("ACTIVITY", ("feedback", 0.08, 0.9, "lin"), ("space", 0.05, 0.76, "lin"),
+         ("mix", 0.72, 0.98, "lin")),
+    ),
+    (  # Micro Loop: slice/pitch shape / clocked repeat intensity
+        ("SHAPE →", ("grain", 500, 40, "log"), ("tone", 115, 84, "lin"),
+         ("pitchmix", 0, 0.6, "lin")),
+        ("ACTIVITY", ("bpm", 55, 190, "lin"), ("feedback", 0.08, 0.88, "lin"),
+         ("space", 0.05, 0.74, "lin")),
+    ),
 )
 
 # Fader specs: (key, label, low, high, color, unit, curve)
@@ -954,9 +985,12 @@ class PocketcosmUI:
                                    (x, indicator_y), 3 if i == step else 2)
         # XY pad
         xs, ys = XY_SPECS[mode]
-        fx = self.normalized(xs[1], xs[2], self.state[xs[0]], xs[4])
-        fy = self.normalized(ys[1], ys[2], self.state[ys[0]], ys[4])
-        self.scope(L["pad"], color, fx, fy, xs[3], ys[3])
+        xprimary, yprimary = xs[1], ys[1]
+        fx = self.normalized(xprimary[1], xprimary[2],
+                             self.state[xprimary[0]], xprimary[3])
+        fy = self.normalized(yprimary[1], yprimary[2],
+                             self.state[yprimary[0]], yprimary[3])
+        self.scope(L["pad"], color, fx, fy, xs[0], ys[0])
         for r, (k, label, lo, hi, c, unit, curve) in zip(L["faders"], PERFORM_SLIDERS):
             self.fader(r, c, self.state[k], lo, hi, label, unit, curve)
         # actions
@@ -1155,11 +1189,12 @@ class PocketcosmUI:
         xs, ys = XY_SPECS[mode]
         xa = max(0.0, min(1.0, (pos[0] - pad.x) / pad.width))
         ya = max(0.0, min(1.0, 1 - (pos[1] - pad.y) / pad.height))
-        for spec, amt in ((xs, xa), (ys, ya)):
-            v = self.denormalized(spec[1], spec[2], amt, spec[4])
-            if spec[0] in ("bpm", "pitch", "tone"):
-                v = round(v)
-            self.set_value(spec[0], v)
+        for axis, amt in ((xs, xa), (ys, ya)):
+            for key, low, high, curve in axis[1:]:
+                value = self.denormalized(low, high, amt, curve)
+                if key in ("bpm", "pitch", "tone"):
+                    value = round(value)
+                self.set_value(key, value)
 
     def pointer_down(self, pos):
         now = time.monotonic()

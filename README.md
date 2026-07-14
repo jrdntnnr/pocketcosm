@@ -51,9 +51,12 @@ Interface:
 - Perform: four effect banks—Micro Loop, Granules, Glitch, and Multi Delay—
   exposing the 11 canonical MOSAIC/SEQ/GLIDE, HAZE/TUNNEL/STRUM,
   BLOCKS/INTERRUPT/ARP, and PATTERN/WARP effect identities. The page also has
-  a per-effect XY pad, macro controls, Hold, Capture, and Bypass. EFFECT FOCUS
-  is intentionally effect-forward through most of its range. Rhythmic effects
-  show their current position on a shared 16-step clock.
+  a per-effect XY pad, macro controls, Hold, Capture, and Bypass. The pad is a
+  two-dimensional performance macro: horizontal SHAPE changes multiple grain,
+  tone, and articulation parameters while vertical ACTIVITY changes multiple
+  event-rate, clock, repeat, and ambience parameters appropriate to the active
+  engine. EFFECT FOCUS is intentionally effect-forward through most of its
+  range. Rhythmic effects show their current position on a shared 16-step clock.
 - Micro Loop effects each expose four additional touch variations: SHARDS,
   OCTAVES, FIFTHS, and DRIFT for MOSAIC; GRID, SKIP, BURST, and SPARSE for SEQ;
   and RISE, FALL, PENDULUM, and SCATTER for GLIDE. Each variation changes the

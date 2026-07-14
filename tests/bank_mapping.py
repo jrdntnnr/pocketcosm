@@ -106,6 +106,8 @@ def main():
         select_bank = ui.PocketcosmUI.select_bank
         select_variation = ui.PocketcosmUI.select_variation
         perform_layout = ui.PocketcosmUI.perform_layout
+        update_xy = ui.PocketcosmUI.update_xy
+        denormalized = staticmethod(ui.PocketcosmUI.denormalized)
 
         def __init__(self):
             self.state = dict(ui.DEFAULTS)
@@ -116,12 +118,14 @@ def main():
             self.effect_mem = {}
             self.variation_mem = {}
             self.actions = []
+            self.set_keys = []
 
         def action(self, key):
             self.actions.append(key)
 
         def set_value(self, key, value):
             self.state[key] = float(value)
+            self.set_keys.append(key)
 
     controller = Harness()
     for bank, effects in enumerate(ui.BANK_EFFECTS):
@@ -176,6 +180,26 @@ def main():
         raise SystemExit("per-effect edited parameter memory was not restored")
     if not controller.actions or set(controller.actions) != {"transition"}:
         raise SystemExit("canonical selection did not use transition envelopes")
+
+    # Every performance-pad axis must be a real multi-parameter macro. Exercise
+    # the same update method used by touch input and ensure all advertised
+    # targets move; this prevents a regression to a feedback-only pad.
+    for mode, axes in enumerate(ui.XY_SPECS):
+        if any(len(axis) < 3 for axis in axes):
+            raise SystemExit(f"mode {mode} has a single-parameter XY axis")
+        controller.state["mode"] = mode
+        controller.set_keys = []
+        pad = controller.perform_layout()["pad"]
+        controller.update_xy((pad.x + round(pad.width * 0.8),
+                              pad.y + round(pad.height * 0.2)))
+        expected_keys = [target[0] for axis in axes for target in axis[1:]]
+        if controller.set_keys != expected_keys:
+            raise SystemExit(
+                f"mode {mode} XY touch did not update every macro target: "
+                f"{controller.set_keys} != {expected_keys}"
+            )
+        if len(set(expected_keys)) != len(expected_keys):
+            raise SystemExit(f"mode {mode} XY axes fight over the same parameter")
     print("Four-bank/11-effect mapping test passed")
 
 

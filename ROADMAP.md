@@ -164,6 +164,7 @@ direct-loop, and true-bypass controls.
 - [ ] Build a unified stereo onset/phrase event engine for all four banks
 - [ ] Add global forward/reverse effect playback
 - [ ] Standardize Activity, Shape, Repeats, and Subdivision controls
+  - [x] Make both XY-pad axes multi-parameter SHAPE and ACTIVITY macros
 
 #### Phase 8.2: Micro Loop variation engine (complete)
 
@@ -183,5 +184,14 @@ direct-loop, and true-bypass controls.
 - [x] Remember edited controls independently for all 12 Granules behaviors
 - [x] Preserve first-variation behavior for every legacy Cloud preset
 - [x] Render and safety-check all 12 behaviors, including output distinction
+
+### Phase 9: output performance recording (planned)
+
+- [ ] Add a large touch-safe RECORD OUTPUT control and elapsed-time/status display
+- [ ] Capture the exact post-effect, post-monitor, post-master stereo output to WAV
+- [ ] Create timestamped recordings in a documented user-accessible directory
+- [ ] Close files safely on stop, app exit, service restart, and storage failure
+- [ ] Keep disk writing off the audio-critical path and report free-space errors
+- [ ] Add recording integrity, channel separation, and long-session stability tests
 
 No parity percentage should be published without controlled listening tests.
