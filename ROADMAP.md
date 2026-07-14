@@ -205,13 +205,13 @@ direct-loop, and true-bypass controls.
 - [x] Preserve first-variation behavior for legacy Multi Delay, PING, and WARP presets
 - [x] Render and safety-check all 8 behaviors, including stereo distinction
 
-### Phase 9: output performance recording (planned)
+### Phase 9: output performance recording (complete)
 
-- [ ] Add a large touch-safe RECORD OUTPUT control and elapsed-time/status display
-- [ ] Capture the exact post-effect, post-monitor, post-master stereo output to WAV
-- [ ] Create timestamped recordings in a documented user-accessible directory
-- [ ] Close files safely on stop, app exit, service restart, and storage failure
-- [ ] Keep disk writing off the audio-critical path and report free-space errors
-- [ ] Add recording integrity, channel separation, and long-session stability tests
+- [x] Add a large touch-safe RECORD OUTPUT control and elapsed-time/status display
+- [x] Capture the exact post-effect, post-monitor, post-master stereo output to WAV
+- [x] Create timestamped recordings in a documented user-accessible directory
+- [x] Close files safely on stop, app exit, service restart, and storage failure
+- [x] Use Pure Data's buffered WAV writer and report creation/free-space errors
+- [x] Add exact-bus, 24-bit format, channel separation, and sustained-write tests
 
 No parity percentage should be published without controlled listening tests.

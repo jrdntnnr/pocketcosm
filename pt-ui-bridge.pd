@@ -65,7 +65,7 @@
 #X obj 420 290 t f f;
 #X obj 420 320 s pc-preset-slot;
 #X obj 515 320 s pc-preset-slot-r;
-#X obj 20 370 route overdub undo clear preset_recall preset_save fade record_request overdub_request transition;
+#X obj 20 370 route overdub undo clear preset_recall preset_save fade record_request overdub_request transition output_record_start output_record_stop;
 #X obj 20 400 s pc-loop-overdub;
 #X obj 145 400 s pc-loop-undo;
 #X obj 250 400 s pc-loop-clear;
@@ -155,6 +155,11 @@
 #X obj 300 425 s pc-transition-begin;
 #X obj 1240 430 s pc-effect-variation;
 #X obj 1200 810 pt-ui-send effect_variation pc-effect-variation;
+#X obj 420 425 s pc-output-record-start;
+#X obj 560 425 s pc-output-record-stop;
+#X obj 720 810 pt-ui-send output_recording pc-output-recording;
+#X obj 930 810 pt-ui-send output_record_seconds pc-output-record-seconds;
+#X obj 1100 810 pt-ui-send output_record_error pc-output-record-error;
 #X connect 0 0 1 0;
 #X connect 1 0 2 0;
 #X connect 1 1 66 0;
@@ -255,4 +260,6 @@
 #X connect 66 6 139 0;
 #X connect 66 7 140 0;
 #X connect 66 8 153 0;
+#X connect 66 9 156 0;
+#X connect 66 10 157 0;
 #X connect 2 36 154 0;

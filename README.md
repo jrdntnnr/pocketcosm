@@ -73,8 +73,9 @@ Interface:
 - Multi Delay exposes STRAIGHT, PINGPONG, CASCADE, and POLY for PATTERN, plus
   CLASSIC, BEND, ORBIT, and MELT for WARP. PATTERN rearranges or rotates stereo
   beat divisions; WARP adds clocked delay-time bends and resonant filter motion.
-- Loop: record, play, overdub, undo, reverse, pre/post routing, half-speed,
-  fade, loop progress, and hold-to-clear
+- Loop: phrase record, play, overdub, undo, reverse, pre/post routing,
+  half-speed, fade, loop progress, hold-to-clear, and a separate REC OUTPUT
+  control for capturing the complete performance to disk
 - Edit: 16 presets (A/B banks) and detailed sound controls. Tapping a preset
   number recalls it immediately; LOAD reloads the selected slot and SAVE
   overwrites it. If a phrase loop exists, SAVE also writes its true-stereo
@@ -96,6 +97,7 @@ Interface:
 - Tap the bottom navigation bar or press Tab to change pages
 - Tap the EXIT button in the top-right corner to close Pocketcosm
 - Press F10 to close Pocketcosm
+- Press F9 to start or stop final stereo output recording
 
 Controls:
 
@@ -116,6 +118,7 @@ Controls:
 - B / N: octave down / up pitch voice
 - D / E: lower / higher rhythmic density
 - I / K: lower / higher onset sensitivity
+- F9: start / stop final 24-bit stereo output recording
 
 Banks and effects:
 
@@ -207,6 +210,19 @@ Phrase looper:
 - PRE-FX direct loop monitoring follows EFFECT FOCUS, so the processed loop is
   dominant by default; POST-FX loops remain full-level because they are
   already printed effects
+
+Output recording:
+
+- REC OUTPUT on the Loop page records the exact final stereo speaker bus after
+  effects, monitor routing, output trim, system volume, transition fades, and
+  the protected output ceiling
+- Files are 24-bit WAVs named `pocketcosm-YYYYMMDD-HHMMSS.wav` under
+  `~/Music/Pocketcosm/`; set `POCKETCOSM_RECORDING_DIR` in `config.env` to use
+  another path without spaces
+- The header and button show elapsed recording time. Recording is stopped and
+  the WAV header is closed before normal app exit or service restart
+- Recording refuses to start below 64 MiB free and stops below 32 MiB, if the
+  storage disappears, or if Pure Data fails to create the file
 
 MIDI:
 

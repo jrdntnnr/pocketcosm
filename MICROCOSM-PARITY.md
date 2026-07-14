@@ -35,6 +35,8 @@ phrase looper while replacing the weakest home-grown processing:
 - PATTERN and WARP now have four independently remembered behaviors each,
   combining distinct stereo beat divisions with rotating taps, clocked
   delay-time bends, and resonant filter motion.
+- The complete protected stereo output can now be recorded directly to 24-bit
+  WAV with elapsed status, storage checks, and safe stop-before-exit handling.
 
 ## Still to validate or improve
 

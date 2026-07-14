@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import math
 import os
+import pathlib
+import shutil
 import socket
 import time
 
@@ -27,6 +29,23 @@ WIDTH, HEIGHT = 640, 480
 PD_HOST, PD_PORT = "127.0.0.1", 9001
 UI_PORT = 9002
 FONT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts")
+DEFAULT_RECORDING_DIR = pathlib.Path.home() / "Music" / "Pocketcosm"
+MIN_RECORD_START_FREE = 64 * 1024 * 1024
+MIN_RECORD_CONTINUE_FREE = 32 * 1024 * 1024
+
+
+def next_recording_path(directory, stamp=None):
+    """Return a collision-free timestamped WAV path in directory."""
+    directory = pathlib.Path(directory)
+    stamp = stamp or time.strftime("%Y%m%d-%H%M%S")
+    base = directory / f"pocketcosm-{stamp}.wav"
+    if not base.exists():
+        return base
+    for suffix in range(2, 1000):
+        candidate = directory / f"pocketcosm-{stamp}-{suffix}.wav"
+        if not candidate.exists():
+            return candidate
+    raise OSError("too many recordings share the same timestamp")
 
 # ----- Palette (vivid, per design tokens) -------------------------------------
 RED = (232, 76, 43)
@@ -364,6 +383,8 @@ DEFAULTS = {
     "inmeter": -100.0, "outmeter": -100.0,
     "inmeter_l": -100.0, "inmeter_r": -100.0,
     "outmeter_l": -100.0, "outmeter_r": -100.0, "clip": 0.0,
+    "output_recording": 0.0, "output_record_seconds": 0.0,
+    "output_record_error": 0.0,
 }
 
 
@@ -429,6 +450,13 @@ class PocketcosmUI:
         self.unmuted_master = self.state["master_volume"]
         self.previous = dict(self.state)
         self.peak_hold = {"in": -100.0, "out": -100.0}
+        self.recording_dir = pathlib.Path(
+            os.environ.get("POCKETCOSM_RECORDING_DIR", DEFAULT_RECORDING_DIR)
+        ).expanduser()
+        self.output_record_path = None
+        self.output_record_started = None
+        self.record_error_text = ""
+        self.last_record_storage_check = 0.0
 
         self.tx = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.rx = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -546,6 +574,51 @@ class PocketcosmUI:
 
     def action(self, key):
         self.send(f"action {key}")
+
+    def _recording_error(self, message):
+        self.record_error_text = message
+        self.state["output_record_error"] = 1.0
+
+    def start_output_recording(self):
+        try:
+            self.recording_dir.mkdir(parents=True, exist_ok=True)
+            free = shutil.disk_usage(self.recording_dir).free
+            if free < MIN_RECORD_START_FREE:
+                raise OSError("LOW DISK SPACE")
+            path = next_recording_path(self.recording_dir)
+            path_text = str(path)
+            if (not path_text.isascii() or any(ch.isspace() for ch in path_text)
+                    or ";" in path_text or "," in path_text):
+                raise OSError("RECORD PATH MUST NOT CONTAIN SPACES")
+        except OSError as exc:
+            self._recording_error(str(exc).upper())
+            return
+        self.output_record_path = path
+        self.output_record_started = time.monotonic()
+        self.last_record_storage_check = self.output_record_started
+        self.record_error_text = ""
+        self.state["output_record_error"] = 0.0
+        self.state["output_record_seconds"] = 0.0
+        self.state["output_recording"] = 1.0
+        self.send(f"action output_record_start {path_text}")
+
+    def stop_output_recording(self, error=None):
+        if self.state.get("output_recording", 0) >= 0.5 or self.output_record_started is not None:
+            self.action("output_record_stop")
+        self.state["output_recording"] = 0.0
+        self.output_record_started = None
+        if error:
+            self._recording_error(error)
+
+    def toggle_output_recording(self):
+        if self.state.get("output_recording", 0) >= 0.5:
+            self.stop_output_recording()
+        else:
+            self.start_output_recording()
+
+    def output_record_time(self):
+        seconds = max(0, round(self.state.get("output_record_seconds", 0)))
+        return f"{seconds // 60:02d}:{seconds % 60:02d}"
 
     def toggle(self, key):
         self.set_value(key, 0 if self.state.get(key, 0) >= 0.5 else 1)
@@ -876,6 +949,9 @@ class PocketcosmUI:
         self.text("CLIP", (528, 28), "bold", 9, (125, 111, 79), "midright")
         cc = RED if clip else (194, 174, 130)
         pygame.draw.circle(self.screen, cc, (539, 28), 5)
+        if self.state.get("output_recording", 0) >= 0.5:
+            self.text(f"REC {self.output_record_time()}", (550, 10), "mono", 9,
+                      RED, "topright")
         # EXIT lamp (red, unlit guard)
         ex = pygame.Rect(560, 13, 50, 30)
         self.exit_rect = ex
@@ -957,6 +1033,7 @@ class PocketcosmUI:
         L["mods"] = [pygame.Rect(18 + i * (mw + 13), 292, mw, 58) for i in range(6)]
         L["quant"] = pygame.Rect(320, 365, 143, 52)
         L["bars"] = pygame.Rect(478, 365, 144, 52)
+        L["output_record"] = pygame.Rect(18, 365, 287, 52)
         return L
 
     def edit_layout(self):
@@ -1066,8 +1143,6 @@ class PocketcosmUI:
         armed = self.state["loop_armed"] >= 0.5
         playing = self.state["loop_play"] >= 0.5 and not rec
         self.text("PHRASE LOOP", (18, 82), "display", 20, (42, 34, 24), "midleft", (255, 255, 255))
-        if self.state["loop_valid"] >= 0.5:
-            self.text("IN MEMORY", (176, 82), "mono", 11, TEAL, "midleft")
         secs = self.state["loop_ms"] / 1000.0
         self.led(f"{secs:05.1f} SEC", (622, 82), 16, "midright")
         beat = int(self.state["beat_step"]) % 4
@@ -1115,6 +1190,21 @@ class PocketcosmUI:
                   14, radius=7, sublabel="START / STOP")
         self.lamp(L["bars"], PURPLE, "on" if bidx else "off", LOOP_BARS[bidx][0],
                   14, radius=7, sublabel="AUTO LENGTH")
+        output_recording = self.state.get("output_recording", 0) >= 0.5
+        if output_recording:
+            output_label = "STOP OUTPUT"
+            output_sub = f"{self.output_record_time()} · WRITING WAV"
+            output_state = "on"
+        elif self.record_error_text:
+            output_label = "REC FAILED"
+            output_sub = self.record_error_text[:32]
+            output_state = "on"
+        else:
+            output_label = "REC OUTPUT"
+            output_sub = "FINAL 24-BIT STEREO WAV"
+            output_state = "off"
+        self.lamp(L["output_record"], RED, output_state, output_label, 14,
+                  radius=7, sublabel=output_sub, pulse=output_recording)
         # status
         if rec:
             status, scol = "RECORDING", RED
@@ -1128,7 +1218,7 @@ class PocketcosmUI:
             status, scol = "STOPPED", SECONDARY
         else:
             status, scol = "EMPTY", (169, 156, 124)
-        self.text(status, (18, 405), "display", 22, scol, "midleft", (255, 255, 255))
+        self.text(status, (176, 82), "mono", 11, scol, "midleft")
 
     def edit_page(self):
         L = self.edit_layout()
@@ -1296,6 +1386,8 @@ class PocketcosmUI:
                 self.toggle("loop_play")
             elif L["over"].collidepoint(pos):
                 self.action("overdub_request")
+            elif L["output_record"].collidepoint(pos):
+                self.toggle_output_recording()
             elif L["quant"].collidepoint(pos):
                 qidx = min(range(len(LOOP_QUANTIZE)),
                            key=lambda i: abs(LOOP_QUANTIZE[i][1] - self.state["loop_quantize"]))
@@ -1429,6 +1521,8 @@ class PocketcosmUI:
             self.select_bank(key - pygame.K_2)
         elif key == pygame.K_r:
             self.action("record_request")
+        elif key == pygame.K_F9:
+            self.toggle_output_recording()
         elif key == pygame.K_o:
             self.action("overdub_request")
         elif key == pygame.K_p:
@@ -1499,6 +1593,27 @@ class PocketcosmUI:
                 self.clear_progress = 0.0
         if now - self.last_sync > 2.0:
             self.sync()
+        if self.state.get("output_recording", 0) >= 0.5:
+            if self.output_record_started is not None:
+                elapsed = int(now - self.output_record_started)
+                self.state["output_record_seconds"] = max(
+                    self.state.get("output_record_seconds", 0), elapsed
+                )
+            if now - self.last_record_storage_check >= 2.0:
+                self.last_record_storage_check = now
+                if (self.output_record_started is not None
+                        and now - self.output_record_started >= 2.0
+                        and self.output_record_path is not None
+                        and not self.output_record_path.exists()):
+                    self.stop_output_recording("RECORD FILE WAS NOT CREATED")
+                    return
+                try:
+                    free = shutil.disk_usage(self.recording_dir).free
+                except OSError:
+                    self.stop_output_recording("STORAGE UNAVAILABLE")
+                else:
+                    if free < MIN_RECORD_CONTINUE_FREE:
+                        self.stop_output_recording("DISK FULL — RECORDING STOPPED")
 
     def run(self):
         self.sync()
@@ -1510,6 +1625,9 @@ class PocketcosmUI:
                 self.draw()
                 self.clock.tick(20)
         finally:
+            if self.state.get("output_recording", 0) >= 0.5:
+                self.stop_output_recording()
+                time.sleep(0.12)
             self.rx.close()
             self.tx.close()
             pygame.quit()

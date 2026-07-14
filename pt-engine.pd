@@ -20,3 +20,4 @@
 #X obj 390 20 pt-loop-persistence;
 #X obj 390 55 pt-state-transition;
 #X obj 390 90 pt-loop-motion;
+#X obj 390 125 pt-output-recorder;

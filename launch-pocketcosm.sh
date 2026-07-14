@@ -52,6 +52,11 @@ fi
 
 cleanup() {
   trap - EXIT INT TERM
+  if [ -n "${pd_pid:-}" ] && kill -0 "$pd_pid" 2>/dev/null; then
+    printf 'action output_record_stop;\n' | \
+      /usr/bin/pdsend 9001 localhost udp >/dev/null 2>&1 || true
+    sleep 0.15
+  fi
   if [ -n "${ui_pid:-}" ]; then
     kill "$ui_pid" 2>/dev/null || true
   fi
