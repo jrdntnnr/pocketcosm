@@ -8,16 +8,19 @@ bash -n build-dsp.sh launch-pocketcosm.sh restore-desktop-audio.sh \
   toggle-pocketcosm.sh tests/pd-load.sh tests/loop-quantize.sh \
   tests/loop-persistence.sh tests/cloud-events.sh tests/rendered-audio.sh \
   tests/rendered-variants.sh tests/rendered-loop-routes.sh tests/transitions.sh \
-  tests/rendered-presets.sh tests/rendered-stability.sh
+  tests/rendered-presets.sh tests/rendered-stability.sh tests/loop-motion.sh
 python3 -m py_compile pocketcosm-ui.py
 python3 -m py_compile tests/audio_metrics.py
 python3 -m py_compile tests/preset_loudness.py
+python3 -m py_compile tests/preset_values.py
 git diff --check
 test "$(wc -l < presets.txt)" -eq 16
 awk 'NF != 30 { exit 1 }' presets.txt
 tests/pd-load.sh
 tests/loop-quantize.sh
 tests/loop-persistence.sh
+tests/loop-motion.sh
+tests/preset_values.py
 tests/cloud-events.sh
 tests/transitions.sh
 tests/rendered-audio.sh

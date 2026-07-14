@@ -128,10 +128,12 @@ ms; use 80 ms as the fallback if a long session develops crackles.
 
 The UCA222/PCM2902 exposes fixed-gain line capture and no ALSA capture mixer.
 Use Pocketcosm INPUT GAIN for software trim: the tested source measured
-−14.4 dBFS raw and is configured locally at 1.4×. Software gain can compensate
-for a quiet line source, but a microphone, passive guitar, or other
-high-impedance source still needs an appropriate preamp or DI to avoid excess
-noise and impedance-related tone loss.
+−14.4 dBFS raw, but required more perceived level through the effects, so the
+control now reaches 8× and the UCA222 starts locally at 4×. Use the Levels peak
+hold to reduce gain if it reports HOT. Software gain can compensate for a
+quiet line source, but a microphone, passive guitar, or other high-impedance
+source still needs an appropriate preamp or DI to avoid excess noise and
+impedance-related tone loss.
 
 ## DSP dependencies
 

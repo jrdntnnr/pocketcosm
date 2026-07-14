@@ -82,7 +82,25 @@ def integrated_lufs(channels, rate):
     return round(-0.691 + 10 * math.log10(integrated), 3)
 
 
-def analyze(path):
+def cubic_true_peak(channels):
+    """Estimate inter-sample peak using 4x Catmull-Rom interpolation."""
+    peak = max((abs(value) for channel in channels for value in channel), default=0)
+    for values in channels:
+        for index in range(1, len(values) - 2):
+            p0, p1, p2, p3 = values[index - 1:index + 3]
+            for t in (0.25, 0.5, 0.75):
+                t2 = t * t
+                t3 = t2 * t
+                value = 0.5 * (
+                    2 * p1 + (-p0 + p2) * t
+                    + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2
+                    + (-p0 + 3 * p1 - 3 * p2 + p3) * t3
+                )
+                peak = max(peak, abs(value))
+    return round(db(peak), 3)
+
+
+def analyze(path, true_peak=False):
     with wave.open(path, "rb") as wav:
         channels = wav.getnchannels()
         frames = wav.getnframes()
@@ -134,11 +152,13 @@ def analyze(path):
         rpower = sum((r - rmean) ** 2 for r in right[:count])
         denom = math.sqrt(lpower * rpower)
         result["stereo_correlation"] = round(numerator / denom, 5) if denom else 0
+    if true_peak:
+        result["true_peak_dbtp"] = cubic_true_peak(separated)
     return result
 
 
 def safety_errors(metrics, max_abs_correlation=None, min_lufs=None, max_lufs=None,
-                  max_tail_growth=None):
+                  max_tail_growth=None, max_true_peak=None):
     errors = []
     if metrics["channels"] != 2:
         errors.append("fixture is not stereo")
@@ -169,6 +189,9 @@ def safety_errors(metrics, max_abs_correlation=None, min_lufs=None, max_lufs=Non
     if (max_tail_growth is not None
             and metrics.get("tail_growth_db", 240) > max_tail_growth):
         errors.append(f"tail growth exceeds {max_tail_growth} dB")
+    if (max_true_peak is not None
+            and metrics.get("true_peak_dbtp", 240) > max_true_peak):
+        errors.append(f"estimated true peak exceeds {max_true_peak} dBTP")
     return errors
 
 
@@ -180,13 +203,15 @@ def main():
     parser.add_argument("--min-lufs", type=float)
     parser.add_argument("--max-lufs", type=float)
     parser.add_argument("--max-tail-growth", type=float)
+    parser.add_argument("--true-peak", action="store_true")
+    parser.add_argument("--max-true-peak", type=float)
     args = parser.parse_args()
-    metrics = analyze(args.wav)
+    metrics = analyze(args.wav, args.true_peak)
     print(json.dumps(metrics, sort_keys=True))
     if args.check:
         errors = safety_errors(
             metrics, args.max_abs_correlation, args.min_lufs, args.max_lufs,
-            args.max_tail_growth
+            args.max_tail_growth, args.max_true_peak
         )
         if errors:
             for error in errors:

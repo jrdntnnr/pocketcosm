@@ -40,6 +40,10 @@ tests over feature-count comparisons.
 - Added all 16 factory presets to rendered regression and matched their
   integrated loudness to a six-LU window with per-preset output trims
 - Added six-second 94%-feedback/freeze stability renders and tail-growth checks
+- Added estimated 4x inter-sample true-peak checks to the long stability renders
+- Added factory-preset value/range coverage and loop-motion continuity checks
+- Extended fixed-gain USB-interface input trim to 8x with a 4x UCA222 startup
+  setting on the test unit
 - Validated 60, 40, and 20 ms hardware starts with the USB interface and
   retained 40 ms as the production buffer for additional long-session margin
 
@@ -56,10 +60,10 @@ tests over feature-count comparisons.
 
 ## Remaining engineering work
 
-- Add explicit preset modulation-value and loop-motion continuity assertions.
-- Add true-peak/oversampling checks beyond integer-PCM sample peaks.
-- Extend hardware buffer validation from short clean starts to a long
-  USB-input/HDMI-output clock-drift soak.
+- Extend hardware buffer validation from short clean starts to an hours-long
+  USB-input/PocketTerm-output clock-drift soak.
+- Measure physical round-trip latency rather than relying on configured buffer
+  size and clean-start tests.
 - Evaluate a global rjlib plate-reverb option against Clouds' internal reverb.
 
 ## Performance workflow roadmap
@@ -100,5 +104,13 @@ direct-loop, and true-bypass controls.
 - [x] Add integrated loudness, six-second feedback/freeze, and tail-growth checks
 - [x] Add input/output peak hold and a repeatable USB-input calibration workflow
 - [x] Reduce the production hardware buffer from 80 ms to 40 ms after staged trials
+
+### Phase 5: gain range and signal-integrity regression (complete)
+
+- [x] Extend software input trim to 8x for fixed-gain line interfaces
+- [x] Set this UCA222 installation to a practical 4x startup gain
+- [x] Add estimated 4x inter-sample true-peak checks to stability renders
+- [x] Assert factory-preset ranges, engine coverage, modulation, and uniqueness
+- [x] Assert that reverse and half-speed loop changes preserve playback phase
 
 No parity percentage should be published without controlled listening tests.

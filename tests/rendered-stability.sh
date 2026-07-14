@@ -23,7 +23,7 @@ for mode in $(seq 0 5); do
   wav="/tmp/pocketcosm-stability-$mode.wav"
   test -s "$wav"
   python3 "$project_dir/tests/audio_metrics.py" --check \
-    --max-tail-growth 18 "$wav"
+    --true-peak --max-true-peak -1 --max-tail-growth 18 "$wav"
 done
 
 printf 'Long feedback/freeze stability test passed\n'

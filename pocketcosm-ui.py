@@ -132,7 +132,7 @@ EDIT_SLIDERS = (
 )
 
 LEVEL_SLIDERS = (
-    ("input_gain", "INPUT GAIN", 0, 2, TEAL, "x", "lin"),
+    ("input_gain", "INPUT GAIN", 0, 8, TEAL, "x", "lin"),
     ("output_gain", "OUTPUT TRIM", 0, 2, ORANGE, "x", "lin"),
     ("master_volume", "SYSTEM VOLUME", 0, 1, GREEN, "%", "lin"),
 )
