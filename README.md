@@ -9,6 +9,7 @@ with a dedicated native Pygame touchscreen interface.
 - Pure Data 0.55 or newer
 - Python 3 and Pygame 2
 - ALSA output
+- CMake, a C++ compiler, and Pure Data development headers
 - Optional class-compliant USB audio interface for live input
 
 The touchscreen interface uses a 1970s instrument-panel visual design. The
@@ -17,8 +18,17 @@ in `fonts/` and loaded relative to the app; no system font install is needed.
 
 ## Installation
 
-Clone the project to `/home/pi/pocketcosm`, then install the included user
-service and desktop launcher:
+Clone the project and its pinned DSP dependencies to `/home/pi/pocketcosm`,
+then build the Mutable Instruments Clouds external:
+
+```sh
+git clone --recursive <repository-url> /home/pi/pocketcosm
+cd /home/pi/pocketcosm
+sudo apt-get install cmake build-essential puredata-dev
+./build-dsp.sh
+```
+
+Then install the included user service and desktop launcher:
 
 ```sh
 mkdir -p ~/.config/systemd/user ~/Desktop
@@ -38,20 +48,72 @@ disabled automatically.
 
 Interface:
 
-- Perform: effect mode, per-engine variant row (three variants each),
-  Texture/Density XY pad, macro controls, Freeze, Capture, and Bypass
-- Loop: record, play, overdub, undo, reverse, pre/post routing, half-speed,
-  fade, loop progress, and hold-to-clear
-- Edit: 16 presets (A/B banks) and detailed sound controls
+- Perform: four effect banks—Micro Loop, Granules, Glitch, and Multi Delay—
+  exposing the 11 canonical MOSAIC/SEQ/GLIDE, HAZE/TUNNEL/STRUM,
+  BLOCKS/INTERRUPT/ARP, and PATTERN/WARP effect identities. The page also has
+  a per-effect XY pad, macro controls, Hold, Capture, and Bypass. The pad is a
+  two-dimensional performance macro: horizontal SHAPE changes multiple grain,
+  tone, and articulation parameters while vertical ACTIVITY changes multiple
+  event-rate, clock, repeat, and ambience parameters appropriate to the active
+  engine. EFFECT FOCUS is intentionally effect-forward through most of its
+  range. Rhythmic effects show their current position on a shared 16-step clock.
+- Micro Loop effects each expose four additional touch variations: SHARDS,
+  OCTAVES, FIFTHS, and DRIFT for MOSAIC; GRID, SKIP, BURST, and SPARSE for SEQ;
+  and RISE, FALL, PENDULUM, and SCATTER for GLIDE. Each variation changes the
+  fragment trigger, duration, pitch path, and repeat topology.
+- Granules effects also expose four touch variations: MIST, BLOOM, PULSE, and
+  BACKWASH for HAZE; DRONE, DESCEND, RESONATE, and INFINITE for TUNNEL; and
+  FORWARD, REVERSE, ALTERNATE, and RANDOM for STRUM. They change onset/clock
+  scheduling, scan direction, pitch trajectory, chain length, and Clouds
+  texture while retaining the bank's live-input response.
+- Glitch effects expose four variations each: QUARTERS, SYNCOPATE, TUMBLE, and
+  FRACTURE for BLOCKS; GATE, STUTTER, BURST, and CHANCE for INTERRUPT; and
+  UPWARD, DOWNWARD, BOUNCE, and RANDOM for ARP. These change trigger masks,
+  fragment-size trajectories, repeat counts, probability, and pitch paths.
+- Multi Delay exposes STRAIGHT, PINGPONG, CASCADE, and POLY for PATTERN, plus
+  CLASSIC, BEND, ORBIT, and MELT for WARP. PATTERN rearranges or rotates stereo
+  beat divisions; WARP adds clocked delay-time bends and resonant filter motion.
+- All four banks share an always-running eight-second stereo phrase memory.
+  Onsets and subdivision events replay recent material through two overlapping
+  six-millisecond-faded voices before it enters the selected effect processor.
+- The blue EVENT DIRECTION button cycles FORWARD, REVERSE, ALTERNATE, and
+  RANDOM. It is global and independent of effect presets, so direction remains
+  stable while changing sounds.
+- SHAPE controls event age/length and bank character; ACTIVITY controls event
+  frequency and onset response; FEEDBACK remains repeat depth and the selected
+  subdivision supplies the shared rhythmic grid.
+- Loop: phrase record, play, overdub, undo, reverse, pre/post routing,
+  half-speed, fade, loop progress, hold-to-clear, and a separate REC OUTPUT
+  control for capturing the complete performance to disk
+- Edit: 16 presets (A/B banks) and detailed sound controls. Tapping a preset
+  number recalls it immediately; LOAD reloads the selected slot and SAVE
+  overwrites it. If a phrase loop exists, SAVE also writes its true-stereo
+  audio and restores it with that preset. Recalling a slot with no saved loop,
+  or whose loop file is unavailable, leaves the current phrase playing at its
+  full recorded length and preserves routing, reverse, half-speed, quantize,
+  bar length, and direct-monitor choices. The selected slot's performance name
+  is shown above the bank so its intended character is visible rather than
+  represented by a number alone.
+- Mod: independent base pitch, shifted-voice blend, LFO depth, and LFO rate,
+  with OFF, SUBTLE, and WIDE shortcuts
+- Levels: true-stereo H1n input/output meters with peak hold, H1n input gain,
+  post-effect output trim, final system volume, independent SOURCE/LOOP
+  monitor mutes, master mute, and unity reset. Tap the meter panel to reset
+  held peaks; play the loudest expected source and adjust INPUT until the
+  guidance reads CALIBRATION GOOD. Muting SOURCE or LOOP removes only its
+  direct monitor path; it can still feed the active effect, allowing
+  wet-output-only monitoring.
 - Tap the bottom navigation bar or press Tab to change pages
 - Tap the EXIT button in the top-right corner to close Pocketcosm
 - Press F10 to close Pocketcosm
+- Press F8 to cycle global phrase-event direction
+- Press F9 to start or stop final stereo output recording
 
 Controls:
 
-- Space: freeze/unfreeze
+- Space: hold/release the current effect texture
 - 1: demo generator on/off
-- 2 / 3 / 4 / 5: Cloud / Glitch / Arp / Reverse
+- 2 / 3 / 4 / 5: Micro Loop / Granules / Glitch / Multi Delay banks
 - T: tap tempo
 - Q / W: short or long grains
 - A / S: lower or higher wet mix
@@ -66,27 +128,113 @@ Controls:
 - B / N: octave down / up pitch voice
 - D / E: lower / higher rhythmic density
 - I / K: lower / higher onset sensitivity
+- F8: cycle FORWARD, REVERSE, ALTERNATE, and RANDOM phrase playback
+- F9: start / stop final 24-bit stereo output recording
 
-Modes:
+Banks and effects:
 
-- Cloud: overlapping diffuse grains
-- Glitch: tempo-quantized random micro-cuts
-- Arp: sequenced memory taps with resonant pitch coloring
-- Reverse: overlapping backward fragments
+- Micro Loop: pitched MOSAIC fragments, rearranged SEQ rhythms, and GLIDE runs
+- Granules: onset-driven HAZE attack clouds, TUNNEL drone cycles, and STRUM
+  replay chains, built on Mutable Instruments Clouds DSP
+- Glitch: BLOCKS, probabilistic INTERRUPT, and repeat-and-pitch ARP sequences
+- Multi Delay: rhythmic PATTERN and resonant/pitch-shifted WARP tap topologies
 
-The main effect memory is an always-listening eight-second rolling buffer.
-Freeze stops new input from replacing that memory; the separate phrase looper
-is optional.
+The completed bank refactor gives all 11 canonical effects exact identities.
+Existing CHOP, PING, ARP-direction, and Reverse preset states remain recallable
+with their original DSP and saved loops, but are explicitly labelled LEGACY
+instead of silently impersonating INTERRUPT, PATTERN, or canonical ARP.
 
-The PocketTerm hardware exposes playback only. A class-compliant USB audio
-interface is detected automatically at launch and used for live stereo input;
-otherwise enable DEMO.
+The Cloud engine uses the original open-source Mutable Instruments Clouds DSP
+for stereo granular processing, freeze, pitch, feedback, diffusion, and
+reverb. Density controls event activity/chain length and Texture controls
+position drift and ordering in its onset-driven behaviors. Reverse retains an
+always-listening eight-second stereo memory. The
+separate phrase looper is optional. Rhythmic effects share one
+tempo/subdivision clock so changing engines does not restart their phase.
+HOLD uses Clouds' native freeze in Cloud mode and a sustained micro-sampler in
+the other engines. Preset and engine-macro changes use a short output safety
+crossfade. Phrase-loop reverse and half-speed changes retain the current
+reader phase and use a separate short transition envelope, so they do not
+restart or invalidate the phrase.
+
+The ambience selector uses the established `rev3~` network for ROOM, HALL,
+and SPACE. PLATE switches to rjlib's Dattorro-style stereo plate with an
+80 ms equal-power handoff, so changing algorithms does not hard-cut the wet
+return. SPACE remains the wet ambience amount for either algorithm.
+
+The PocketTerm playback endpoint exposes no hardware mixer, so SYSTEM VOLUME
+is Pocketcosm's final protected software volume while the app owns ALSA. It
+now reaches 4x, is independent of preset OUTPUT TRIM, and starts at 2x on this
+unit. A final soft ceiling is applied after every gain and transition stage so
+the additional level cannot create full-scale PCM clipping. A
+class-compliant USB audio interface is detected automatically at launch and
+used for true-stereo input; otherwise enable DEMO. Input gain, output trim,
+startup system volume, sample rate, and audio buffering can be set in
+`config.env`; see `config.env.example`. The USB-input/PocketTerm combination
+is now configured at a validated 40 ms Pd buffer, down from the original 80
+ms; use 80 ms as the fallback if a long session develops crackles.
+
+The UCA222/PCM2902 exposes fixed-gain line capture and no ALSA capture mixer.
+Use Pocketcosm INPUT GAIN for software trim: the tested source measured
+−14.4 dBFS raw, but required more perceived level through the effects, so the
+control now reaches 8× and the UCA222 starts locally at 4×. Use the Levels peak
+hold to reduce gain if it reports HOT. Software gain can compensate for a
+quiet line source, but a microphone, passive guitar, or other high-impedance
+source still needs an appropriate preamp or DI to avoid excess noise and
+impedance-related tone loss.
+
+## DSP dependencies
+
+- `Mi4Pd/clds~`: Pure Data wrapper around the MIT-licensed Mutable Instruments
+  Clouds DSP. Built locally for the PocketTerm's aarch64 Pi 5.
+- `rjlib`: portable Pure Data effects library. Pocketcosm uses its stereo
+  pitch-shifting building blocks and Dattorro-style plate reverb.
+
+Both dependencies are pinned as Git submodules. Run `git submodule update
+--init --recursive` followed by `./build-dsp.sh` after a fresh checkout.
+
+Run the non-hardware regression checks with:
+
+```sh
+./tests/check.sh
+```
+
+The suite renders every base engine, all 18 legacy engine variants, all 12
+Micro Loop behaviors, all 12 Granules behaviors, all 12 Glitch behaviors, all
+8 Multi Delay behaviors, all 16 factory presets, both
+looper routes, and six-second high-feedback/freeze runs. It checks PCM safety,
+output distinction, stereo correlation, DC, peak/RMS, BS.1770-style integrated
+loudness, tail growth, and preset loudness spread. Factory preset output trims
+are matched to a six-LU window while retaining headroom for sparse textures.
 
 Phrase looper:
 
 - Up to 60 seconds
+- True-stereo PRE/POST-FX recording and playback with two stereo undo banks
 - Record, overdub, play, undo, reverse, half-speed, fade, and clear
-- Pre/post-effects recording route
+- PRE FX records the input and feeds loop playback through the active engine;
+  POST FX records the effected signal and plays that printed result directly
+- Preset SAVE stores the active loop as a stereo WAV in `loops/`; recall
+  restores its audio, length, play state, routing, reverse/half-speed state,
+  quantization, monitor routing, and output trim. Empty slots preserve the
+  active phrase, and a saved phrase replaces it only after its WAV loads
+  successfully
+- PRE-FX direct loop monitoring follows EFFECT FOCUS, so the processed loop is
+  dominant by default; POST-FX loops remain full-level because they are
+  already printed effects
+
+Output recording:
+
+- REC OUTPUT on the Loop page records the exact final stereo speaker bus after
+  effects, monitor routing, output trim, system volume, transition fades, and
+  the protected output ceiling
+- Files are 24-bit WAVs named `pocketcosm-YYYYMMDD-HHMMSS.wav` under
+  `~/Music/Pocketcosm/`; set `POCKETCOSM_RECORDING_DIR` in `config.env` to use
+  another path without spaces
+- The header and button show elapsed recording time. Recording is stopped and
+  the WAV header is closed before normal app exit or service restart
+- Recording refuses to start below 64 MiB free and stops below 32 MiB, if the
+  storage disappears, or if Pure Data fails to create the file
 
 MIDI:
 

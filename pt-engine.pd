@@ -14,3 +14,11 @@
 #X obj 280 20 pt-keys-extra;
 #X obj 280 55 pt-multidelay;
 #X obj 280 90 pt-microloop;
+#X obj 280 125 pt-pattern-clock;
+#X obj 280 160 pt-hold;
+#X obj 280 195 pt-loop-quantize;
+#X obj 390 20 pt-loop-persistence;
+#X obj 390 55 pt-state-transition;
+#X obj 390 90 pt-loop-motion;
+#X obj 390 125 pt-output-recorder;
+#X obj 390 160 pt-event-engine;

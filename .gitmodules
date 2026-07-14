@@ -1,0 +1,6 @@
+[submodule "third_party/Mi4Pd"]
+	path = third_party/Mi4Pd
+	url = https://github.com/TheTechnobear/Mi4Pd.git
+[submodule "third_party/rjlib"]
+	path = third_party/rjlib
+	url = https://github.com/rjdj/rjlib.git

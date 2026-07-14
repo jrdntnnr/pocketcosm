@@ -1,62 +1,63 @@
-# PocketCosm vs Hologram Microcosm — parity assessment
+# Pocketcosm and Microcosm: current assessment
 
-Snapshot after the device-test work (gating, FX bus, resonant filter, 6 engines,
-subdivisions, reverb styles, looper, MIDI, gain-staging). All items below are
-**on-device load/CPU/level-verified** unless marked otherwise. Audio character
-still wants a full ear pass on hardware with a real input source.
+The previous claim of 80–85% Microcosm parity was not supported by listening
+tests or objective audio measurements. It has been withdrawn.
 
-## Headline
+## Current direction
 
-**Roughly 80–85% of the Microcosm's feature surface.** The core identity —
-always-listening granular memory + freeze, a 60 s looper, tempo-synced effects,
-a resonant filter, stereo-style reverb with selectable voicings, and full MIDI
-sync — is in place and balanced. The remaining gap is mostly **effect breadth /
-voice depth** plus two hardware/architectural items (true stereo, expression).
+Pocketcosm is an original open-source memory effect inspired by the same broad
+family of granular, looping, glitch, and delay processors. It is not a clone
+and should not be described with a parity percentage.
 
-## Scorecard
+The July 2026 DSP rebuild keeps the PocketTerm UI, MIDI, presets, service, and
+phrase looper while replacing the weakest home-grown processing:
 
-| Area | Microcosm | PocketCosm now | Status |
-|---|---|---|---|
-| Effect algorithms | 11 distinct, in 4 banks | **6 distinct engines** (Cloud·Glitch·Arp·Reverse·MultiDelay·MicroLoop) ×3 variant macros | ◐ breadth partial |
-| Banks/structure | Micro Loop·Granules·Glitch·Multi Delay | 6 engines as tabs; both missing families (Multi Delay, Micro Loop) now built | ● |
-| Grain density | dense overlapping clouds | ~2 voices/engine (thin); Phase 11 blocked then unblocked by gain-staging, not yet added | ◐ |
-| Resonant LP filter | synth-style | `bob~` Moog ladder, cutoff+resonance | ● |
-| Pitch | subtle→extreme | ±24 st | ● |
-| Reverb | stereo, 4 styles | 4 styles (Room/Hall/Plate/Space), runtime `rev3~` | ● |
-| Looper | 60 s, OD/rev/undo/half/fade | 60 s, record/OD/play/undo/reverse/clear/pre-post/**half-speed**/**fade** | ● |
-| Subdivisions / quantize | yes | 1/4·1/8·1/8T·1/16·1/8D for synced engines | ● |
-| Tap / MIDI clock / manual tempo | all | all (+ clock **out** master) | ● |
-| MIDI In / Out / Thru | full | In (PC+8×CC+notes), Thru, clock-out | ● |
-| Freeze / hold sampler | yes | yes | ● |
-| Bypass | true + buffered trails | bypass + asymmetric trails | ● |
-| User presets | 16 (+44 factory) | 16 slots (span 6 engines) + per-effect memory | ◐ no 44 factory bank |
-| Wet/dry gain staging | balanced | balanced (wet≈dry after makeup fix) | ● |
-| **True stereo I/O** | yes | mono memory buffer | ○ deferred |
-| **Expression pedal** | mappable | none (Pi 5 has no ADC) | ○ hardware-gated |
-| Forward/reverse (global) | yes | Reverse engine + looper reverse | ◐ |
-| UI | hardware knobs/switches | 1970s missile-panel touchscreen (redesign) | ● (own direction) |
+- The primary Cloud engine now uses the open-source Mutable Instruments Clouds
+  DSP through Mi4Pd's `clds~` external.
+- Input remains stereo through the main effects path.
+- The former 14x wet-bus boost and repeated hard clipping are removed.
+- The EFFECT FOCUS taper is deliberately effect-forward and the output uses
+  soft saturation.
+- The global pitch voice uses rjlib's established pitch-shift abstraction.
+- PLATE now uses rjlib's distinct Dattorro-style stereo reverb rather than
+  another parameter set on the same room algorithm.
+- Preset output matching and PocketTerm playback volume are now separate, with
+  a protected 4x hardware-compensation range at the true final bus.
+- The Perform page now presents the same four conceptual banks and 11 named
+  effects while retaining legacy preset compatibility underneath.
+- MOSAIC, SEQ, and GLIDE now have four independently selectable DSP behaviors
+  each, rather than four cosmetic parameter snapshots.
+- HAZE, TUNNEL, and STRUM now also have four independent event/scan behaviors
+  each, including clocked clouds, backward scans, long chains, and pitch paths.
+- BLOCKS, INTERRUPT, and ARP now have four independently remembered rhythmic
+  behaviors each, with distinct trigger masks, repeat structures, fragment
+  trajectories, probability, and pitch paths.
+- PATTERN and WARP now have four independently remembered behaviors each,
+  combining distinct stereo beat divisions with rotating taps, clocked
+  delay-time bends, and resonant filter motion.
+- The complete protected stereo output can now be recorded directly to 24-bit
+  WAV with elapsed status, storage checks, and safe stop-before-exit handling.
+- A shared two-voice phrase-event engine now continuously reads the recent
+  eight-second stereo memory for every canonical bank. It combines onset and
+  clock requests with global forward, reverse, alternating, or randomized
+  playback and bounded click-safe event stealing before the selected processor.
+- All 11 canonical effects now have exact UI identities. Older CHOP, PING,
+  ARP-direction, and Reverse presets retain their separate DSP and loop data but
+  are visibly marked as legacy rather than aliased to a canonical effect.
 
-● in place · ◐ partial · ○ absent
+## Still to validate or improve
 
-## What's genuinely matched
-Granular memory + freeze, the resonant filter, ±24 pitch, 4 reverb styles, the
-full 60 s looper incl. half-speed/fade, tempo subdivisions, MIDI sync (in/thru/
-clock-out), bypass trails, per-effect memory, and — after the gain-staging fix —
-a balanced wet/dry so the effects sit at a usable level.
+- Listening tests with the H1n and representative instruments
+- Hours-long confirmation of the 40 ms USB-input/PocketTerm buffer (the fixed-
+  gain UCA222 now has up to 8x software trim, stereo peak-hold calibration,
+  and LUFS-matched factory output trims)
+- Further listening-led refinement of the new clocked Glitch, Arp, Reverse,
+  Multi Delay, and Micro Loop patterns
+- Measured hardware round-trip latency coverage (all engines, variants,
+  presets, looper routes, and high-feedback/freeze states now have automated
+  level, clipping, DC, loudness, estimated 4x true-peak, growth, and stereo
+  checks)
+- Hardware listening validation of the new true-stereo looper and pitch LFO
 
-## The real remaining gaps (in priority order)
-1. **Effect breadth & voice depth.** 6 real algorithms + parametric variants vs
-   11 distinct algorithms; and the granular engines are still thin (~2 voices).
-   Density is now *unblocked* (gain-staging fixed the masking) but not yet added.
-2. **True stereo path.** Memory is mono-summed; needs dual buffers + stereo
-   effect reads. Best done with a stereo USB interface connected to validate.
-3. **Expression pedal.** Pi 5 has no analog input; needs an ADC/GPIO add-on
-   before it's even possible.
-4. **44 factory variations** + capturing reverb-style/subdivision in presets
-   (preset format is currently the 13 sound params).
-
-## Bottom line
-Functionally it's a credible Microcosm-class instrument and exceeds it in a few
-places (open/hackable, MIDI clock-out, the bespoke UI). To close the last ~15–20%
-the highest-leverage work is **grain density + more effect variations** (now
-unblocked), then **true stereo** and **expression** (both gated on hardware).
+Feature counts are not a useful quality metric here. New claims should be
+based on repeatable recordings and direct hardware listening tests.

@@ -1,122 +1,247 @@
-# Pocketcosm Roadmap — matching the Hologram Microcosm (1GB Pi 5 target)
+# Pocketcosm DSP roadmap
 
-Binding constraint is CPU/DSP headroom, not RAM. Audio buffers total ~26 MB;
-the Pygame/X stack dominates memory. So the plan front-loads the topology fix
-that frees CPU and treats per-effect voice count as the scarce resource.
+The project now prioritizes sound quality, stability, and repeatable hardware
+tests over feature-count comparisons.
 
-Legend: ✅ built (untested on device) · 🔬 needs on-device verify/iteration · 🚧 TBD
+## Completed in the July 2026 rebuild
 
-## Phase 0 — `switch~` gating  ✅
-Only the active effect computes DSP (`pt-modeswitch.pd` + per-effect `switch~`).
-Makes an N-effect catalog cost ~one effect's DSP at a time.
-`measure-pocketcosm.sh` quantifies CPU load / underruns on the Pi.
+- Pinned and built Mi4Pd `clds~` on the aarch64 Pi 5
+- Replaced the homemade Cloud engine with Mutable Instruments Clouds DSP
+- Exposed Granular, Stretch, and Spectral Cloud variants
+- Preserved stereo input through the main effect path
+- Added configurable input trim and explicit 48 kHz operation
+- Removed the global 14x wet makeup gain
+- Replaced repeated hard clipping with soft saturation
+- Added equal-power dry/wet mixing
+- Replaced the global pitch voice with rjlib `e_pitchshift`
+- Replaced ARP's ring modulation with repeat-and-pitch sequencing
+- Replaced Multi Delay with rjlib's filtered stereo dub delay
+- Replaced Micro Loop and Glitch with rjlib chunk repeaters
+- Made Reverse use separate left and right rolling memories
+- Added reproducible dependency builds and headless load tests
+- Fixed slow service shutdowns
+- Added a shared 16-step tempo/subdivision pattern clock
+- Replaced Glitch and ARP parameter-only variants with real rhythmic patterns
+- Added MOSAIC/SEQ/GLIDE behavior to Micro Loop and distinct Multi Delay taps
+- Made Hold capture and sustain non-Cloud engines as well as Clouds
+- Routed PRE FX phrase loops through the active engine
+- Added separate source/loop monitor mutes and gain staging controls
+- Converted phrase-loop recording, overdubbing, playback, and undo to true stereo
+- Added adjustable pitch-LFO depth/rate with touch controls and preset storage
+- Replaced the Cloud parameter variants with onset-driven HAZE, TUNNEL, and
+  STRUM performance behaviors
+- Made empty or failed preset-loop recalls preserve the active phrase
+- Added true-stereo input/output meters with resettable peak hold
+- Added offline 48 kHz stereo renders and safety measurements for all six
+  base engines
+- Added phase-preserving loop-motion and preset-state transition envelopes
+- Made all 18 engine variants part of rendered-audio regression coverage
+- Added PRE/POST-FX looper route renders with stereo-correlation assertions
+- Added all 16 factory presets to rendered regression and matched their
+  integrated loudness to a six-LU window with per-preset output trims
+- Added six-second 94%-feedback/freeze stability renders and tail-growth checks
+- Added estimated 4x inter-sample true-peak checks to the long stability renders
+- Added factory-preset value/range coverage and loop-motion continuity checks
+- Extended fixed-gain USB-interface input trim to 8x with a 4x UCA222 startup
+  setting on the test unit
+- Replaced the PLATE label's `rev3~` retuning with rjlib's distinct
+  Dattorro-style stereo plate and a click-safe algorithm handoff
+- Added isolated room/plate differentiation, stereo, tail, and true-peak
+  renders and exercised the plate in high-feedback stability tests
+- Extended preset-independent PocketTerm system volume to 4x, moved soft
+  peak protection to the true final bus, and configured this unit at 2x
+- Added unity/overload output-stage renders with audible-rise, clipping, and
+  estimated true-peak assertions
+- Isolated effect-preset recall from live loop length, transport modifiers,
+  routing, quantization, and monitor state so selecting a preset cannot shorten
+  or otherwise rewrite the current phrase
+- Reorganized the Perform page into the canonical four banks and 11 named
+  effects while retaining compatibility with all existing engine presets
+- Validated 60, 40, and 20 ms hardware starts with the USB interface and
+  retained 40 ms as the production buffer for additional long-session margin
 
-## Phase 1 — Sonic character
-- 1a ✅ resonant Moog-ladder tone filter (`bob~`) replacing 1-pole `lop~`.
-- 1b ✅ pitch range widened to ±24 st (UI + MIDI). "Subtle → extreme."
-- 1c 🔬 reverb styles (4). `rev3~` decay/size are fixed creation args, so real
-  multi-style reverb needs parallel instances or confirming `rev3~`'s runtime
-  interface. A blind wiring error here blows up into the output — do it on
-  device where it can be heard and bounded.
+## Next hardware session
 
-## Phase 2 — Looper parity
-- ✅ Half-speed (octave-down playback) — switchable `*~` in the phasor path.
-- ✅ Fade (4 s fade-to-silence; re-arms on play/record/load).
+1. Connect the selected USB interface and confirm stereo capture enumeration.
+2. Record the same dry source and each effect at matched perceived loudness.
+3. Reset the Levels peak hold, play the loudest expected source, and set INPUT
+   so the display remains in CALIBRATION GOOD without reaching HOT.
+4. Check peak, RMS/LUFS, DC offset, clipping, stereo correlation, and noise.
+5. Tune input trim, per-engine output trims, feedback limits, and presets by ear.
+6. Soak-test the new 40 ms ALSA buffer over a long performance; return to
+   80 ms if USB/HDMI clock drift produces crackles.
 
-## Phase 3 — Effect breadth (4 banks)
-- ✅ 12 effect characters: 4 engines × 3 variants (curated parameter macros
-  per engine; UI variant row). Matches the Microcosm's effect+variation model.
-- 🔬 Genuinely-new DSP algorithms (Micro Loop, Multi Delay banks) and higher
-  grain-voice counts. Both want the FX-bus refactor + Phase 0 CPU numbers from
-  the measurement harness, so they're on-device work.
+## Remaining engineering work
 
-## Phase 4 — Presets & control surface
-- ✅ 16 user preset slots (engine addresses presets by line index; UI A/B bank).
-- ✅ MIDI Thru (`midiin` → `midiout`).
-- 🔬 MIDI clock-out (needs a master/slave toggle to avoid sync conflicts);
-  bypass trails (buffered-bypass tail); expression pedal (hardware-dependent —
-  pending confirmation the PocketTerm exposes an analog/GPIO input).
+- Extend hardware buffer validation from short clean starts to an hours-long
+  USB-input/PocketTerm-output clock-drift soak.
+- Measure physical round-trip latency rather than relying on configured buffer
+  size and clean-start tests.
 
-## Phase 5 — Validate against budget  🔬
-Re-run `measure-pocketcosm.sh` with the full catalog; confirm worst-case effect
-stays under the dropout threshold and resident RAM well under 1 GB. Tune voice
-counts to the headroom that gating freed.
+## Performance workflow roadmap
 
-## Phase 6 — Redesign  ✅
-Reimplemented the Pygame UI to the `design_handoff_pocketcosm` spec: a 1970s
-Cold-War / missile-control instrument panel on the Hologram palette — cream
-bakelite faceplate (bezel + corner screws), backlit annunciator lamp buttons
-with machined collars and halo bloom, a phosphor radar XY scope, amber LED
-readouts, brushed-metal faders, and footer pilot LEDs. All networking/state/
-behavior (UDP set/action/sync) preserved; fonts bundled in `fonts/`. Pure-CSS
-design recreated with pygame drawing primitives (gradients cached for the Pi).
+Pocketcosm is an effect instrument/pedal, not a dry signal with decorative
+processing. The final bus, presets, and looper should therefore make the
+transformed return dominant by default while retaining deliberate dry-input,
+direct-loop, and true-bypass controls.
 
----
+### Phase 1: quantized phrase looping (complete)
 
-# Part II — Remaining gaps vs Microcosm (prioritized)
+- [x] FREE, BEAT, and BAR boundaries for record, stop, and overdub
+- [x] Optional automatic 1, 2, 4, or 8-bar recording lengths
+- [x] Keep reverse and half-speed transitions phase-aligned and click-safe
+- [x] Show armed state and clock position clearly on the Loop page
 
-The effect catalog is the biggest gap. The Microcosm has **11 distinct
-algorithms in 4 banks** (Micro Loop, Granules, Glitch, Multi Delay); Pocketcosm
-has 4 engines whose "variants" are parameter macros, and **two whole families —
-Multi Delay and Micro Loop — are absent**. The redesigned UI already has the
-right shape (4 bank tabs × 2–3 sub-mode effects), so most of this is DSP +
-wiring, not layout. ★ = top priority · 🔬 = needs on-device iteration.
+### Phase 2: loops stored with presets (complete)
 
-## Phase 7 — FX-bus refactor (enabler)  ✅ (built, untested on device)
-`pt-modeswitch` gained a second outlet (immediate active flag); every effect
-now multiplies its output by a 40 ms gain ramp from that flag and writes the
-shared `pc-fx-l/r` bus, so only the active effect contributes and transitions
-crossfade cleanly. `pt-output` reads `pc-fx` once. New engines now cost just a
-`switch~` + gain + bus send — no `pt-output` wiring.
-Note: the old per-effect mode-gating matrix in `pt-output` is left in place but
-disconnected (reads now-unused sends → silent); prune in a later cleanup.
+- [x] Save the active stereo loop alongside each of the 16 preset slots
+- [x] Restore loop audio, length, routing, tempo, and modulation on recall
+- [x] Validate missing/corrupt loop files without breaking preset recall
+- [x] Ramp the final bus around synchronous disk reads and writes
 
-## Phase 8 — Multi Delay bank  ✅ (built, untested on device)
-New tempo-synced stereo multi-tap delay engine (`pt-multidelay.pd`, mode 4):
-four beat-divided taps (ping-pong L/R) with capped feedback and a safety clip.
-Sub-modes DUAL / PING / SWARM (macros). Tabbed in the UI (blue).
+### Phase 3: onset-driven Granules (complete)
 
-## Phase 9 — Micro Loop bank  ✅ (built, untested on device)
-New short-buffer stutter/repeat engine (`pt-microloop.pd`, mode 5): a
-40–500 ms window replayed under a raised-cosine envelope (click-free), loop
-length from GRAIN. Sub-modes REPEAT / STAB / STRETCH (macros). Tabbed (green).
+- [x] HAZE-style evolving clouds built from recent attacks
+- [x] TUNNEL-style cyclical drone fragments
+- [x] STRUM-style chains that rhythmically replay recent note onsets
+- [x] Map Density to event activity and Texture to ordering/variation
 
-> Implemented as a flat 6-engine catalog (modes 0–5) shown as 6 effect tabs,
-> rather than re-banking to the Microcosm's 4-bank taxonomy. Delivers both
-> missing algorithm families as real DSP. Re-banking/labeling can follow.
+### Phase 4: calibration and regression (complete)
 
-> Phases 8–9 also re-bank the four tabs to the Microcosm taxonomy
-> (GRANULES · GLITCH · MULTI-DELAY · MICRO-LOOP), fold Arp/Reverse in as
-> sub-modes or extras, and upgrade the placeholder macro-variants into the
-> real per-bank sub-mode effects.
+- [x] Render 48 kHz stereo fixtures for all six base engines
+- [x] Extend fixtures to every variant and both looper routes
+- [x] Render and safety-check all 16 factory presets
+- [x] Measure peak, RMS, DC, clipping, and stereo correlation
+- [x] Add stereo channel-separation assertions for PRE/POST loop routes
+- [x] Add integrated loudness, six-second feedback/freeze, and tail-growth checks
+- [x] Add input/output peak hold and a repeatable USB-input calibration workflow
+- [x] Reduce the production hardware buffer from 80 ms to 40 ms after staged trials
 
-## Phase 10 — Tempo subdivisions / quantization  ★ ✅ (built, untested on device)
-`pc-subdivision` (beat fraction) multiplies the beat in the synced engines
-(Glitch, Arp, Multi Delay). UI SYNC button on EDIT cycles 1/4 · 1/8 · 1/8T ·
-1/16 · 1/8D and re-sends BPM so the change applies immediately. (Micro Loop
-length stays GRAIN-driven, not beat-synced.)
+### Phase 5: gain range and signal-integrity regression (complete)
 
-## Phase 11 — Granular density / voice count  🔬
-Raise grain-voice counts in Granules/Reverse for dense clouds, tuned to the CPU
-headroom freed by Phases 0/7 (run `measure-pocketcosm.sh` first). Closes the
-"thin vs dense" granular gap.
+- [x] Extend software input trim to 8x for fixed-gain line interfaces
+- [x] Set this UCA222 installation to a practical 4x startup gain
+- [x] Add estimated 4x inter-sample true-peak checks to stability renders
+- [x] Assert factory-preset ranges, engine coverage, modulation, and uniqueness
+- [x] Assert that reverse and half-speed loop changes preserve playback phase
 
-## Phase 12 — Reverb: 4 styles + decay  🔬
-Selectable reverb styles (parallel instances or runtime-controlled) with
-adjustable decay/size. Audio path — device session.
+### Phase 6: distinct global plate ambience (complete)
 
-## Phase 13 — True stereo signal path
-Stereo memory buffer + stereo-aware effects (input is currently mono-summed).
-Architectural. Closes true stereo I/O.
+- [x] Use rjlib's Dattorro-style stereo plate for the PLATE selection
+- [x] Retain the established ROOM, HALL, and SPACE `rev3~` responses
+- [x] Crossfade between ambience algorithms over 80 ms at equal power
+- [x] Match plate/room fixture loudness and rebalance the affected factory preset
+- [x] Assert stereo decorrelation, true peak, differentiation, and tail presence
+- [x] Exercise the plate during six-engine high-feedback/freeze stability renders
 
-## Phase 14 — Control & I/O completeness
-MIDI clock-out / PC-out (master, with master/slave toggle), bypass trails
-(buffered-bypass tail), global forward/reverse toggle, reverb pre/post routing.
+### Phase 7: protected hardware output gain (complete)
 
-## Phase 15 — Expression pedal  🔬 (hardware-gated)
-Map an analog/GPIO input to parameters — pending confirmation the PocketTerm
-exposes one. Closes expression control.
+- [x] Keep preset OUTPUT TRIM separate from device SYSTEM VOLUME
+- [x] Extend SYSTEM VOLUME to 4x and display it as an explicit multiplier
+- [x] Start this PocketTerm at 2x without changing factory preset balances
+- [x] Move soft peak protection after output trim, system volume, and fades
+- [x] Assert an audible overload-level rise without clipped PCM samples
+- [x] Retain factory-preset loudness matching after the final-bus change
 
-## Phase 16 — Depth & presets
-Per-effect parameter memory (each effect recalls its own state) and factory
-preset variations toward the Microcosm's 44.
+### Phase 8: 11-effect behavior rebuild (complete)
+
+#### Phase 8.1: canonical bank presentation (complete)
+
+- [x] Present Micro Loop, Granules, Glitch, and Multi Delay as four banks
+- [x] Expose the 11 canonical named effects instead of six implementation modes
+- [x] Preserve CHOP, PING, ARP-direction, and Reverse preset compatibility
+- [x] Remember the last selected effect in each bank and its edited parameters
+- [x] Validate all bank/effect targets and every existing preset mapping
+
+#### Phase 8 completion checklist
+
+- [x] Implement four meaningful variations for each effect
+  - [x] Micro Loop: 12 distinct MOSAIC, SEQ, and GLIDE behaviors
+  - [x] Granules: 12 HAZE, TUNNEL, and STRUM behaviors
+  - [x] Glitch: 12 BLOCKS, INTERRUPT, and ARP behaviors
+  - [x] Multi Delay: 8 PATTERN and WARP behaviors
+- [x] Keep legacy compatibility behaviors separately defined without allowing
+  them to impersonate canonical effect identities
+- [x] Build a unified stereo onset/phrase event engine for all four banks
+- [x] Add global forward/reverse effect playback
+- [x] Standardize Activity, Shape, Repeats, and Subdivision controls
+  - [x] Make both XY-pad axes multi-parameter SHAPE and ACTIVITY macros
+
+#### Phase 8.6: unified phrase-event engine (complete)
+
+- [x] Reuse the continuous eight-second stereo memory as a shared event source
+- [x] Add two alternating click-safe phrase voices with bounded event stealing
+- [x] Combine onset requests with Activity-gated subdivision events
+- [x] Feed phrase events into Granules, Glitch/ARP, Multi Delay, and Micro Loop
+- [x] Add global FORWARD, REVERSE, ALTERNATE, and RANDOM event directions
+- [x] Publish shared duration, age, direction, repeat, and event-count state
+- [x] Assert direction order, true stereo, edge continuity, and sustained stability
+
+#### Phase 8.7: canonical identity finalization (complete)
+
+- [x] Make all 11 canonical engine/variant targets exact and unique
+- [x] Label CHOP, PING, ARP DOWN/RANDOM, and Reverse states explicitly as legacy
+- [x] Preserve all legacy preset values and saved-loop recall without migration
+- [x] Keep legacy DSP branches independently audible from their canonical families
+- [x] Add rendered numerical distinction checks for every compatibility branch
+
+#### Phase 8.2: Micro Loop variation engine (complete)
+
+- [x] Separate canonical effect identity from its four-way variation state
+- [x] Add four large touch targets without reducing the performance controls
+- [x] Give all 12 behaviors distinct trigger, fragment, pitch, and repeat logic
+- [x] Remember edited controls independently for each Micro Loop variation
+- [x] Reset legacy preset recalls to the first variation for deterministic compatibility
+- [x] Render and safety-check all 12 behaviors, including output distinction
+
+#### Phase 8.3: Granules variation engine (complete)
+
+- [x] Add four large touch variations to HAZE, TUNNEL, and STRUM
+- [x] Give HAZE onset bursts, clocked pulses, and backward memory scanning
+- [x] Give TUNNEL descending, resonant, and long-chain scan trajectories
+- [x] Give STRUM forward, reverse, alternating, and pseudo-random chains
+- [x] Remember edited controls independently for all 12 Granules behaviors
+- [x] Preserve first-variation behavior for every legacy Cloud preset
+- [x] Render and safety-check all 12 behaviors, including output distinction
+
+#### Phase 8.4: Glitch variation engine (complete)
+
+- [x] Add four large touch variations to BLOCKS, INTERRUPT, and ARP
+- [x] Give BLOCKS four trigger grids and fragment-size trajectories
+- [x] Give INTERRUPT gated, stuttered, burst, and probabilistic repeats
+- [x] Give ARP upward, downward, bouncing, and random pitch paths
+- [x] Remember edited controls independently for all 12 Glitch behaviors
+- [x] Preserve first-variation behavior for legacy Glitch, CHOP, and ARP presets
+- [x] Render and safety-check all 12 behaviors, including output distinction
+
+#### Phase 8.5: Multi Delay variation engine (complete)
+
+- [x] Add four large touch variations to PATTERN and WARP
+- [x] Give PATTERN straight, alternating, rotating, and polyrhythmic stereo taps
+- [x] Preserve the legacy WARP topology as its deterministic first variation
+- [x] Give WARP clocked delay bends, alternating orbits, and drifting motion
+- [x] Remember edited controls independently for all 8 Multi Delay behaviors
+- [x] Preserve first-variation behavior for legacy Multi Delay, PING, and WARP presets
+- [x] Render and safety-check all 8 behaviors, including stereo distinction
+
+### Phase 9: output performance recording (complete)
+
+- [x] Add a large touch-safe RECORD OUTPUT control and elapsed-time/status display
+- [x] Capture the exact post-effect, post-monitor, post-master stereo output to WAV
+- [x] Create timestamped recordings in a documented user-accessible directory
+- [x] Close files safely on stop, app exit, service restart, and storage failure
+- [x] Use Pure Data's buffered WAV writer and report creation/free-space errors
+- [x] Add exact-bus, 24-bit format, channel separation, and sustained-write tests
+
+### Phase 10: hardware listening and validation (next)
+
+- [ ] Confirm stable stereo USB capture and PocketTerm speaker/headphone playback
+- [ ] Calibrate input trim, output trim, and system volume from representative sources
+- [ ] Record matched dry and processed passes for all 11 canonical effects
+- [ ] Listen through all direction modes, phrase densities, loop routes, and monitor mutes
+- [ ] Tune effect/preset loudness, event blend, feedback limits, and onset sensitivity by ear
+- [ ] Measure physical round-trip latency at the production 40 ms buffer
+- [ ] Perform an hours-long USB-input/output clock-drift and recording soak
+- [ ] Document the validated interface, sample rate, levels, latency, and known limits
+
+No parity percentage should be published without controlled listening tests.

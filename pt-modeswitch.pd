@@ -12,6 +12,12 @@
 else 0 after a 60ms tail so the output crossfade in pt-output finishes
 before DSP stops;
 #X obj 150 250 outlet;
+#X obj 300 90 r pc-freeze;
+#X obj 300 120 t b f;
+#X obj 250 150 f 0;
+#X obj 250 210 expr if($f2==0\,$f1\,$f1*(1-$f3));
+#X obj 390 120 loadbang;
+#X obj 390 150 f \$1;
 #X connect 0 0 1 0;
 #X connect 1 0 2 0;
 #X connect 2 0 6 0;
@@ -22,4 +28,12 @@ before DSP stops;
 #X connect 5 0 6 0;
 #X connect 6 0 7 0;
 #X connect 7 0 8 0;
-#X connect 1 0 10 0;
+#X connect 1 0 13 1;
+#X connect 1 0 14 0;
+#X connect 11 0 12 0;
+#X connect 12 0 13 0;
+#X connect 12 1 14 2;
+#X connect 13 0 14 0;
+#X connect 14 0 10 0;
+#X connect 15 0 16 0;
+#X connect 16 0 14 1;

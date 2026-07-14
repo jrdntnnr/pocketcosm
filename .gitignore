@@ -5,5 +5,7 @@ backups/
 *.log
 *.pid
 config.env
+build/
+loops/*.wav
 *~
 .DS_Store

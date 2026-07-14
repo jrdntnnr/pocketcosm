@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import math
 import os
+import pathlib
+import shutil
 import socket
 import time
 
@@ -27,6 +29,23 @@ WIDTH, HEIGHT = 640, 480
 PD_HOST, PD_PORT = "127.0.0.1", 9001
 UI_PORT = 9002
 FONT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts")
+DEFAULT_RECORDING_DIR = pathlib.Path.home() / "Music" / "Pocketcosm"
+MIN_RECORD_START_FREE = 64 * 1024 * 1024
+MIN_RECORD_CONTINUE_FREE = 32 * 1024 * 1024
+
+
+def next_recording_path(directory, stamp=None):
+    """Return a collision-free timestamped WAV path in directory."""
+    directory = pathlib.Path(directory)
+    stamp = stamp or time.strftime("%Y%m%d-%H%M%S")
+    base = directory / f"pocketcosm-{stamp}.wav"
+    if not base.exists():
+        return base
+    for suffix in range(2, 1000):
+        candidate = directory / f"pocketcosm-{stamp}-{suffix}.wav"
+        if not candidate.exists():
+            return candidate
+    raise OSError("too many recordings share the same timestamp")
 
 # ----- Palette (vivid, per design tokens) -------------------------------------
 RED = (232, 76, 43)
@@ -50,61 +69,279 @@ PHOSPHOR = (150, 205, 120)
 TRACK_TOP = (214, 199, 164)
 TRACK_BOT = (230, 219, 191)
 
-MODES = ("CLOUD", "GLITCH", "ARP", "REVERSE", "MULTI", "MICRO")
-MODE_FULL = ("CLOUD", "GLITCH", "ARP", "REVERSE", "MULTI DELAY", "MICRO LOOP")
-MODE_COLOR = (TEAL, PURPLE, ORANGE, RED, BLUE, GREEN)
+ENGINE_NAMES = ("CLOUD", "GLITCH", "ARP", "REVERSE", "MULTI", "MICRO")
+ENGINE_FULL = ("CLOUD", "GLITCH", "ARP", "LEGACY REVERSE", "MULTI DELAY", "MICRO LOOP")
+ENGINE_COLOR = (TEAL, PURPLE, ORANGE, RED, BLUE, GREEN)
+
+# Canonical Microcosm-style bank/effect presentation. Engine and variant IDs
+# remain unchanged so old presets and Pd patches keep loading during the staged
+# 11-effect rebuild. Tuple entries are (label, engine_id, engine_variant).
+BANK_NAMES = ("MICRO LOOP", "GRANULES", "GLITCH", "MULTI DELAY")
+BANK_COLORS = (GREEN, TEAL, PURPLE, BLUE)
+BANK_EFFECTS = (
+    (("MOSAIC", 5, 0), ("SEQ", 5, 1), ("GLIDE", 5, 2)),
+    (("HAZE", 0, 0), ("TUNNEL", 0, 1), ("STRUM", 0, 2)),
+    (("BLOCKS", 1, 0), ("INTERRUPT", 1, 1), ("ARP", 2, 0)),
+    (("PATTERN", 4, 0), ("WARP", 4, 2)),
+)
+
+# Phase 8.2 begins with a complete four-variation Micro Loop bank. These names
+# describe actual trigger/pitch/repeat topologies implemented in pt-microloop.
+MICRO_VARIATION_NAMES = (
+    ("SHARDS", "OCTAVES", "FIFTHS", "DRIFT"),
+    ("GRID", "SKIP", "BURST", "SPARSE"),
+    ("RISE", "FALL", "PENDULUM", "SCATTER"),
+)
+MICRO_VARIATION_MACROS = (
+    (
+        {"grain": 185, "subdivision": 0.5, "feedback": 0.42, "space": 0.28, "mix": 0.88, "tone": 106},
+        {"grain": 280, "subdivision": 0.75, "feedback": 0.52, "space": 0.34, "mix": 0.90, "tone": 100},
+        {"grain": 110, "subdivision": 0.333333, "feedback": 0.35, "space": 0.18, "mix": 0.91, "tone": 112},
+        {"grain": 420, "subdivision": 0.5, "feedback": 0.68, "space": 0.58, "mix": 0.94, "tone": 88},
+    ),
+    (
+        {"grain": 62, "subdivision": 0.25, "feedback": 0.28, "space": 0.16, "mix": 0.94, "tone": 112},
+        {"grain": 120, "subdivision": 0.333333, "feedback": 0.38, "space": 0.24, "mix": 0.92, "tone": 104},
+        {"grain": 48, "subdivision": 0.25, "feedback": 0.65, "space": 0.20, "mix": 0.96, "tone": 110},
+        {"grain": 380, "subdivision": 1.0, "feedback": 0.72, "space": 0.52, "mix": 0.93, "tone": 90},
+    ),
+    (
+        {"grain": 460, "subdivision": 0.75, "feedback": 0.62, "space": 0.58, "mix": 0.91, "tone": 90},
+        {"grain": 460, "subdivision": 0.75, "feedback": 0.62, "space": 0.52, "mix": 0.91, "tone": 94},
+        {"grain": 260, "subdivision": 0.5, "feedback": 0.54, "space": 0.42, "mix": 0.93, "tone": 102},
+        {"grain": 95, "subdivision": 0.333333, "feedback": 0.68, "space": 0.48, "mix": 0.95, "tone": 96},
+    ),
+)
+
+# Granules uses the same four-way performance architecture, backed by distinct
+# event topologies in the three pt-cloud-* controllers.
+GRANULE_VARIATION_NAMES = (
+    ("MIST", "BLOOM", "PULSE", "BACKWASH"),
+    ("DRONE", "DESCEND", "RESONATE", "INFINITE"),
+    ("FORWARD", "REVERSE", "ALTERNATE", "RANDOM"),
+)
+GRANULE_VARIATION_MACROS = (
+    (
+        {"grain": 240, "delay": 520, "bpm": 96, "subdivision": 0.5, "texture": 0.55, "density": 0.40, "onset": 0.62, "feedback": 0.38, "space": 0.45, "tone": 108, "pitch": 0, "mix": 0.88},
+        {"grain": 360, "delay": 780, "bpm": 82, "subdivision": 0.75, "texture": 0.70, "density": 0.62, "onset": 0.52, "feedback": 0.58, "space": 0.68, "tone": 102, "pitch": 0, "mix": 0.92},
+        {"grain": 95, "delay": 420, "bpm": 112, "subdivision": 0.25, "texture": 0.42, "density": 0.82, "onset": 0.68, "feedback": 0.44, "space": 0.34, "tone": 112, "pitch": 0, "mix": 0.94},
+        {"grain": 620, "delay": 1100, "bpm": 72, "subdivision": 0.5, "texture": 0.85, "density": 0.50, "onset": 0.45, "feedback": 0.72, "space": 0.78, "tone": 92, "pitch": -12, "mix": 0.95},
+    ),
+    (
+        {"grain": 720, "delay": 900, "bpm": 72, "subdivision": 0.5, "texture": 0.76, "density": 0.64, "onset": 0.52, "feedback": 0.70, "space": 0.72, "tone": 96, "pitch": -12, "mix": 0.91},
+        {"grain": 520, "delay": 980, "bpm": 84, "subdivision": 0.5, "texture": 0.68, "density": 0.72, "onset": 0.50, "feedback": 0.65, "space": 0.65, "tone": 94, "pitch": 0, "mix": 0.93},
+        {"grain": 260, "delay": 680, "bpm": 92, "subdivision": 0.333333, "texture": 0.48, "density": 0.60, "onset": 0.56, "feedback": 0.80, "space": 0.52, "tone": 98, "pitch": 0, "mix": 0.94},
+        {"grain": 850, "delay": 1400, "bpm": 60, "subdivision": 0.75, "texture": 0.90, "density": 0.75, "onset": 0.42, "feedback": 0.90, "space": 0.85, "tone": 86, "pitch": -12, "mix": 0.97},
+    ),
+    (
+        {"grain": 105, "delay": 420, "bpm": 110, "subdivision": 0.5, "texture": 0.46, "density": 0.72, "onset": 0.72, "feedback": 0.42, "space": 0.38, "tone": 110, "pitch": 0, "mix": 0.88},
+        {"grain": 120, "delay": 520, "bpm": 104, "subdivision": 0.5, "texture": 0.56, "density": 0.70, "onset": 0.68, "feedback": 0.48, "space": 0.44, "tone": 106, "pitch": 0, "mix": 0.90},
+        {"grain": 90, "delay": 460, "bpm": 118, "subdivision": 0.333333, "texture": 0.58, "density": 0.82, "onset": 0.70, "feedback": 0.52, "space": 0.50, "tone": 104, "pitch": 0, "mix": 0.92},
+        {"grain": 65, "delay": 700, "bpm": 126, "subdivision": 0.25, "texture": 0.82, "density": 0.95, "onset": 0.76, "feedback": 0.62, "space": 0.62, "tone": 96, "pitch": -5, "mix": 0.95},
+    ),
+)
+
+# Glitch variations are rhythmic repeat topologies implemented by pt-glitch
+# (BLOCKS and INTERRUPT) and pt-arp (ARP).
+GLITCH_VARIATION_NAMES = (
+    ("QUARTERS", "SYNCOPATE", "TUMBLE", "FRACTURE"),
+    ("GATE", "STUTTER", "BURST", "CHANCE"),
+    ("UPWARD", "DOWNWARD", "BOUNCE", "RANDOM"),
+)
+GLITCH_VARIATION_MACROS = (
+    (
+        {"grain": 150, "bpm": 104, "subdivision": 0.5, "density": 0.48, "onset": 0.62, "feedback": 0.40, "space": 0.24, "tone": 108, "mix": 0.90},
+        {"grain": 105, "bpm": 116, "subdivision": 0.333333, "density": 0.64, "onset": 0.68, "feedback": 0.48, "space": 0.30, "tone": 104, "mix": 0.92},
+        {"grain": 72, "bpm": 128, "subdivision": 0.25, "density": 0.78, "onset": 0.72, "feedback": 0.58, "space": 0.36, "tone": 98, "mix": 0.94},
+        {"grain": 48, "bpm": 138, "subdivision": 0.25, "density": 0.88, "onset": 0.78, "feedback": 0.66, "space": 0.46, "tone": 90, "mix": 0.96},
+    ),
+    (
+        {"grain": 95, "bpm": 112, "subdivision": 0.5, "density": 0.46, "onset": 0.72, "feedback": 0.38, "space": 0.20, "tone": 110, "mix": 0.91},
+        {"grain": 55, "bpm": 124, "subdivision": 0.25, "density": 0.70, "onset": 0.76, "feedback": 0.52, "space": 0.28, "tone": 104, "mix": 0.94},
+        {"grain": 42, "bpm": 136, "subdivision": 0.25, "density": 0.86, "onset": 0.82, "feedback": 0.62, "space": 0.38, "tone": 96, "mix": 0.96},
+        {"grain": 135, "bpm": 108, "subdivision": 0.333333, "density": 0.58, "onset": 0.66, "feedback": 0.72, "space": 0.52, "tone": 88, "mix": 0.95},
+    ),
+    (
+        {"grain": 145, "bpm": 112, "subdivision": 0.5, "density": 0.50, "pitch": 0, "pitchmix": 0.35, "feedback": 0.40, "space": 0.28, "tone": 108, "mix": 0.92},
+        {"grain": 130, "bpm": 118, "subdivision": 0.5, "density": 0.58, "pitch": 0, "pitchmix": 0.42, "feedback": 0.48, "space": 0.34, "tone": 104, "mix": 0.93},
+        {"grain": 105, "bpm": 126, "subdivision": 0.333333, "density": 0.68, "pitch": -5, "pitchmix": 0.50, "feedback": 0.58, "space": 0.44, "tone": 98, "mix": 0.95},
+        {"grain": 78, "bpm": 142, "subdivision": 0.25, "density": 0.82, "pitch": -12, "pitchmix": 0.62, "feedback": 0.68, "space": 0.56, "tone": 90, "mix": 0.97},
+    ),
+)
+
+# Multi Delay variations combine distinct stereo tap layouts with clocked
+# divisor rotation (PATTERN) and delay-time/filter motion (WARP).
+MULTIDELAY_VARIATION_NAMES = (
+    ("STRAIGHT", "PINGPONG", "CASCADE", "POLY"),
+    ("CLASSIC", "BEND", "ORBIT", "MELT"),
+)
+MULTIDELAY_VARIATION_MACROS = (
+    (
+        {"bpm": 104, "subdivision": 0.5, "feedback": 0.38, "space": 0.22, "mix": 0.84, "tone": 110},
+        {"bpm": 112, "subdivision": 0.5, "feedback": 0.48, "space": 0.30, "mix": 0.88, "tone": 106},
+        {"bpm": 120, "subdivision": 0.333333, "feedback": 0.58, "space": 0.38, "mix": 0.92, "tone": 100},
+        {"bpm": 126, "subdivision": 0.25, "feedback": 0.68, "space": 0.48, "mix": 0.95, "tone": 94},
+    ),
+    (
+        {"bpm": 146, "subdivision": 0.25, "feedback": 0.84, "space": 0.72, "mix": 0.96, "tone": 86},
+        {"bpm": 118, "subdivision": 0.333333, "feedback": 0.72, "space": 0.58, "mix": 0.94, "tone": 92},
+        {"bpm": 96, "subdivision": 0.5, "feedback": 0.78, "space": 0.68, "mix": 0.96, "tone": 82},
+        {"bpm": 72, "subdivision": 0.75, "feedback": 0.88, "space": 0.82, "mix": 0.98, "tone": 76},
+    ),
+)
+
+VARIATION_NAMES_BY_BANK = {
+    0: MICRO_VARIATION_NAMES,
+    1: GRANULE_VARIATION_NAMES,
+    2: GLITCH_VARIATION_NAMES,
+    3: MULTIDELAY_VARIATION_NAMES,
+}
+VARIATION_MACROS_BY_BANK = {
+    0: MICRO_VARIATION_MACROS,
+    1: GRANULE_VARIATION_MACROS,
+    2: GLITCH_VARIATION_MACROS,
+    3: MULTIDELAY_VARIATION_MACROS,
+}
+
+
+def bank_effect_for_engine(mode, variant):
+    """Return an exact canonical (bank, effect), never a compatibility alias."""
+    mode = int(mode) % len(ENGINE_NAMES)
+    variant = max(0, min(2, round(variant)))
+    if mode == 5:
+        return 0, variant
+    if mode == 0:
+        return 1, variant
+    if mode == 1:
+        return (2, variant) if variant < 2 else None
+    if mode == 2:
+        return (2, 2) if variant == 0 else None
+    if mode == 4:
+        if variant == 0:
+            return 3, 0
+        if variant == 2:
+            return 3, 1
+    return None
+
+
+LEGACY_EFFECTS = {
+    (1, 2): ("CHOP", 2),
+    (2, 1): ("ARP DOWN", 2),
+    (2, 2): ("ARP RANDOM", 2),
+    (3, 0): ("TAPE REVERSE", 3),
+    (3, 1): ("REVERSE SWELL", 3),
+    (3, 2): ("REVERSE WARP", 3),
+    (4, 1): ("PING", 3),
+}
+
+
+def legacy_effect_for_engine(mode, variant):
+    """Return the explicit legacy label/bank for an old preset engine state."""
+    key = (int(mode) % len(ENGINE_NAMES), max(0, min(2, round(variant))))
+    return LEGACY_EFFECTS.get(key)
+
+
+def bank_effect_target(bank, effect):
+    """Return an existing (engine, variant) target for a canonical effect."""
+    _, mode, variant = BANK_EFFECTS[bank][effect]
+    return mode, variant
+
+
+PRESET_NAMES = (
+    "DUST HAZE", "DEEP TUNNEL", "GLASS STRUM", "CLOUD BLOOM",
+    "HARD BLOCKS", "INTERRUPT", "CHOP SHOP", "ARP RISE",
+    "ARP SCATTER", "TAPE RETURN", "REVERSE WARP", "DELAY FIELD",
+    "RESONANT WARP", "MOSAIC", "MICRO SEQ", "GLIDE DOWN",
+)
 
 # Per-engine variants (sub-modes). Selecting a variant applies a parameter
 # macro for that engine. Names match the design handoff.
 VARIANT_NAMES = (
-    ("DRIFT", "SHIMMER", "DENSE"),
-    ("STUTTER", "SCATTER", "CHOP"),
+    ("HAZE", "TUNNEL", "STRUM"),
+    ("BLOCKS", "INTERRUPT", "CHOP"),
     ("UP", "DOWN", "RANDOM"),
     ("TAPE", "SWELL", "WARP"),
-    ("DUAL", "PING", "SWARM"),
-    ("REPEAT", "STAB", "STRETCH"),
+    ("PATTERN", "PING", "WARP"),
+    ("MOSAIC", "SEQ", "GLIDE"),
 )
 VARIANTS = (
     (
-        {"grain": 320, "texture": 0.70, "density": 0.40, "feedback": 0.70, "space": 0.45, "tone": 100, "pitch": 0, "pitchmix": 0.0},
-        {"grain": 120, "texture": 0.55, "density": 0.75, "feedback": 0.80, "space": 0.60, "tone": 112, "pitch": 12, "pitchmix": 0.4},
-        {"grain": 600, "texture": 0.85, "density": 0.95, "feedback": 0.85, "space": 0.50, "tone": 96, "pitch": 0, "pitchmix": 0.0},
+        {"grain": 240, "delay": 520, "texture": 0.68, "density": 0.52, "onset": 0.62, "feedback": 0.48, "space": 0.55, "tone": 106, "pitch": 0, "pitchmix": 0.0, "mix": 0.84},
+        {"grain": 720, "delay": 900, "texture": 0.76, "density": 0.64, "onset": 0.52, "feedback": 0.70, "space": 0.72, "tone": 96, "pitch": -12, "pitchmix": 0.0, "mix": 0.91},
+        {"grain": 105, "delay": 420, "texture": 0.46, "density": 0.72, "onset": 0.72, "feedback": 0.42, "space": 0.38, "tone": 110, "pitch": 0, "pitchmix": 0.0, "mix": 0.88},
     ),
     (
-        {"grain": 90, "density": 0.60, "bpm": 120, "texture": 0.40, "feedback": 0.60, "space": 0.30, "tone": 105},
-        {"grain": 60, "density": 0.85, "bpm": 140, "texture": 0.80, "feedback": 0.70, "space": 0.45, "tone": 100},
-        {"grain": 200, "density": 0.40, "bpm": 100, "texture": 0.50, "feedback": 0.50, "space": 0.35, "tone": 92},
+        {"grain": 115, "density": 0.38, "bpm": 92, "subdivision": 0.5, "texture": 0.28, "feedback": 0.38, "space": 0.22, "tone": 108, "mix": 0.88},
+        {"grain": 48, "density": 0.92, "bpm": 142, "subdivision": 0.25, "texture": 0.88, "feedback": 0.68, "space": 0.48, "tone": 94, "mix": 0.94},
+        {"grain": 210, "density": 0.70, "bpm": 108, "subdivision": 0.333333, "texture": 0.52, "feedback": 0.52, "space": 0.30, "tone": 88, "mix": 0.91},
     ),
     (
-        {"grain": 180, "bpm": 120, "density": 0.60, "tone": 105, "pitch": 0, "feedback": 0.60, "space": 0.50},
-        {"grain": 150, "bpm": 128, "density": 0.70, "tone": 110, "pitch": -12, "feedback": 0.65, "space": 0.55},
-        {"grain": 240, "bpm": 96, "density": 0.55, "tone": 100, "pitch": 0, "feedback": 0.70, "space": 0.60},
+        {"grain": 150, "bpm": 116, "subdivision": 0.5, "density": 0.48, "tone": 108, "pitch": 0, "feedback": 0.42, "space": 0.34, "mix": 0.90},
+        {"grain": 125, "bpm": 132, "subdivision": 0.25, "density": 0.72, "tone": 100, "pitch": -12, "feedback": 0.58, "space": 0.48, "mix": 0.93},
+        {"grain": 260, "bpm": 88, "subdivision": 0.75, "density": 0.88, "tone": 92, "pitch": -5, "feedback": 0.74, "space": 0.68, "mix": 0.95},
     ),
     (
-        {"grain": 300, "delay": 600, "texture": 0.60, "feedback": 0.70, "space": 0.55, "tone": 100},
-        {"grain": 700, "delay": 1200, "texture": 0.70, "feedback": 0.80, "space": 0.60, "tone": 96},
-        {"grain": 400, "delay": 800, "texture": 0.50, "feedback": 0.75, "space": 0.50, "tone": 104, "pitch": -12, "pitchmix": 0.4},
+        {"grain": 260, "delay": 420, "texture": 0.38, "feedback": 0.46, "space": 0.30, "tone": 108, "mix": 0.88},
+        {"grain": 820, "delay": 1500, "texture": 0.82, "feedback": 0.82, "space": 0.74, "tone": 90, "mix": 0.96},
+        {"grain": 360, "delay": 760, "texture": 0.62, "feedback": 0.74, "space": 0.52, "tone": 98, "pitch": -12, "pitchmix": 0.45, "mix": 0.93},
     ),
     (  # MULTI DELAY
-        {"bpm": 120, "feedback": 0.45, "space": 0.30, "mix": 0.60, "tone": 105},
-        {"bpm": 120, "feedback": 0.65, "space": 0.45, "mix": 0.70, "tone": 100},
-        {"bpm": 140, "feedback": 0.80, "space": 0.60, "mix": 0.80, "tone": 96},
+        {"bpm": 104, "subdivision": 0.5, "feedback": 0.38, "space": 0.22, "mix": 0.82, "tone": 110},
+        {"bpm": 122, "subdivision": 0.333333, "feedback": 0.66, "space": 0.46, "mix": 0.90, "tone": 98},
+        {"bpm": 146, "subdivision": 0.25, "feedback": 0.84, "space": 0.72, "mix": 0.96, "tone": 86},
     ),
     (  # MICRO LOOP
-        {"grain": 160, "feedback": 0.40, "space": 0.30, "mix": 0.70, "tone": 105},
-        {"grain": 70, "feedback": 0.30, "space": 0.20, "mix": 0.75, "tone": 110},
-        {"grain": 400, "feedback": 0.50, "space": 0.50, "mix": 0.70, "tone": 96},
+        {"grain": 185, "subdivision": 0.5, "feedback": 0.42, "space": 0.28, "mix": 0.88, "tone": 106},
+        {"grain": 62, "subdivision": 0.25, "feedback": 0.28, "space": 0.16, "mix": 0.94, "tone": 112},
+        {"grain": 460, "subdivision": 0.75, "feedback": 0.62, "space": 0.58, "mix": 0.91, "tone": 90},
     ),
 )
 
-# XY pad mapping per engine: (param_key, low, high, label, curve)
+# XY pad macros per engine. Each axis is a label followed by two or more
+# (param_key, low, high, curve) targets. The first target also positions the
+# dot when a preset or fader changes externally.
 XY_SPECS = (
-    (("texture", 0, 1, "TEXTURE →", "lin"), ("density", 0, 1, "DENSITY", "lin")),
-    (("grain", 40, 350, "SLICE →", "log"), ("density", 0, 1, "DENSITY", "lin")),
-    (("bpm", 40, 200, "RATE →", "lin"), ("density", 0, 1, "RANGE", "lin")),
-    (("grain", 120, 1000, "SPEED →", "log"), ("delay", 20, 1000, "DEPTH", "log")),
-    (("bpm", 40, 200, "RATE →", "lin"), ("feedback", 0, 0.97, "REPEATS", "lin")),
-    (("grain", 40, 500, "SIZE →", "log"), ("feedback", 0, 0.97, "REPEATS", "lin")),
+    (  # Granules: grain character / event activity
+        ("SHAPE →", ("texture", 0.05, 0.95, "lin"), ("grain", 55, 850, "log"),
+         ("tone", 116, 84, "lin")),
+        ("ACTIVITY", ("density", 0.08, 1, "lin"), ("onset", 0.25, 0.92, "lin"),
+         ("bpm", 65, 165, "lin")),
+    ),
+    (  # Glitch: fragment shape / trigger activity
+        ("SHAPE →", ("grain", 350, 40, "log"), ("texture", 0.12, 0.95, "lin"),
+         ("tone", 114, 86, "lin")),
+        ("ACTIVITY", ("density", 0.08, 1, "lin"), ("bpm", 65, 185, "lin"),
+         ("onset", 0.28, 0.9, "lin")),
+    ),
+    (  # Arp: repeat articulation / clock and ambience
+        ("SHAPE →", ("grain", 320, 45, "log"), ("texture", 0.12, 0.95, "lin"),
+         ("tone", 114, 84, "lin"),
+         ("pitchmix", 0, 0.55, "lin")),
+        ("ACTIVITY", ("density", 0.08, 1, "lin"), ("onset", 0.28, 0.9, "lin"),
+         ("bpm", 55, 190, "lin"), ("feedback", 0.08, 0.88, "lin"), ("space", 0.08, 0.72, "lin"),
+         ("mix", 0.76, 0.98, "lin")),
+    ),
+    (  # Legacy Reverse: memory shape / depth
+        ("SHAPE →", ("grain", 120, 1000, "log"), ("texture", 0.08, 0.92, "lin"),
+         ("tone", 115, 84, "lin")),
+        ("ACTIVITY", ("delay", 20, 1000, "log"), ("space", 0.08, 0.78, "lin"),
+         ("mix", 0.76, 0.98, "lin")),
+    ),
+    (  # Multi Delay: timing/filter shape / repeat intensity
+        ("SHAPE →", ("texture", 0.08, 0.95, "lin"), ("grain", 500, 55, "log"),
+         ("bpm", 50, 190, "lin"), ("tone", 116, 82, "lin")),
+        ("ACTIVITY", ("density", 0.08, 1, "lin"), ("onset", 0.28, 0.9, "lin"),
+         ("feedback", 0.08, 0.9, "lin"), ("space", 0.05, 0.76, "lin"),
+         ("mix", 0.72, 0.98, "lin")),
+    ),
+    (  # Micro Loop: slice/pitch shape / clocked repeat intensity
+        ("SHAPE →", ("grain", 500, 40, "log"), ("texture", 0.12, 0.95, "lin"),
+         ("tone", 115, 84, "lin"),
+         ("pitchmix", 0, 0.6, "lin")),
+        ("ACTIVITY", ("density", 0.08, 1, "lin"), ("onset", 0.28, 0.9, "lin"),
+         ("bpm", 55, 190, "lin"), ("feedback", 0.08, 0.88, "lin"),
+         ("space", 0.05, 0.74, "lin")),
+    ),
 )
 
 # Fader specs: (key, label, low, high, color, unit, curve)
@@ -112,7 +349,7 @@ PERFORM_SLIDERS = (
     ("delay", "MEMORY", 20, 1000, BLUE, "ms", "log"),
     ("feedback", "FEEDBACK", 0, 0.97, ORANGE, "%", "lin"),
     ("space", "SPACE", 0, 1, PURPLE, "%", "lin"),
-    ("mix", "DRY / WET", 0, 1, GREEN, "%", "lin"),
+    ("mix", "EFFECT FOCUS", 0, 1, GREEN, "%", "lin"),
 )
 EDIT_SLIDERS = (
     ("grain", "GRAIN", 40, 1000, TEAL, "ms", "log"),
@@ -125,24 +362,53 @@ EDIT_SLIDERS = (
     ("density", "DENSITY", 0, 1, PURPLE, "%", "lin"),
 )
 
+LEVEL_SLIDERS = (
+    ("input_gain", "INPUT GAIN", 0, 8, TEAL, "x", "lin"),
+    ("output_gain", "OUTPUT TRIM", 0, 2, ORANGE, "x", "lin"),
+    ("master_volume", "SYSTEM VOLUME", 0, 4, GREEN, "x", "lin"),
+)
+
+MOD_SLIDERS = (
+    ("pitch", "BASE PITCH", -24, 24, BLUE, "st", "lin"),
+    ("pitchmix", "PITCH VOICE", 0, 1, TEAL, "%", "lin"),
+    ("mod_depth", "MOD DEPTH", 0, 12, PURPLE, "depth", "lin"),
+    ("mod_rate", "MOD RATE", 0.05, 8, GOLD, "Hz", "log"),
+)
+
 
 # Tempo subdivisions for synced engines (label, beat fraction).
 SUBDIVISIONS = (("1/4", 1.0), ("1/8", 0.5), ("1/8T", 1.0 / 3.0), ("1/16", 0.25), ("1/8D", 0.75))
 REVERB_STYLES = (("ROOM", 0), ("HALL", 1), ("PLATE", 2), ("SPACE", 3))
+LOOP_QUANTIZE = (("FREE", 0), ("BEAT", 1), ("BAR", 2))
+LOOP_BARS = (("FREE", 0), ("1 BAR", 1), ("2 BARS", 2), ("4 BARS", 4), ("8 BARS", 8))
+EVENT_DIRECTIONS = ("FORWARD", "REVERSE", "ALTERNATE", "RANDOM")
 # Sound params remembered per engine (Phase 16 per-effect memory).
 PARAM_KEYS = ("grain", "delay", "bpm", "pitch", "pitchmix", "texture",
               "density", "onset", "tone", "feedback", "space", "mix")
 
 
 DEFAULTS = {
-    "demo": 1.0, "freeze": 0.0, "bypass": 0.0, "mode": 0.0, "subdivision": 0.5, "reverb_style": 0.0, "midiclock": 0.0,
+    "demo": 1.0, "freeze": 0.0, "bypass": 0.0, "mode": 0.0,
+    "variant": 0.0, "effect_variation": 0.0, "event_direction": 0.0,
+    "clouds_mode": 0.0, "subdivision": 0.5,
+    "reverb_style": 0.0, "midiclock": 0.0,
+    "input_gain": 0.8, "output_gain": 1.0, "master_volume": 1.0,
+    "source_monitor": 1.0, "loop_monitor": 1.0,
+    "mod_depth": 0.0, "mod_rate": 0.3,
     "grain": 220.0, "delay": 480.0, "bpm": 100.0, "pitch": 0.0, "pitchmix": 0.0,
-    "texture": 0.55, "density": 0.5, "onset": 0.5, "tone": 100.0,
-    "feedback": 0.72, "space": 0.35, "mix": 0.75,
+    "texture": 0.55, "density": 0.5, "onset": 0.5, "tone": 110.0,
+    "feedback": 0.45, "space": 0.3, "mix": 0.82,
     "loop_record": 0.0, "loop_play": 0.0, "loop_reverse": 0.0, "loop_route": 0.0,
     "loop_halfspeed": 0.0, "loop_ms": 1000.0, "loop_phase": 0.0,
+    "loop_quantize": 0.0, "loop_bars": 0.0, "loop_armed": 0.0,
+    "loop_valid": 0.0, "persistence_busy": 0.0,
     "undo_valid": 0.0, "overdub_active": 0.0, "preset_slot": 0.0,
-    "inmeter": -100.0, "outmeter": -100.0, "clip": 0.0,
+    "pattern_step": 0.0, "beat_step": 0.0, "granule_chain": 0.0,
+    "inmeter": -100.0, "outmeter": -100.0,
+    "inmeter_l": -100.0, "inmeter_r": -100.0,
+    "outmeter_l": -100.0, "outmeter_r": -100.0, "clip": 0.0,
+    "output_recording": 0.0, "output_record_seconds": 0.0,
+    "output_record_error": 0.0,
 }
 
 
@@ -186,11 +452,16 @@ class PocketcosmUI:
 
         self.state = dict(DEFAULTS)
         self.page = 0
+        self.bank = 1
+        self.bank_effect = [0, 0, 0, 0]
+        self.effect_variation = [[0 for _ in effects] for effects in BANK_EFFECTS]
         self.preset_bank = 0
-        self.sub = [1, 0, 0, 0, 0, 0]  # remembered variant per engine
+        self.sub = [0, 0, 0, 0, 0, 0]  # remembered variant per engine
         self.subdiv = 1  # tempo subdivision index
         self.revstyle = 0  # reverb style index
         self.engine_mem = {}  # per-engine remembered sound params
+        self.effect_mem = {}  # per-canonical-effect remembered sound params
+        self.variation_mem = {}  # per-effect/variation edited sound params
         self.running = True
         self.drag = None
         self.press_target = None
@@ -200,7 +471,16 @@ class PocketcosmUI:
         self.last_sync = 0.0
         self.flash_until = {}
         self.tap_times: list[float] = []
+        self.unmuted_master = self.state["master_volume"]
         self.previous = dict(self.state)
+        self.peak_hold = {"in": -100.0, "out": -100.0}
+        self.recording_dir = pathlib.Path(
+            os.environ.get("POCKETCOSM_RECORDING_DIR", DEFAULT_RECORDING_DIR)
+        ).expanduser()
+        self.output_record_path = None
+        self.output_record_started = None
+        self.record_error_text = ""
+        self.last_record_storage_check = 0.0
 
         self.tx = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.rx = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -319,8 +599,57 @@ class PocketcosmUI:
     def action(self, key):
         self.send(f"action {key}")
 
+    def _recording_error(self, message):
+        self.record_error_text = message
+        self.state["output_record_error"] = 1.0
+
+    def start_output_recording(self):
+        try:
+            self.recording_dir.mkdir(parents=True, exist_ok=True)
+            free = shutil.disk_usage(self.recording_dir).free
+            if free < MIN_RECORD_START_FREE:
+                raise OSError("LOW DISK SPACE")
+            path = next_recording_path(self.recording_dir)
+            path_text = str(path)
+            if (not path_text.isascii() or any(ch.isspace() for ch in path_text)
+                    or ";" in path_text or "," in path_text):
+                raise OSError("RECORD PATH MUST NOT CONTAIN SPACES")
+        except OSError as exc:
+            self._recording_error(str(exc).upper())
+            return
+        self.output_record_path = path
+        self.output_record_started = time.monotonic()
+        self.last_record_storage_check = self.output_record_started
+        self.record_error_text = ""
+        self.state["output_record_error"] = 0.0
+        self.state["output_record_seconds"] = 0.0
+        self.state["output_recording"] = 1.0
+        self.send(f"action output_record_start {path_text}")
+
+    def stop_output_recording(self, error=None):
+        if self.state.get("output_recording", 0) >= 0.5 or self.output_record_started is not None:
+            self.action("output_record_stop")
+        self.state["output_recording"] = 0.0
+        self.output_record_started = None
+        if error:
+            self._recording_error(error)
+
+    def toggle_output_recording(self):
+        if self.state.get("output_recording", 0) >= 0.5:
+            self.stop_output_recording()
+        else:
+            self.start_output_recording()
+
+    def output_record_time(self):
+        seconds = max(0, round(self.state.get("output_record_seconds", 0)))
+        return f"{seconds // 60:02d}:{seconds % 60:02d}"
+
     def toggle(self, key):
         self.set_value(key, 0 if self.state.get(key, 0) >= 0.5 else 1)
+
+    def cycle_event_direction(self):
+        direction = (round(self.state.get("event_direction", 0)) + 1) % len(EVENT_DIRECTIONS)
+        self.set_value("event_direction", direction)
 
     def flash(self, key):
         self.flash_until[key] = time.monotonic() + 0.35
@@ -348,23 +677,137 @@ class PocketcosmUI:
                     value = float(parts[1])
                 except ValueError:
                     continue
-                if key != "hit":
+                if key in ("hit", "granule_hit"):
+                    self.flash(key)
+                else:
                     self.state[key] = value
                     self.previous[key] = value
+                    if key in ("inmeter_l", "inmeter_r"):
+                        self.peak_hold["in"] = max(self.peak_hold["in"], value)
+                    elif key in ("outmeter_l", "outmeter_r"):
+                        self.peak_hold["out"] = max(self.peak_hold["out"], value)
+                    if key in ("mode", "variant"):
+                        mode = int(self.state["mode"]) % len(ENGINE_NAMES)
+                        self.sub[mode] = max(0, min(2, round(self.state["variant"])))
+                        identity = bank_effect_for_engine(mode, self.sub[mode])
+                        if identity is not None:
+                            self.bank, effect = identity
+                            self.bank_effect[self.bank] = effect
+                        else:
+                            legacy = legacy_effect_for_engine(mode, self.sub[mode])
+                            if legacy is not None:
+                                self.bank = legacy[1]
+                    elif key == "effect_variation":
+                        identity = self.active_effect()
+                        if identity is not None and identity[0] in VARIATION_NAMES_BY_BANK:
+                            bank, effect = identity
+                            self.effect_variation[bank][effect] = max(0, min(3, round(value)))
+                    elif key == "subdivision":
+                        self.subdiv = min(
+                            range(len(SUBDIVISIONS)),
+                            key=lambda i: abs(SUBDIVISIONS[i][1] - value),
+                        )
+                    elif key == "reverb_style":
+                        self.revstyle = max(0, min(len(REVERB_STYLES) - 1, round(value)))
+                    elif key == "master_volume" and value > 0.001:
+                        self.unmuted_master = value
 
     def apply_variant(self, mode, variant):
+        self.action("transition")
         self.set_value("mode", mode)
+        self.set_value("variant", variant)
+        if mode == 0:
+            self.set_value("clouds_mode", 0)
         for key, value in VARIANTS[mode][variant].items():
             self.set_value(key, value)
         self.sub[mode] = variant
+
+    def active_effect(self):
+        mode = int(self.state["mode"]) % len(ENGINE_NAMES)
+        return bank_effect_for_engine(mode, self.state["variant"])
+
+    def active_variation(self, identity=None):
+        identity = self.active_effect() if identity is None else identity
+        if identity is None or identity[0] not in VARIATION_NAMES_BY_BANK:
+            return 0
+        bank, effect = identity
+        return self.effect_variation[bank][effect]
+
+    def remember_current_sound(self):
+        identity = self.active_effect()
+        if identity is None:
+            return
+        values = {key: self.state[key] for key in PARAM_KEYS}
+        self.effect_mem[identity] = values
+        if identity[0] in VARIATION_NAMES_BY_BANK:
+            self.variation_mem[(*identity, self.active_variation(identity))] = values
+
+    def select_effect(self, bank, effect):
+        """Select one of the 11 canonical effects without invalidating presets."""
+        target = (bank, effect)
+        if self.active_effect() == target:
+            self.bank = bank
+            self.bank_effect[bank] = effect
+            return
+        current = self.active_effect()
+        if current is not None:
+            self.remember_current_sound()
+        mode, variant = bank_effect_target(bank, effect)
+        self.action("transition")
+        self.set_value("mode", mode)
+        self.set_value("variant", variant)
+        if mode == 0:
+            self.set_value("clouds_mode", 0)
+        if bank in VARIATION_NAMES_BY_BANK:
+            variation = self.effect_variation[bank][effect]
+            self.set_value("effect_variation", variation)
+            values = self.variation_mem.get(
+                (bank, effect, variation),
+                VARIATION_MACROS_BY_BANK[bank][effect][variation],
+            )
+        else:
+            self.set_value("effect_variation", 0)
+            values = self.effect_mem.get(target, VARIANTS[mode][variant])
+        for key, value in values.items():
+            self.set_value(key, value)
+        self.sub[mode] = variant
+        self.bank = bank
+        self.bank_effect[bank] = effect
+
+    def select_bank(self, bank):
+        """Change bank and recall its most recently selected canonical effect."""
+        self.select_effect(bank, self.bank_effect[bank])
+
+    def select_variation(self, variation):
+        """Select and restore one of four bank-specific DSP behaviors."""
+        identity = self.active_effect()
+        if identity is None or identity[0] not in VARIATION_NAMES_BY_BANK:
+            return
+        variation = max(0, min(3, int(variation)))
+        old = self.active_variation(identity)
+        if variation == old:
+            return
+        self.remember_current_sound()
+        bank, effect = identity
+        self.effect_variation[bank][effect] = variation
+        self.action("transition")
+        self.set_value("effect_variation", variation)
+        values = self.variation_mem.get(
+            (bank, effect, variation),
+            VARIATION_MACROS_BY_BANK[bank][effect][variation],
+        )
+        for key, value in values.items():
+            self.set_value(key, value)
 
     def switch_engine(self, new):
         """Switch effect engine, remembering each engine's own sound."""
         cur = int(self.state["mode"]) % 6
         if new == cur:
             return
+        self.action("transition")
         self.engine_mem[cur] = {k: self.state[k] for k in PARAM_KEYS}
         self.set_value("mode", new)
+        self.set_value("variant", self.sub[new])
         saved = self.engine_mem.get(new)
         if saved:
             for k, v in saved.items():
@@ -392,6 +835,12 @@ class PocketcosmUI:
             return f"{round(value)} {unit}"
         if unit == "st":
             return f"{value:+.0f} st"
+        if unit == "x":
+            return f"{value:.2f}x"
+        if unit == "depth":
+            return f"{value:.1f} st"
+        if unit == "Hz":
+            return f"{value:.2f} Hz"
         return f"{value:.2f}"
 
     # ============ DRAWING PRIMITIVES =========================================
@@ -507,8 +956,17 @@ class PocketcosmUI:
         pygame.draw.rect(self.screen, (61, 110, 158), (lx - 3, ly - 4, 6, 4), border_radius=2)
         self.text("POCKETCOSM", (66, 28), "display", 18, (42, 34, 24), "midleft", (255, 255, 255))
         # right cluster (laid out right-to-left, non-overlapping)
-        mode = int(self.state["mode"]) % 6
-        self.text(MODE_FULL[mode], (410, 18), "display", 13, MODE_COLOR[mode], "midright")
+        mode = int(self.state["mode"]) % len(ENGINE_NAMES)
+        identity = bank_effect_for_engine(mode, self.state["variant"])
+        if identity is None:
+            legacy = legacy_effect_for_engine(mode, self.state["variant"])
+            title = f"LEGACY · {legacy[0]}" if legacy else ENGINE_FULL[mode]
+            color = ENGINE_COLOR[mode]
+        else:
+            bank, effect = identity
+            title = f"{BANK_NAMES[bank]} · {BANK_EFFECTS[bank][effect][0]}"
+            color = BANK_COLORS[bank]
+        self.text(title, (410, 18), "display", 13, color, "midright")
         self.led(f"{round(self.state['bpm'])} BPM", (410, 39), 11, "midright")
         # meters
         self.meter(pygame.Rect(440, 17, 58, 8), self.state["inmeter"], (124, 192, 120), (79, 135, 72))
@@ -520,6 +978,9 @@ class PocketcosmUI:
         self.text("CLIP", (528, 28), "bold", 9, (125, 111, 79), "midright")
         cc = RED if clip else (194, 174, 130)
         pygame.draw.circle(self.screen, cc, (539, 28), 5)
+        if self.state.get("output_recording", 0) >= 0.5:
+            self.text(f"REC {self.output_record_time()}", (550, 10), "mono", 9,
+                      RED, "topright")
         # EXIT lamp (red, unlit guard)
         ex = pygame.Rect(560, 13, 50, 30)
         self.exit_rect = ex
@@ -540,9 +1001,9 @@ class PocketcosmUI:
         y = HEIGHT - 50
         self.screen.blit(self.vgrad(WIDTH, 50, [(0.0, HEADER_BOT), (1.0, HEADER_TOP)]), (0, y))
         pygame.draw.line(self.screen, BAR_BORDER, (0, y), (WIDTH, y), 2)
-        labels = ("PERFORM", "LOOP", "EDIT")
+        labels = ("PERFORM", "LOOP", "EDIT", "MOD", "LEVELS")
         for i, label in enumerate(labels):
-            cx = WIDTH * (2 * i + 1) // 6
+            cx = WIDTH * (2 * i + 1) // 10
             active = i == self.page
             led_x = cx - self.f("display", 16).size(label)[0] // 2 - 14
             if active:
@@ -559,15 +1020,36 @@ class PocketcosmUI:
     def perform_layout(self):
         L = {}
         gap = 8
-        bw = (604 - gap * 5) // 6
-        L["tabs"] = [pygame.Rect(18 + i * (bw + gap), 69, bw, 38) for i in range(6)]
-        sw = (604 - 13 * 2) // 3
-        L["subs"] = [pygame.Rect(18 + i * (sw + 13), 119, sw, 28) for i in range(3)]
-        L["pad"] = pygame.Rect(18, 159, 326, 196)
+        bw = (604 - gap * 3) // 4
+        L["tabs"] = [pygame.Rect(18 + i * (bw + gap), 69, bw, 38) for i in range(4)]
+        count = len(BANK_EFFECTS[self.bank])
+        effect_gap = 13
+        ew = (604 - effect_gap * (count - 1)) // count
+        L["effects"] = [
+            pygame.Rect(18 + i * (ew + effect_gap), 119, ew, 28)
+            for i in range(count)
+        ]
+        L["variations"] = []
+        if self.bank in VARIATION_NAMES_BY_BANK:
+            variation_gap = 8
+            vw = (604 - variation_gap * 3) // 4
+            L["variations"] = [
+                pygame.Rect(18 + i * (vw + variation_gap), 153, vw, 27)
+                for i in range(4)
+            ]
+            pad_y, pad_h = 191, 164
+            fader_y, fader_step, fader_h = 190, 42, 37
+        else:
+            pad_y, pad_h = 159, 196
+            fader_y, fader_step, fader_h = 161, 51, 39
+        L["pad"] = pygame.Rect(18, pad_y, 326, pad_h)
         fx = 360
-        L["faders"] = [pygame.Rect(fx, 161 + i * 51, 622 - fx, 39) for i in range(4)]
-        aw = (604 - 14 * 2) // 3
-        L["actions"] = [pygame.Rect(18 + i * (aw + 14), 367, aw, 50) for i in range(3)]
+        L["faders"] = [
+            pygame.Rect(fx, fader_y + i * fader_step, 622 - fx, fader_h)
+            for i in range(4)
+        ]
+        aw = (604 - 12 * 3) // 4
+        L["actions"] = [pygame.Rect(18 + i * (aw + 12), 367, aw, 50) for i in range(4)]
         return L
 
     def loop_layout(self):
@@ -578,6 +1060,9 @@ class PocketcosmUI:
         L["over"] = pygame.Rect(478, 134, 144, 144)
         mw = (604 - 13 * 5) // 6
         L["mods"] = [pygame.Rect(18 + i * (mw + 13), 292, mw, 58) for i in range(6)]
+        L["quant"] = pygame.Rect(320, 365, 143, 52)
+        L["bars"] = pygame.Rect(478, 365, 144, 52)
+        L["output_record"] = pygame.Rect(18, 365, 287, 52)
         return L
 
     def edit_layout(self):
@@ -602,28 +1087,80 @@ class PocketcosmUI:
         L["clk"] = pygame.Rect(420, 381, 100, 36)
         return L
 
+    def levels_layout(self):
+        L = {}
+        L["meters"] = pygame.Rect(18, 89, 604, 40)
+        L["faders"] = [pygame.Rect(18, 137 + i * 72, 604, 50) for i in range(3)]
+        bw, gap = 143, 10
+        L["source"] = pygame.Rect(18, 375, bw, 42)
+        L["loop"] = pygame.Rect(18 + bw + gap, 375, bw, 42)
+        L["unity"] = pygame.Rect(18 + 2 * (bw + gap), 375, bw, 42)
+        L["mute"] = pygame.Rect(18 + 3 * (bw + gap), 375, bw, 42)
+        return L
+
+    def mod_layout(self):
+        L = {}
+        L["faders"] = [pygame.Rect(18, 90 + i * 70, 604, 54) for i in range(4)]
+        bw, gap = 194, 11
+        L["off"] = pygame.Rect(18, 375, bw, 42)
+        L["subtle"] = pygame.Rect(18 + bw + gap, 375, bw, 42)
+        L["wide"] = pygame.Rect(18 + 2 * (bw + gap), 375, bw, 42)
+        return L
+
     # ============ PAGES ======================================================
     def perform_page(self):
         L = self.perform_layout()
-        mode = int(self.state["mode"]) % 6
-        color = MODE_COLOR[mode]
+        mode = int(self.state["mode"]) % len(ENGINE_NAMES)
+        identity = self.active_effect()
+        color = BANK_COLORS[self.bank] if identity is not None else ENGINE_COLOR[mode]
         for i, r in enumerate(L["tabs"]):
-            self.lamp(r, MODE_COLOR[i], "on" if mode == i else "off", MODES[i], 13)
-        for i, r in enumerate(L["subs"]):
-            on = self.sub[mode] == i
-            self.lamp(r, color, "on" if on else "off", VARIANT_NAMES[mode][i], 12, radius=5)
+            self.lamp(r, BANK_COLORS[i], "on" if self.bank == i else "off",
+                      BANK_NAMES[i], 11 if i in (0, 3) else 13)
+        for i, r in enumerate(L["effects"]):
+            on = identity == (self.bank, i)
+            self.lamp(r, BANK_COLORS[self.bank], "on" if on else "off",
+                      BANK_EFFECTS[self.bank][i][0], 12, radius=5)
+        if identity is not None and self.bank in VARIATION_NAMES_BY_BANK:
+            effect = self.bank_effect[self.bank]
+            selected = self.effect_variation[self.bank][effect]
+            for i, r in enumerate(L["variations"]):
+                self.lamp(r, BANK_COLORS[self.bank], "on" if selected == i else "off",
+                          VARIATION_NAMES_BY_BANK[self.bank][effect][i], 10, radius=4)
+        if mode == 0:
+            chain = max(0, min(8, int(self.state["granule_chain"])))
+            firing = self.is_flash("granule_hit")
+            indicator_y = 185 if self.bank in VARIATION_NAMES_BY_BANK else 153
+            for i in range(8):
+                x = 28 + round(i * 306 / 7)
+                active = i < chain
+                pygame.draw.circle(self.screen, color if (active or firing) else (173, 158, 122),
+                                   (x, indicator_y), 4 if (firing and i == chain % 8) else 2)
+        elif mode in (1, 2, 4, 5):
+            step = int(self.state["pattern_step"]) % 16
+            indicator_y = 185 if self.bank in VARIATION_NAMES_BY_BANK else 153
+            for i in range(16):
+                x = 20 + round(i * 322 / 15)
+                pygame.draw.circle(self.screen, color if i == step else (173, 158, 122),
+                                   (x, indicator_y), 3 if i == step else 2)
         # XY pad
         xs, ys = XY_SPECS[mode]
-        fx = self.normalized(xs[1], xs[2], self.state[xs[0]], xs[4])
-        fy = self.normalized(ys[1], ys[2], self.state[ys[0]], ys[4])
-        self.scope(L["pad"], color, fx, fy, xs[3], ys[3])
+        xprimary, yprimary = xs[1], ys[1]
+        fx = self.normalized(xprimary[1], xprimary[2],
+                             self.state[xprimary[0]], xprimary[3])
+        fy = self.normalized(yprimary[1], yprimary[2],
+                             self.state[yprimary[0]], yprimary[3])
+        self.scope(L["pad"], color, fx, fy, xs[0], ys[0])
         for r, (k, label, lo, hi, c, unit, curve) in zip(L["faders"], PERFORM_SLIDERS):
             self.fader(r, c, self.state[k], lo, hi, label, unit, curve)
         # actions
         rec = self.state["loop_record"] >= 0.5
-        self.lamp(L["actions"][0], TEAL, "on" if self.state["freeze"] >= 0.5 else "off", "FREEZE", 16, radius=7)
-        self.lamp(L["actions"][1], RED, "on" if (rec or self.is_flash("capture")) else "off", "CAPTURE", 16, radius=7)
-        self.lamp(L["actions"][2], GOLD, "on" if self.state["bypass"] >= 0.5 else "off", "BYPASS", 16, radius=7)
+        armed = self.state["loop_armed"] >= 0.5
+        self.lamp(L["actions"][0], TEAL, "on" if self.state["freeze"] >= 0.5 else "off", "HOLD", 16, radius=7)
+        self.lamp(L["actions"][1], RED, "on" if (rec or armed or self.is_flash("capture")) else "off", "CAPTURE", 16, radius=7)
+        direction = round(self.state.get("event_direction", 0)) % len(EVENT_DIRECTIONS)
+        self.lamp(L["actions"][2], BLUE, "on" if direction else "off",
+                  EVENT_DIRECTIONS[direction], 11, radius=7, sublabel="EVENT DIRECTION")
+        self.lamp(L["actions"][3], GOLD, "on" if self.state["bypass"] >= 0.5 else "off", "BYPASS", 16, radius=7)
 
     def loop_phase(self):
         if self.state["loop_record"] >= 0.5:
@@ -635,10 +1172,15 @@ class PocketcosmUI:
     def loop_page(self):
         L = self.loop_layout()
         rec = self.state["loop_record"] >= 0.5
+        armed = self.state["loop_armed"] >= 0.5
         playing = self.state["loop_play"] >= 0.5 and not rec
         self.text("PHRASE LOOP", (18, 82), "display", 20, (42, 34, 24), "midleft", (255, 255, 255))
         secs = self.state["loop_ms"] / 1000.0
         self.led(f"{secs:05.1f} SEC", (622, 82), 16, "midright")
+        beat = int(self.state["beat_step"]) % 4
+        for i in range(4):
+            pygame.draw.circle(self.screen, TEAL if i == beat else (173, 158, 122),
+                               (284 + i * 22, 82), 5 if i == beat else 3)
         # progress
         pr = L["progress"]
         pygame.draw.rect(self.screen, (199, 180, 136), pr, border_radius=4)
@@ -649,7 +1191,9 @@ class PocketcosmUI:
             fw = max(4, round(pr.width * frac))
             self.screen.blit(self.rounded_grad(fw, pr.height, [(0.0, shade(c, 0.30)), (0.58, c), (1.0, shade(c, -0.16))], 4), pr.topleft)
         # transport
-        self.lamp(L["record"], RED, "on" if rec else "off", "STOP" if rec else "RECORD", 24, radius=9, sublabel="MAX 60 SECONDS", pulse=rec)
+        record_label = "STOP" if rec else ("ARMED" if armed else "RECORD")
+        self.lamp(L["record"], RED, "on" if (rec or armed) else "off", record_label,
+                  24, radius=9, sublabel="MAX 60 SECONDS", pulse=(rec or armed))
         self.lamp(L["play"], GREEN, "on" if playing else "off", "PLAY", 21, radius=9)
         self.lamp(L["over"], ORANGE, "on" if self.state["overdub_active"] >= 0.5 else "off", "OVERDUB", 17, radius=9)
         # mods
@@ -670,9 +1214,34 @@ class PocketcosmUI:
                 pygame.draw.rect(self.screen, (60, 50, 30), bar)
                 bar.width = round(bar.width * self.clear_progress)
                 pygame.draw.rect(self.screen, GOLD, bar)
+        qidx = min(range(len(LOOP_QUANTIZE)),
+                   key=lambda i: abs(LOOP_QUANTIZE[i][1] - self.state["loop_quantize"]))
+        bidx = min(range(len(LOOP_BARS)),
+                   key=lambda i: abs(LOOP_BARS[i][1] - self.state["loop_bars"]))
+        self.lamp(L["quant"], TEAL, "on" if qidx else "off", LOOP_QUANTIZE[qidx][0],
+                  14, radius=7, sublabel="START / STOP")
+        self.lamp(L["bars"], PURPLE, "on" if bidx else "off", LOOP_BARS[bidx][0],
+                  14, radius=7, sublabel="AUTO LENGTH")
+        output_recording = self.state.get("output_recording", 0) >= 0.5
+        if output_recording:
+            output_label = "STOP OUTPUT"
+            output_sub = f"{self.output_record_time()} · WRITING WAV"
+            output_state = "on"
+        elif self.record_error_text:
+            output_label = "REC FAILED"
+            output_sub = self.record_error_text[:32]
+            output_state = "on"
+        else:
+            output_label = "REC OUTPUT"
+            output_sub = "FINAL 24-BIT STEREO WAV"
+            output_state = "off"
+        self.lamp(L["output_record"], RED, output_state, output_label, 14,
+                  radius=7, sublabel=output_sub, pulse=output_recording)
         # status
         if rec:
             status, scol = "RECORDING", RED
+        elif armed:
+            status, scol = "WAITING FOR CLOCK", TEAL
         elif self.state["overdub_active"] >= 0.5:
             status, scol = "OVERDUBBING", ORANGE
         elif playing:
@@ -681,15 +1250,15 @@ class PocketcosmUI:
             status, scol = "STOPPED", SECONDARY
         else:
             status, scol = "EMPTY", (169, 156, 124)
-        self.text(status, (18, 405), "display", 22, scol, "midleft", (255, 255, 255))
-        self.text("RECORD SOURCE", (520, 408), "body", 12, MUTED, "midright")
-        self.text("DRY INPUT", (622, 408), "bold", 12, SECONDARY, "midright")
+        self.text(status, (176, 82), "mono", 11, scol, "midleft")
 
     def edit_page(self):
         L = self.edit_layout()
         self.text("PRESETS", (18, 64), "bold", 11, MUTED)
         bank = self.preset_bank
         slot = int(self.state["preset_slot"])
+        self.text(f"#{slot + 1}  {PRESET_NAMES[slot % len(PRESET_NAMES)]}",
+                  (622, 64), "mono", 11, PURPLE, "midright")
         for i, r in enumerate(L["presets"]):
             if i == 0:
                 self.lamp(r, PURPLE, "off", "A/B", 15, sublabel="9-16" if bank else "1-8")
@@ -699,13 +1268,68 @@ class PocketcosmUI:
             elif i == 9:
                 self.lamp(r, GREEN, "on" if self.is_flash("preset_recall") else "off", "LOAD", 15)
             else:
-                self.lamp(r, ORANGE, "on" if self.is_flash("preset_save") else "off", "SAVE", 15)
+                busy = self.state["persistence_busy"] >= 0.5
+                self.lamp(r, ORANGE, "on" if (busy or self.is_flash("preset_save")) else "off",
+                          "WRITING" if busy else "SAVE", 12 if busy else 15)
         for r, (k, label, lo, hi, c, unit, curve) in zip(L["params"], EDIT_SLIDERS):
             self.fader(r, c, self.state[k], lo, hi, label, unit, curve)
         self.lamp(L["demo"], GREEN, "on" if self.state["demo"] >= 0.5 else "off", "DEMO INPUT", 14, radius=8)
         self.lamp(L["subdiv"], GOLD, "on", SUBDIVISIONS[self.subdiv][0], 15, radius=8, sublabel="SYNC")
         self.lamp(L["revstyle"], PURPLE, "on", REVERB_STYLES[self.revstyle][0], 14, radius=8, sublabel="VERB")
         self.lamp(L["clk"], BLUE, "on" if self.state["midiclock"] >= 0.5 else "off", "MIDI CLK", 13, radius=8)
+
+    def levels_page(self):
+        L = self.levels_layout()
+        self.text("LEVELS", (18, 75), "display", 21, (42, 34, 24),
+                  "midleft", (255, 255, 255))
+        peak = self.peak_hold["in"]
+        if peak > -3:
+            guide, guide_color = "HOT — LOWER INPUT", RED
+        elif peak >= -18:
+            guide, guide_color = "CALIBRATION GOOD", GREEN
+        else:
+            guide, guide_color = "LOW — RAISE INPUT", ORANGE
+        self.text(guide, (622, 75), "mono", 11, guide_color, "midright")
+        groups = (
+            ("IN", self.state["inmeter_l"], self.state["inmeter_r"],
+             self.peak_hold["in"], 18, TEAL),
+            ("OUT", self.state["outmeter_l"], self.state["outmeter_r"],
+             self.peak_hold["out"], 326, GREEN),
+        )
+        for label, left, right, held, x, color in groups:
+            self.text(label, (x, 108), "bold", 10, SECONDARY, "midleft")
+            self.meter(pygame.Rect(x + 31, 94, 174, 9), left, shade(color, 0.2), color)
+            self.meter(pygame.Rect(x + 31, 111, 174, 9), right, shade(color, 0.2), color)
+            self.text("L", (x + 25, 98), "mono", 8, MUTED, "midright")
+            self.text("R", (x + 25, 115), "mono", 8, MUTED, "midright")
+            self.led(f"PK {held:05.1f}", (x + 292, 107), 10, "midright")
+        for r, spec in zip(L["faders"], LEVEL_SLIDERS):
+            self.fader(r, spec[4], self.state[spec[0]], spec[2], spec[3],
+                       spec[1], spec[5], spec[6])
+        source_muted = self.state["source_monitor"] < 0.5
+        loop_muted = self.state["loop_monitor"] < 0.5
+        self.lamp(L["source"], RED, "on" if source_muted else "off", "DRY INPUT", 12,
+                  radius=7, sublabel="MUTED" if source_muted else "MONITOR")
+        self.lamp(L["loop"], RED, "on" if loop_muted else "off", "DIRECT LOOP", 11,
+                  radius=7, sublabel="MUTED" if loop_muted else "MONITOR")
+        self.lamp(L["unity"], BLUE, "off", "UNITY", 14, radius=7)
+        muted = self.state["master_volume"] <= 0.001
+        self.lamp(L["mute"], RED, "on" if muted else "off",
+                  "UNMUTE" if muted else "MASTER MUTE", 13, radius=7)
+
+    def mod_page(self):
+        L = self.mod_layout()
+        self.text("PITCH MODULATION", (18, 69), "display", 19, (42, 34, 24),
+                  "midleft", (255, 255, 255))
+        self.text("SHIFT + LFO VOICE", (622, 69), "mono", 12,
+                  SECONDARY, "midright")
+        for r, spec in zip(L["faders"], MOD_SLIDERS):
+            self.fader(r, spec[4], self.state[spec[0]], spec[2], spec[3],
+                       spec[1], spec[5], spec[6])
+        off = self.state["pitchmix"] <= 0.001
+        self.lamp(L["off"], RED, "on" if off else "off", "MOD OFF", 14, radius=7)
+        self.lamp(L["subtle"], TEAL, "off", "SUBTLE", 15, radius=7)
+        self.lamp(L["wide"], PURPLE, "off", "WIDE", 15, radius=7)
 
     def draw(self):
         self.screen.blit(self.faceplate, (0, 0))
@@ -714,8 +1338,12 @@ class PocketcosmUI:
             self.perform_page()
         elif self.page == 1:
             self.loop_page()
-        else:
+        elif self.page == 2:
             self.edit_page()
+        elif self.page == 3:
+            self.mod_page()
+        else:
+            self.levels_page()
         self.footer()
         self.screen.blit(self.overlay, (0, 0))
         pygame.display.flip()
@@ -736,11 +1364,12 @@ class PocketcosmUI:
         xs, ys = XY_SPECS[mode]
         xa = max(0.0, min(1.0, (pos[0] - pad.x) / pad.width))
         ya = max(0.0, min(1.0, 1 - (pos[1] - pad.y) / pad.height))
-        for spec, amt in ((xs, xa), (ys, ya)):
-            v = self.denormalized(spec[1], spec[2], amt, spec[4])
-            if spec[0] in ("bpm", "pitch", "tone"):
-                v = round(v)
-            self.set_value(spec[0], v)
+        for axis, amt in ((xs, xa), (ys, ya)):
+            for key, low, high, curve in axis[1:]:
+                value = self.denormalized(low, high, amt, curve)
+                if key in ("bpm", "pitch", "tone"):
+                    value = round(value)
+                self.set_value(key, value)
 
     def pointer_down(self, pos):
         now = time.monotonic()
@@ -748,19 +1377,22 @@ class PocketcosmUI:
             self.running = False
             return
         if pos[1] >= HEIGHT - 50:
-            self.page = min(2, pos[0] * 3 // WIDTH)
+            self.page = min(4, pos[0] * 5 // WIDTH)
             return
 
         if self.page == 0:
             L = self.perform_layout()
-            mode = int(self.state["mode"]) % 6
             for i, r in enumerate(L["tabs"]):
                 if r.collidepoint(pos):
-                    self.switch_engine(i)
+                    self.select_bank(i)
                     return
-            for i, r in enumerate(L["subs"]):
+            for i, r in enumerate(L["effects"]):
                 if r.collidepoint(pos):
-                    self.apply_variant(mode, i)
+                    self.select_effect(self.bank, i)
+                    return
+            for i, r in enumerate(L["variations"]):
+                if r.collidepoint(pos):
+                    self.select_variation(i)
                     return
             if L["pad"].collidepoint(pos):
                 self.drag = ("xy", None, None)
@@ -774,18 +1406,30 @@ class PocketcosmUI:
             if L["actions"][0].collidepoint(pos):
                 self.toggle("freeze")
             elif L["actions"][1].collidepoint(pos):
-                self.toggle("loop_record"); self.flash("capture")
+                self.action("record_request"); self.flash("capture")
             elif L["actions"][2].collidepoint(pos):
+                self.cycle_event_direction()
+            elif L["actions"][3].collidepoint(pos):
                 self.toggle("bypass")
 
         elif self.page == 1:
             L = self.loop_layout()
             if L["record"].collidepoint(pos):
-                self.toggle("loop_record")
+                self.action("record_request")
             elif L["play"].collidepoint(pos):
                 self.toggle("loop_play")
             elif L["over"].collidepoint(pos):
-                self.action("overdub")
+                self.action("overdub_request")
+            elif L["output_record"].collidepoint(pos):
+                self.toggle_output_recording()
+            elif L["quant"].collidepoint(pos):
+                qidx = min(range(len(LOOP_QUANTIZE)),
+                           key=lambda i: abs(LOOP_QUANTIZE[i][1] - self.state["loop_quantize"]))
+                self.set_value("loop_quantize", LOOP_QUANTIZE[(qidx + 1) % len(LOOP_QUANTIZE)][1])
+            elif L["bars"].collidepoint(pos):
+                bidx = min(range(len(LOOP_BARS)),
+                           key=lambda i: abs(LOOP_BARS[i][1] - self.state["loop_bars"]))
+                self.set_value("loop_bars", LOOP_BARS[(bidx + 1) % len(LOOP_BARS)][1])
             else:
                 for i, r in enumerate(L["mods"]):
                     if not r.collidepoint(pos):
@@ -804,7 +1448,7 @@ class PocketcosmUI:
                         self.action("fade"); self.flash("fade")
                     return
 
-        else:
+        elif self.page == 2:
             L = self.edit_layout()
             for i, r in enumerate(L["presets"]):
                 if not r.collidepoint(pos):
@@ -813,6 +1457,7 @@ class PocketcosmUI:
                     self.preset_bank ^= 1
                 elif 1 <= i <= 8:
                     self.set_value("preset_slot", self.preset_bank * 8 + (i - 1))
+                    self.action("preset_recall"); self.flash("preset_recall")
                 elif i == 9:
                     self.action("preset_recall"); self.flash("preset_recall")
                 else:
@@ -835,6 +1480,52 @@ class PocketcosmUI:
             elif L["clk"].collidepoint(pos):
                 self.toggle("midiclock")
 
+        elif self.page == 3:
+            L = self.mod_layout()
+            for r, spec in zip(L["faders"], MOD_SLIDERS):
+                if r.collidepoint(pos):
+                    self.drag = ("fader", r, spec)
+                    self._fader_value(r, spec, pos[0])
+                    return
+            if L["off"].collidepoint(pos):
+                self.set_value("pitchmix", 0)
+                self.set_value("mod_depth", 0)
+            elif L["subtle"].collidepoint(pos):
+                for key, value in (("pitchmix", 0.28), ("mod_depth", 0.45),
+                                   ("mod_rate", 0.65)):
+                    self.set_value(key, value)
+            elif L["wide"].collidepoint(pos):
+                for key, value in (("pitchmix", 0.55), ("mod_depth", 5.0),
+                                   ("mod_rate", 0.18)):
+                    self.set_value(key, value)
+
+        else:
+            L = self.levels_layout()
+            if L["meters"].collidepoint(pos):
+                self.peak_hold = {"in": -100.0, "out": -100.0}
+                return
+            for r, spec in zip(L["faders"], LEVEL_SLIDERS):
+                if r.collidepoint(pos):
+                    self.drag = ("fader", r, spec)
+                    self._fader_value(r, spec, pos[0])
+                    return
+            if L["source"].collidepoint(pos):
+                self.toggle("source_monitor")
+            elif L["loop"].collidepoint(pos):
+                self.toggle("loop_monitor")
+            elif L["unity"].collidepoint(pos):
+                for key, value in (("input_gain", 1.0), ("output_gain", 1.0),
+                                   ("master_volume", 1.0), ("source_monitor", 1.0),
+                                   ("loop_monitor", 1.0)):
+                    self.set_value(key, value)
+                self.unmuted_master = 1.0
+            elif L["mute"].collidepoint(pos):
+                if self.state["master_volume"] <= 0.001:
+                    self.set_value("master_volume", max(0.05, self.unmuted_master))
+                else:
+                    self.unmuted_master = self.state["master_volume"]
+                    self.set_value("master_volume", 0)
+
     def pointer_move(self, pos):
         if not self.drag:
             return
@@ -855,17 +1546,21 @@ class PocketcosmUI:
         elif key == pygame.K_ESCAPE:
             self.page = 0
         elif key == pygame.K_TAB:
-            self.page = (self.page + 1) % 3
+            self.page = (self.page + 1) % 5
         elif key == pygame.K_SPACE:
             self.toggle("freeze")
         elif key == pygame.K_1:
             self.toggle("demo")
         elif key in (pygame.K_2, pygame.K_3, pygame.K_4, pygame.K_5):
-            self.switch_engine(key - pygame.K_2)
+            self.select_bank(key - pygame.K_2)
         elif key == pygame.K_r:
-            self.toggle("loop_record")
+            self.action("record_request")
+        elif key == pygame.K_F9:
+            self.toggle_output_recording()
+        elif key == pygame.K_F8:
+            self.cycle_event_direction()
         elif key == pygame.K_o:
-            self.action("overdub")
+            self.action("overdub_request")
         elif key == pygame.K_p:
             self.toggle("loop_play")
         elif key == pygame.K_u:
@@ -927,13 +1622,34 @@ class PocketcosmUI:
             self.clear_progress = min(1.0, (now - self.press_started) / 1.2)
             if self.clear_progress >= 1.0:
                 self.action("clear")
-                for k in ("loop_record", "loop_play", "overdub_active", "loop_phase", "undo_valid"):
+                for k in ("loop_record", "loop_play", "loop_armed", "overdub_active", "loop_phase", "undo_valid"):
                     self.state[k] = 0.0
                 self.state["loop_ms"] = 1000.0
                 self.press_target = None
                 self.clear_progress = 0.0
         if now - self.last_sync > 2.0:
             self.sync()
+        if self.state.get("output_recording", 0) >= 0.5:
+            if self.output_record_started is not None:
+                elapsed = int(now - self.output_record_started)
+                self.state["output_record_seconds"] = max(
+                    self.state.get("output_record_seconds", 0), elapsed
+                )
+            if now - self.last_record_storage_check >= 2.0:
+                self.last_record_storage_check = now
+                if (self.output_record_started is not None
+                        and now - self.output_record_started >= 2.0
+                        and self.output_record_path is not None
+                        and not self.output_record_path.exists()):
+                    self.stop_output_recording("RECORD FILE WAS NOT CREATED")
+                    return
+                try:
+                    free = shutil.disk_usage(self.recording_dir).free
+                except OSError:
+                    self.stop_output_recording("STORAGE UNAVAILABLE")
+                else:
+                    if free < MIN_RECORD_CONTINUE_FREE:
+                        self.stop_output_recording("DISK FULL — RECORDING STOPPED")
 
     def run(self):
         self.sync()
@@ -945,6 +1661,9 @@ class PocketcosmUI:
                 self.draw()
                 self.clock.tick(20)
         finally:
+            if self.state.get("output_recording", 0) >= 0.5:
+                self.stop_output_recording()
+                time.sleep(0.12)
             self.rx.close()
             self.tx.close()
             pygame.quit()
