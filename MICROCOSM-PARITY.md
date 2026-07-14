@@ -23,6 +23,8 @@ phrase looper while replacing the weakest home-grown processing:
   another parameter set on the same room algorithm.
 - Preset output matching and PocketTerm playback volume are now separate, with
   a protected 4x hardware-compensation range at the true final bus.
+- The Perform page now presents the same four conceptual banks and 11 named
+  effects while retaining legacy preset compatibility underneath.
 
 ## Still to validate or improve
 

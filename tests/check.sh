@@ -14,6 +14,7 @@ python3 -m py_compile pocketcosm-ui.py
 python3 -m py_compile tests/audio_metrics.py
 python3 -m py_compile tests/preset_loudness.py
 python3 -m py_compile tests/preset_values.py
+python3 -m py_compile tests/bank_mapping.py
 git diff --check
 test "$(wc -l < presets.txt)" -eq 16
 awk 'NF != 30 { exit 1 }' presets.txt
@@ -22,6 +23,7 @@ tests/loop-quantize.sh
 tests/loop-persistence.sh
 tests/loop-motion.sh
 tests/preset_values.py
+tests/bank_mapping.py
 tests/cloud-events.sh
 tests/transitions.sh
 tests/rendered-ambience.sh

@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+"""Validate the staged four-bank/11-effect UI-to-engine compatibility map."""
+
+import importlib.util
+import pathlib
+
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+
+
+def load_ui():
+    spec = importlib.util.spec_from_file_location(
+        "pocketcosm_ui", ROOT / "pocketcosm-ui.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def main():
+    ui = load_ui()
+    expected = (
+        ("MICRO LOOP", ("MOSAIC", "SEQ", "GLIDE")),
+        ("GRANULES", ("HAZE", "TUNNEL", "STRUM")),
+        ("GLITCH", ("BLOCKS", "INTERRUPT", "ARP")),
+        ("MULTI DELAY", ("PATTERN", "WARP")),
+    )
+    actual = tuple(
+        (bank, tuple(effect[0] for effect in effects))
+        for bank, effects in zip(ui.BANK_NAMES, ui.BANK_EFFECTS)
+    )
+    if actual != expected:
+        raise SystemExit(f"unexpected canonical bank map: {actual}")
+    if sum(map(len, ui.BANK_EFFECTS)) != 11:
+        raise SystemExit("canonical bank map must expose exactly eleven effects")
+
+    targets = set()
+    for bank, effects in enumerate(ui.BANK_EFFECTS):
+        for effect in range(len(effects)):
+            target = ui.bank_effect_target(bank, effect)
+            if target in targets:
+                raise SystemExit(f"duplicate canonical engine target: {target}")
+            targets.add(target)
+            if ui.bank_effect_for_engine(*target) != (bank, effect):
+                raise SystemExit(f"target does not round-trip: {(bank, effect, target)}")
+
+    # Existing non-canonical variants remain recognizable instead of breaking
+    # old presets during this staged rebuild.
+    compatibility = {
+        (1, 2): (2, 1),  # CHOP -> INTERRUPT family
+        (2, 1): (2, 2),  # ARP DOWN -> ARP
+        (2, 2): (2, 2),  # ARP RANDOM -> ARP
+        (4, 1): (3, 0),  # PING -> PATTERN family
+    }
+    for engine, identity in compatibility.items():
+        if ui.bank_effect_for_engine(*engine) != identity:
+            raise SystemExit(f"legacy engine mapping changed: {engine}")
+    for variant in range(3):
+        if ui.bank_effect_for_engine(3, variant) is not None:
+            raise SystemExit("legacy reverse must not impersonate a bank effect")
+
+    preset_rows = [
+        [float(value.rstrip(";")) for value in line.split()]
+        for line in (ROOT / "presets.txt").read_text().splitlines()
+    ]
+    canonical = sum(
+        ui.bank_effect_for_engine(row[0], row[1]) is not None
+        for row in preset_rows
+    )
+    if canonical != 14:
+        raise SystemExit(f"expected 14 canonical and 2 legacy reverse presets, got {canonical}")
+
+    class Harness:
+        active_effect = ui.PocketcosmUI.active_effect
+        select_effect = ui.PocketcosmUI.select_effect
+        select_bank = ui.PocketcosmUI.select_bank
+        perform_layout = ui.PocketcosmUI.perform_layout
+
+        def __init__(self):
+            self.state = dict(ui.DEFAULTS)
+            self.bank = 1
+            self.bank_effect = [0, 0, 0, 0]
+            self.sub = [0, 0, 0, 0, 0, 0]
+            self.effect_mem = {}
+            self.actions = []
+
+        def action(self, key):
+            self.actions.append(key)
+
+        def set_value(self, key, value):
+            self.state[key] = float(value)
+
+    controller = Harness()
+    for bank, effects in enumerate(ui.BANK_EFFECTS):
+        controller.select_bank(bank)
+        for effect in range(len(effects)):
+            controller.select_effect(bank, effect)
+            if controller.active_effect() != (bank, effect):
+                raise SystemExit(f"selection failed for {(bank, effect)}")
+        layout = controller.perform_layout()
+        if len(layout["tabs"]) != 4 or len(layout["effects"]) != len(effects):
+            raise SystemExit(f"touch layout does not match bank {bank}")
+        controls = layout["tabs"] + layout["effects"]
+        if any(rect.width < 100 or rect.left < 18 or rect.right > 622 for rect in controls):
+            raise SystemExit(f"invalid touch target in bank {bank}")
+
+    controller.select_effect(1, 0)
+    controller.state["mix"] = 0.333
+    controller.select_effect(0, 0)
+    controller.select_effect(1, 0)
+    if controller.state["mix"] != 0.333:
+        raise SystemExit("per-effect edited parameter memory was not restored")
+    if not controller.actions or set(controller.actions) != {"transition"}:
+        raise SystemExit("canonical selection did not use transition envelopes")
+    print("Four-bank/11-effect mapping test passed")
+
+
+if __name__ == "__main__":
+    main()

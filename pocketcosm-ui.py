@@ -50,9 +50,49 @@ PHOSPHOR = (150, 205, 120)
 TRACK_TOP = (214, 199, 164)
 TRACK_BOT = (230, 219, 191)
 
-MODES = ("CLOUD", "GLITCH", "ARP", "REVERSE", "MULTI", "MICRO")
-MODE_FULL = ("CLOUD", "GLITCH", "ARP", "REVERSE", "MULTI DELAY", "MICRO LOOP")
-MODE_COLOR = (TEAL, PURPLE, ORANGE, RED, BLUE, GREEN)
+ENGINE_NAMES = ("CLOUD", "GLITCH", "ARP", "REVERSE", "MULTI", "MICRO")
+ENGINE_FULL = ("CLOUD", "GLITCH", "ARP", "LEGACY REVERSE", "MULTI DELAY", "MICRO LOOP")
+ENGINE_COLOR = (TEAL, PURPLE, ORANGE, RED, BLUE, GREEN)
+
+# Canonical Microcosm-style bank/effect presentation. Engine and variant IDs
+# remain unchanged so old presets and Pd patches keep loading during the staged
+# 11-effect rebuild. Tuple entries are (label, engine_id, engine_variant).
+BANK_NAMES = ("MICRO LOOP", "GRANULES", "GLITCH", "MULTI DELAY")
+BANK_COLORS = (GREEN, TEAL, PURPLE, BLUE)
+BANK_EFFECTS = (
+    (("MOSAIC", 5, 0), ("SEQ", 5, 1), ("GLIDE", 5, 2)),
+    (("HAZE", 0, 0), ("TUNNEL", 0, 1), ("STRUM", 0, 2)),
+    (("BLOCKS", 1, 0), ("INTERRUPT", 1, 1), ("ARP", 2, 0)),
+    (("PATTERN", 4, 0), ("WARP", 4, 2)),
+)
+
+
+def bank_effect_for_engine(mode, variant):
+    """Return the canonical (bank, effect) for an existing engine state."""
+    mode = int(mode) % len(ENGINE_NAMES)
+    variant = max(0, min(2, round(variant)))
+    if mode == 5:
+        return 0, variant
+    if mode == 0:
+        return 1, variant
+    if mode == 1:
+        # Legacy CHOP remains an INTERRUPT variation until the 44-variation pass.
+        return 2, 0 if variant == 0 else 1
+    if mode == 2:
+        # UP/DOWN/RANDOM are retained as ARP variations.
+        return 2, 2
+    if mode == 4:
+        # Legacy PING remains a PATTERN variation.
+        return 3, 1 if variant == 2 else 0
+    return None
+
+
+def bank_effect_target(bank, effect):
+    """Return an existing (engine, variant) target for a canonical effect."""
+    _, mode, variant = BANK_EFFECTS[bank][effect]
+    return mode, variant
+
+
 PRESET_NAMES = (
     "DUST HAZE", "DEEP TUNNEL", "GLASS STRUM", "CLOUD BLOOM",
     "HARD BLOCKS", "INTERRUPT", "CHOP SHOP", "ARP RISE",
@@ -217,11 +257,14 @@ class PocketcosmUI:
 
         self.state = dict(DEFAULTS)
         self.page = 0
+        self.bank = 1
+        self.bank_effect = [0, 0, 0, 0]
         self.preset_bank = 0
         self.sub = [0, 0, 0, 0, 0, 0]  # remembered variant per engine
         self.subdiv = 1  # tempo subdivision index
         self.revstyle = 0  # reverb style index
         self.engine_mem = {}  # per-engine remembered sound params
+        self.effect_mem = {}  # per-canonical-effect remembered sound params
         self.running = True
         self.drag = None
         self.press_target = None
@@ -391,8 +434,16 @@ class PocketcosmUI:
                     elif key in ("outmeter_l", "outmeter_r"):
                         self.peak_hold["out"] = max(self.peak_hold["out"], value)
                     if key in ("mode", "variant"):
-                        mode = int(self.state["mode"]) % len(MODES)
+                        mode = int(self.state["mode"]) % len(ENGINE_NAMES)
                         self.sub[mode] = max(0, min(2, round(self.state["variant"])))
+                        identity = bank_effect_for_engine(mode, self.sub[mode])
+                        if identity is not None:
+                            self.bank, effect = identity
+                            self.bank_effect[self.bank] = effect
+                        elif mode == 3:
+                            # Reverse is retained for old presets until it becomes
+                            # the global forward/reverse performance control.
+                            self.bank = 3
                     elif key == "subdivision":
                         self.subdiv = min(
                             range(len(SUBDIVISIONS)),
@@ -412,6 +463,37 @@ class PocketcosmUI:
         for key, value in VARIANTS[mode][variant].items():
             self.set_value(key, value)
         self.sub[mode] = variant
+
+    def active_effect(self):
+        mode = int(self.state["mode"]) % len(ENGINE_NAMES)
+        return bank_effect_for_engine(mode, self.state["variant"])
+
+    def select_effect(self, bank, effect):
+        """Select one of the 11 canonical effects without invalidating presets."""
+        target = (bank, effect)
+        if self.active_effect() == target:
+            self.bank = bank
+            self.bank_effect[bank] = effect
+            return
+        current = self.active_effect()
+        if current is not None:
+            self.effect_mem[current] = {key: self.state[key] for key in PARAM_KEYS}
+        mode, variant = bank_effect_target(bank, effect)
+        self.action("transition")
+        self.set_value("mode", mode)
+        self.set_value("variant", variant)
+        if mode == 0:
+            self.set_value("clouds_mode", 0)
+        values = self.effect_mem.get(target, VARIANTS[mode][variant])
+        for key, value in values.items():
+            self.set_value(key, value)
+        self.sub[mode] = variant
+        self.bank = bank
+        self.bank_effect[bank] = effect
+
+    def select_bank(self, bank):
+        """Change bank and recall its most recently selected canonical effect."""
+        self.select_effect(bank, self.bank_effect[bank])
 
     def switch_engine(self, new):
         """Switch effect engine, remembering each engine's own sound."""
@@ -570,8 +652,16 @@ class PocketcosmUI:
         pygame.draw.rect(self.screen, (61, 110, 158), (lx - 3, ly - 4, 6, 4), border_radius=2)
         self.text("POCKETCOSM", (66, 28), "display", 18, (42, 34, 24), "midleft", (255, 255, 255))
         # right cluster (laid out right-to-left, non-overlapping)
-        mode = int(self.state["mode"]) % 6
-        self.text(MODE_FULL[mode], (410, 18), "display", 13, MODE_COLOR[mode], "midright")
+        mode = int(self.state["mode"]) % len(ENGINE_NAMES)
+        identity = bank_effect_for_engine(mode, self.state["variant"])
+        if identity is None:
+            title = ENGINE_FULL[mode]
+            color = ENGINE_COLOR[mode]
+        else:
+            bank, effect = identity
+            title = f"{BANK_NAMES[bank]} · {BANK_EFFECTS[bank][effect][0]}"
+            color = BANK_COLORS[bank]
+        self.text(title, (410, 18), "display", 13, color, "midright")
         self.led(f"{round(self.state['bpm'])} BPM", (410, 39), 11, "midright")
         # meters
         self.meter(pygame.Rect(440, 17, 58, 8), self.state["inmeter"], (124, 192, 120), (79, 135, 72))
@@ -622,10 +712,15 @@ class PocketcosmUI:
     def perform_layout(self):
         L = {}
         gap = 8
-        bw = (604 - gap * 5) // 6
-        L["tabs"] = [pygame.Rect(18 + i * (bw + gap), 69, bw, 38) for i in range(6)]
-        sw = (604 - 13 * 2) // 3
-        L["subs"] = [pygame.Rect(18 + i * (sw + 13), 119, sw, 28) for i in range(3)]
+        bw = (604 - gap * 3) // 4
+        L["tabs"] = [pygame.Rect(18 + i * (bw + gap), 69, bw, 38) for i in range(4)]
+        count = len(BANK_EFFECTS[self.bank])
+        effect_gap = 13
+        ew = (604 - effect_gap * (count - 1)) // count
+        L["effects"] = [
+            pygame.Rect(18 + i * (ew + effect_gap), 119, ew, 28)
+            for i in range(count)
+        ]
         L["pad"] = pygame.Rect(18, 159, 326, 196)
         fx = 360
         L["faders"] = [pygame.Rect(fx, 161 + i * 51, 622 - fx, 39) for i in range(4)]
@@ -690,13 +785,16 @@ class PocketcosmUI:
     # ============ PAGES ======================================================
     def perform_page(self):
         L = self.perform_layout()
-        mode = int(self.state["mode"]) % 6
-        color = MODE_COLOR[mode]
+        mode = int(self.state["mode"]) % len(ENGINE_NAMES)
+        identity = self.active_effect()
+        color = BANK_COLORS[self.bank] if identity is not None else ENGINE_COLOR[mode]
         for i, r in enumerate(L["tabs"]):
-            self.lamp(r, MODE_COLOR[i], "on" if mode == i else "off", MODES[i], 13)
-        for i, r in enumerate(L["subs"]):
-            on = self.sub[mode] == i
-            self.lamp(r, color, "on" if on else "off", VARIANT_NAMES[mode][i], 12, radius=5)
+            self.lamp(r, BANK_COLORS[i], "on" if self.bank == i else "off",
+                      BANK_NAMES[i], 11 if i in (0, 3) else 13)
+        for i, r in enumerate(L["effects"]):
+            on = identity == (self.bank, i)
+            self.lamp(r, BANK_COLORS[self.bank], "on" if on else "off",
+                      BANK_EFFECTS[self.bank][i][0], 12, radius=5)
         if mode == 0:
             chain = max(0, min(8, int(self.state["granule_chain"])))
             firing = self.is_flash("granule_hit")
@@ -931,14 +1029,13 @@ class PocketcosmUI:
 
         if self.page == 0:
             L = self.perform_layout()
-            mode = int(self.state["mode"]) % 6
             for i, r in enumerate(L["tabs"]):
                 if r.collidepoint(pos):
-                    self.switch_engine(i)
+                    self.select_bank(i)
                     return
-            for i, r in enumerate(L["subs"]):
+            for i, r in enumerate(L["effects"]):
                 if r.collidepoint(pos):
-                    self.apply_variant(mode, i)
+                    self.select_effect(self.bank, i)
                     return
             if L["pad"].collidepoint(pos):
                 self.drag = ("xy", None, None)
@@ -1094,7 +1191,7 @@ class PocketcosmUI:
         elif key == pygame.K_1:
             self.toggle("demo")
         elif key in (pygame.K_2, pygame.K_3, pygame.K_4, pygame.K_5):
-            self.switch_engine(key - pygame.K_2)
+            self.select_bank(key - pygame.K_2)
         elif key == pygame.K_r:
             self.action("record_request")
         elif key == pygame.K_o:

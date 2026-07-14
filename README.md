@@ -48,10 +48,12 @@ disabled automatically.
 
 Interface:
 
-- Perform: effect mode, per-engine variant row (three variants each),
-  Texture/Density XY pad, macro controls, Hold, Capture, and Bypass. EFFECT
-  FOCUS is intentionally effect-forward through most of its range. Rhythmic
-  modes show their current position on a shared 16-step clock.
+- Perform: four effect banks—Micro Loop, Granules, Glitch, and Multi Delay—
+  exposing the 11 canonical MOSAIC/SEQ/GLIDE, HAZE/TUNNEL/STRUM,
+  BLOCKS/INTERRUPT/ARP, and PATTERN/WARP effect identities. The page also has
+  a per-effect XY pad, macro controls, Hold, Capture, and Bypass. EFFECT FOCUS
+  is intentionally effect-forward through most of its range. Rhythmic effects
+  show their current position on a shared 16-step clock.
 - Loop: record, play, overdub, undo, reverse, pre/post routing, half-speed,
   fade, loop progress, and hold-to-clear
 - Edit: 16 presets (A/B banks) and detailed sound controls. Tapping a preset
@@ -78,7 +80,7 @@ Controls:
 
 - Space: hold/release the current effect texture
 - 1: demo generator on/off
-- 2 / 3 / 4 / 5: Cloud / Glitch / Arp / Reverse
+- 2 / 3 / 4 / 5: Micro Loop / Granules / Glitch / Multi Delay banks
 - T: tap tempo
 - Q / W: short or long grains
 - A / S: lower or higher wet mix
@@ -94,15 +96,18 @@ Controls:
 - D / E: lower / higher rhythmic density
 - I / K: lower / higher onset sensitivity
 
-Modes:
+Banks and effects:
 
-- Cloud: onset-driven HAZE attack clouds, TUNNEL drone cycles, and STRUM
-  replay chains, built on Mutable Instruments Clouds DSP
-- Glitch: BLOCKS, probabilistic INTERRUPT, and syncopated CHOP patterns
-- Arp: ascending, descending, or randomized repeat-and-pitch sequences
-- Reverse: TAPE, slow SWELL, and faster WARP fragment motion
-- Multi Delay: PATTERN, PING, and resonant WARP tap topologies
 - Micro Loop: pitched MOSAIC fragments, rearranged SEQ rhythms, and GLIDE runs
+- Granules: onset-driven HAZE attack clouds, TUNNEL drone cycles, and STRUM
+  replay chains, built on Mutable Instruments Clouds DSP
+- Glitch: BLOCKS, probabilistic INTERRUPT, and repeat-and-pitch ARP sequences
+- Multi Delay: rhythmic PATTERN and resonant/pitch-shifted WARP tap topologies
+
+The staged bank refactor preserves existing CHOP, PING, ARP-direction, and
+Reverse preset states. They remain recallable as legacy variations while the
+DSP grows from the current 18 behaviors toward four variations for each of
+the 11 canonical effects.
 
 The Cloud engine uses the original open-source Mutable Instruments Clouds DSP
 for stereo granular processing, freeze, pitch, feedback, diffusion, and

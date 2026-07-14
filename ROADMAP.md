@@ -52,6 +52,8 @@ tests over feature-count comparisons.
   peak protection to the true final bus, and configured this unit at 2x
 - Added unity/overload output-stage renders with audible-rise, clipping, and
   estimated true-peak assertions
+- Reorganized the Perform page into the canonical four banks and 11 named
+  effects while retaining compatibility with all existing engine presets
 - Validated 60, 40, and 20 ms hardware starts with the USB interface and
   retained 40 ms as the production buffer for additional long-session margin
 
@@ -137,5 +139,23 @@ direct-loop, and true-bypass controls.
 - [x] Move soft peak protection after output trim, system volume, and fades
 - [x] Assert an audible overload-level rise without clipped PCM samples
 - [x] Retain factory-preset loudness matching after the final-bus change
+
+### Phase 8: 11-effect behavior rebuild (in progress)
+
+#### Phase 8.1: canonical bank presentation (complete)
+
+- [x] Present Micro Loop, Granules, Glitch, and Multi Delay as four banks
+- [x] Expose the 11 canonical named effects instead of six implementation modes
+- [x] Preserve CHOP, PING, ARP-direction, and Reverse preset compatibility
+- [x] Remember the last selected effect in each bank and its edited parameters
+- [x] Validate all bank/effect targets and every existing preset mapping
+
+#### Remaining Phase 8 work
+
+- [ ] Implement four meaningful variations for each effect
+- [ ] Replace compatibility aliases with separately defined effect behaviors
+- [ ] Build a unified stereo onset/phrase event engine for all four banks
+- [ ] Add global forward/reverse effect playback
+- [ ] Standardize Activity, Shape, Repeats, and Subdivision controls
 
 No parity percentage should be published without controlled listening tests.
