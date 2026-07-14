@@ -37,6 +37,10 @@ phrase looper while replacing the weakest home-grown processing:
   delay-time bends, and resonant filter motion.
 - The complete protected stereo output can now be recorded directly to 24-bit
   WAV with elapsed status, storage checks, and safe stop-before-exit handling.
+- A shared two-voice phrase-event engine now continuously reads the recent
+  eight-second stereo memory for every canonical bank. It combines onset and
+  clock requests with global forward, reverse, alternating, or randomized
+  playback and bounded click-safe event stealing before the selected processor.
 
 ## Still to validate or improve
 

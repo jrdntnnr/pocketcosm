@@ -73,6 +73,15 @@ Interface:
 - Multi Delay exposes STRAIGHT, PINGPONG, CASCADE, and POLY for PATTERN, plus
   CLASSIC, BEND, ORBIT, and MELT for WARP. PATTERN rearranges or rotates stereo
   beat divisions; WARP adds clocked delay-time bends and resonant filter motion.
+- All four banks share an always-running eight-second stereo phrase memory.
+  Onsets and subdivision events replay recent material through two overlapping
+  six-millisecond-faded voices before it enters the selected effect processor.
+- The blue EVENT DIRECTION button cycles FORWARD, REVERSE, ALTERNATE, and
+  RANDOM. It is global and independent of effect presets, so direction remains
+  stable while changing sounds.
+- SHAPE controls event age/length and bank character; ACTIVITY controls event
+  frequency and onset response; FEEDBACK remains repeat depth and the selected
+  subdivision supplies the shared rhythmic grid.
 - Loop: phrase record, play, overdub, undo, reverse, pre/post routing,
   half-speed, fade, loop progress, hold-to-clear, and a separate REC OUTPUT
   control for capturing the complete performance to disk
@@ -97,6 +106,7 @@ Interface:
 - Tap the bottom navigation bar or press Tab to change pages
 - Tap the EXIT button in the top-right corner to close Pocketcosm
 - Press F10 to close Pocketcosm
+- Press F8 to cycle global phrase-event direction
 - Press F9 to start or stop final stereo output recording
 
 Controls:
@@ -118,6 +128,7 @@ Controls:
 - B / N: octave down / up pitch voice
 - D / E: lower / higher rhythmic density
 - I / K: lower / higher onset sensitivity
+- F8: cycle FORWARD, REVERSE, ALTERNATE, and RANDOM phrase playback
 - F9: start / stop final 24-bit stereo output recording
 
 Banks and effects:

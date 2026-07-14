@@ -134,6 +134,7 @@ def main():
         select_variation = ui.PocketcosmUI.select_variation
         perform_layout = ui.PocketcosmUI.perform_layout
         update_xy = ui.PocketcosmUI.update_xy
+        cycle_event_direction = ui.PocketcosmUI.cycle_event_direction
         denormalized = staticmethod(ui.PocketcosmUI.denormalized)
 
         def __init__(self):
@@ -164,6 +165,8 @@ def main():
         layout = controller.perform_layout()
         if len(layout["tabs"]) != 4 or len(layout["effects"]) != len(effects):
             raise SystemExit(f"touch layout does not match bank {bank}")
+        if len(layout["actions"]) != 4 or any(r.width < 140 or r.height < 50 for r in layout["actions"]):
+            raise SystemExit("performance actions are not touch-safe")
         expected_variations = 4 if bank in ui.VARIATION_NAMES_BY_BANK else 0
         if len(layout["variations"]) != expected_variations:
             raise SystemExit(f"variation touch layout does not match bank {bank}")
@@ -224,6 +227,15 @@ def main():
     if not controller.actions or set(controller.actions) != {"transition"}:
         raise SystemExit("canonical selection did not use transition envelopes")
 
+    for expected in (1, 2, 3, 0):
+        controller.cycle_event_direction()
+        if controller.state["event_direction"] != expected:
+            raise SystemExit("global event direction did not cycle deterministically")
+
+    bridge = (ROOT / "pt-ui-bridge.pd").read_text()
+    if "event_direction" not in bridge or "pc-event-direction-mode" not in bridge:
+        raise SystemExit("global event direction is missing from the UI bridge")
+
     # Every performance-pad axis must be a real multi-parameter macro. Exercise
     # the same update method used by touch input and ensure all advertised
     # targets move; this prevents a regression to a feedback-only pad.
@@ -243,6 +255,14 @@ def main():
             )
         if len(set(expected_keys)) != len(expected_keys):
             raise SystemExit(f"mode {mode} XY axes fight over the same parameter")
+
+    for mode in (0, 1, 2, 4, 5):
+        shape = {target[0] for target in ui.XY_SPECS[mode][0][1:]}
+        activity = {target[0] for target in ui.XY_SPECS[mode][1][1:]}
+        if not {"grain", "texture"}.issubset(shape):
+            raise SystemExit(f"mode {mode} Shape does not control shared phrase geometry")
+        if not {"density", "onset"}.issubset(activity):
+            raise SystemExit(f"mode {mode} Activity does not control shared event scheduling")
     print("Four-bank/11-effect mapping test passed")
 
 

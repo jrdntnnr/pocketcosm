@@ -28,3 +28,4 @@
 #X obj 420 270 r pc-clip-r;
 #X obj 420 295 r pc-loop-phase;
 #X obj 420 320 r pc-loop-undo-valid;
+#X obj 20 270 r pc-event-direction-mode-r;

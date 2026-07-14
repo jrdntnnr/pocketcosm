@@ -6,7 +6,7 @@ log="$(mktemp -t pocketcosm-rendered-stability.XXXXXX.log)"
 trap 'rm -f "$log" /tmp/pocketcosm-stability-*.wav' EXIT
 rm -f /tmp/pocketcosm-stability-*.wav
 
-timeout -k 1s 42s pd \
+timeout -k 1s 55s pd \
   -nogui -noaudio -stderr -r 48000 \
   -path "$project_dir/build/mi4pd/release/lib" \
   -path "$project_dir/third_party/rjlib/rj" \

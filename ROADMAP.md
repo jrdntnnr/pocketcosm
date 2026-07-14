@@ -161,10 +161,20 @@ direct-loop, and true-bypass controls.
   - [x] Glitch: 12 BLOCKS, INTERRUPT, and ARP behaviors
   - [x] Multi Delay: 8 PATTERN and WARP behaviors
 - [ ] Replace compatibility aliases with separately defined effect behaviors
-- [ ] Build a unified stereo onset/phrase event engine for all four banks
-- [ ] Add global forward/reverse effect playback
-- [ ] Standardize Activity, Shape, Repeats, and Subdivision controls
+- [x] Build a unified stereo onset/phrase event engine for all four banks
+- [x] Add global forward/reverse effect playback
+- [x] Standardize Activity, Shape, Repeats, and Subdivision controls
   - [x] Make both XY-pad axes multi-parameter SHAPE and ACTIVITY macros
+
+#### Phase 8.6: unified phrase-event engine (complete)
+
+- [x] Reuse the continuous eight-second stereo memory as a shared event source
+- [x] Add two alternating click-safe phrase voices with bounded event stealing
+- [x] Combine onset requests with Activity-gated subdivision events
+- [x] Feed phrase events into Granules, Glitch/ARP, Multi Delay, and Micro Loop
+- [x] Add global FORWARD, REVERSE, ALTERNATE, and RANDOM event directions
+- [x] Publish shared duration, age, direction, repeat, and event-count state
+- [x] Assert direction order, true stereo, edge continuity, and sustained stability
 
 #### Phase 8.2: Micro Loop variation engine (complete)
 

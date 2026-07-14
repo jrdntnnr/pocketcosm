@@ -297,9 +297,11 @@ XY_SPECS = (
          ("onset", 0.28, 0.9, "lin")),
     ),
     (  # Arp: repeat articulation / clock and ambience
-        ("SHAPE →", ("grain", 320, 45, "log"), ("tone", 114, 84, "lin"),
+        ("SHAPE →", ("grain", 320, 45, "log"), ("texture", 0.12, 0.95, "lin"),
+         ("tone", 114, 84, "lin"),
          ("pitchmix", 0, 0.55, "lin")),
-        ("ACTIVITY", ("bpm", 55, 190, "lin"), ("space", 0.08, 0.72, "lin"),
+        ("ACTIVITY", ("density", 0.08, 1, "lin"), ("onset", 0.28, 0.9, "lin"),
+         ("bpm", 55, 190, "lin"), ("feedback", 0.08, 0.88, "lin"), ("space", 0.08, 0.72, "lin"),
          ("mix", 0.76, 0.98, "lin")),
     ),
     (  # Legacy Reverse: memory shape / depth
@@ -309,14 +311,18 @@ XY_SPECS = (
          ("mix", 0.76, 0.98, "lin")),
     ),
     (  # Multi Delay: timing/filter shape / repeat intensity
-        ("SHAPE →", ("bpm", 50, 190, "lin"), ("tone", 116, 82, "lin")),
-        ("ACTIVITY", ("feedback", 0.08, 0.9, "lin"), ("space", 0.05, 0.76, "lin"),
+        ("SHAPE →", ("texture", 0.08, 0.95, "lin"), ("grain", 500, 55, "log"),
+         ("bpm", 50, 190, "lin"), ("tone", 116, 82, "lin")),
+        ("ACTIVITY", ("density", 0.08, 1, "lin"), ("onset", 0.28, 0.9, "lin"),
+         ("feedback", 0.08, 0.9, "lin"), ("space", 0.05, 0.76, "lin"),
          ("mix", 0.72, 0.98, "lin")),
     ),
     (  # Micro Loop: slice/pitch shape / clocked repeat intensity
-        ("SHAPE →", ("grain", 500, 40, "log"), ("tone", 115, 84, "lin"),
+        ("SHAPE →", ("grain", 500, 40, "log"), ("texture", 0.12, 0.95, "lin"),
+         ("tone", 115, 84, "lin"),
          ("pitchmix", 0, 0.6, "lin")),
-        ("ACTIVITY", ("bpm", 55, 190, "lin"), ("feedback", 0.08, 0.88, "lin"),
+        ("ACTIVITY", ("density", 0.08, 1, "lin"), ("onset", 0.28, 0.9, "lin"),
+         ("bpm", 55, 190, "lin"), ("feedback", 0.08, 0.88, "lin"),
          ("space", 0.05, 0.74, "lin")),
     ),
 )
@@ -358,6 +364,7 @@ SUBDIVISIONS = (("1/4", 1.0), ("1/8", 0.5), ("1/8T", 1.0 / 3.0), ("1/16", 0.25),
 REVERB_STYLES = (("ROOM", 0), ("HALL", 1), ("PLATE", 2), ("SPACE", 3))
 LOOP_QUANTIZE = (("FREE", 0), ("BEAT", 1), ("BAR", 2))
 LOOP_BARS = (("FREE", 0), ("1 BAR", 1), ("2 BARS", 2), ("4 BARS", 4), ("8 BARS", 8))
+EVENT_DIRECTIONS = ("FORWARD", "REVERSE", "ALTERNATE", "RANDOM")
 # Sound params remembered per engine (Phase 16 per-effect memory).
 PARAM_KEYS = ("grain", "delay", "bpm", "pitch", "pitchmix", "texture",
               "density", "onset", "tone", "feedback", "space", "mix")
@@ -365,7 +372,7 @@ PARAM_KEYS = ("grain", "delay", "bpm", "pitch", "pitchmix", "texture",
 
 DEFAULTS = {
     "demo": 1.0, "freeze": 0.0, "bypass": 0.0, "mode": 0.0,
-    "variant": 0.0, "effect_variation": 0.0,
+    "variant": 0.0, "effect_variation": 0.0, "event_direction": 0.0,
     "clouds_mode": 0.0, "subdivision": 0.5,
     "reverb_style": 0.0, "midiclock": 0.0,
     "input_gain": 0.8, "output_gain": 1.0, "master_volume": 1.0,
@@ -622,6 +629,10 @@ class PocketcosmUI:
 
     def toggle(self, key):
         self.set_value(key, 0 if self.state.get(key, 0) >= 0.5 else 1)
+
+    def cycle_event_direction(self):
+        direction = (round(self.state.get("event_direction", 0)) + 1) % len(EVENT_DIRECTIONS)
+        self.set_value("event_direction", direction)
 
     def flash(self, key):
         self.flash_until[key] = time.monotonic() + 0.35
@@ -1019,8 +1030,8 @@ class PocketcosmUI:
             pygame.Rect(fx, fader_y + i * fader_step, 622 - fx, fader_h)
             for i in range(4)
         ]
-        aw = (604 - 14 * 2) // 3
-        L["actions"] = [pygame.Rect(18 + i * (aw + 14), 367, aw, 50) for i in range(3)]
+        aw = (604 - 12 * 3) // 4
+        L["actions"] = [pygame.Rect(18 + i * (aw + 12), 367, aw, 50) for i in range(4)]
         return L
 
     def loop_layout(self):
@@ -1128,7 +1139,10 @@ class PocketcosmUI:
         armed = self.state["loop_armed"] >= 0.5
         self.lamp(L["actions"][0], TEAL, "on" if self.state["freeze"] >= 0.5 else "off", "HOLD", 16, radius=7)
         self.lamp(L["actions"][1], RED, "on" if (rec or armed or self.is_flash("capture")) else "off", "CAPTURE", 16, radius=7)
-        self.lamp(L["actions"][2], GOLD, "on" if self.state["bypass"] >= 0.5 else "off", "BYPASS", 16, radius=7)
+        direction = round(self.state.get("event_direction", 0)) % len(EVENT_DIRECTIONS)
+        self.lamp(L["actions"][2], BLUE, "on" if direction else "off",
+                  EVENT_DIRECTIONS[direction], 11, radius=7, sublabel="EVENT DIRECTION")
+        self.lamp(L["actions"][3], GOLD, "on" if self.state["bypass"] >= 0.5 else "off", "BYPASS", 16, radius=7)
 
     def loop_phase(self):
         if self.state["loop_record"] >= 0.5:
@@ -1376,6 +1390,8 @@ class PocketcosmUI:
             elif L["actions"][1].collidepoint(pos):
                 self.action("record_request"); self.flash("capture")
             elif L["actions"][2].collidepoint(pos):
+                self.cycle_event_direction()
+            elif L["actions"][3].collidepoint(pos):
                 self.toggle("bypass")
 
         elif self.page == 1:
@@ -1523,6 +1539,8 @@ class PocketcosmUI:
             self.action("record_request")
         elif key == pygame.K_F9:
             self.toggle_output_recording()
+        elif key == pygame.K_F8:
+            self.cycle_event_direction()
         elif key == pygame.K_o:
             self.action("overdub_request")
         elif key == pygame.K_p:

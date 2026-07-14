@@ -1,6 +1,6 @@
 #N canvas 40 40 1120 720 10;
-#X obj 20 20 r~ pc-dry-l;
-#X obj 150 20 r~ pc-dry-r;
+#X obj 20 20 pt-event-input l;
+#X obj 150 20 pt-event-input r;
 #X obj 20 390 e_dubdel pc-multidelay;
 #X obj 20 450 *~;
 #X obj 150 450 *~;

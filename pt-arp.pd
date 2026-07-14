@@ -1,6 +1,6 @@
 #N canvas 40 40 980 680 10;
-#X obj 20 20 r~ pc-dry-l;
-#X obj 150 20 r~ pc-dry-r;
+#X obj 20 20 pt-event-input l;
+#X obj 150 20 pt-event-input r;
 #X obj 20 300 e_repeater pc-arp-repeat-left;
 #X obj 150 300 e_repeater pc-arp-repeat-right;
 #X obj 20 350 e_pitchshift pc-arp-pitch-left;

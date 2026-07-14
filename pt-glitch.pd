@@ -1,6 +1,6 @@
 #N canvas 40 40 1040 700 10;
-#X obj 20 20 r~ pc-dry-l;
-#X obj 150 20 r~ pc-dry-r;
+#X obj 20 20 pt-event-input l;
+#X obj 150 20 pt-event-input r;
 #X obj 20 380 e_repeater pc-glitch-left;
 #X obj 150 380 e_repeater pc-glitch-right;
 #X obj 20 440 *~;

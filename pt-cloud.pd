@@ -1,6 +1,6 @@
 #N canvas 40 40 900 650 10;
-#X obj 20 20 r~ pc-dry-l;
-#X obj 140 20 r~ pc-dry-r;
+#X obj 20 20 pt-event-input l;
+#X obj 140 20 pt-event-input r;
 #X obj 20 500 clds~ 1048576 524288;
 #X obj 20 540 *~;
 #X obj 140 540 *~;
