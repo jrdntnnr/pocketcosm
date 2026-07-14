@@ -37,26 +37,29 @@ tests over feature-count comparisons.
 - Added phase-preserving loop-motion and preset-state transition envelopes
 - Made all 18 engine variants part of rendered-audio regression coverage
 - Added PRE/POST-FX looper route renders with stereo-correlation assertions
+- Added all 16 factory presets to rendered regression and matched their
+  integrated loudness to a six-LU window with per-preset output trims
+- Added six-second 94%-feedback/freeze stability renders and tail-growth checks
+- Validated 60, 40, and 20 ms hardware starts with the USB interface and
+  retained 40 ms as the production buffer for additional long-session margin
 
 ## Next hardware session
 
-1. Connect the H1n and confirm it enumerates as a stereo capture device.
+1. Connect the selected USB interface and confirm stereo capture enumeration.
 2. Record the same dry source and each effect at matched perceived loudness.
 3. Reset the Levels peak hold, play the loudest expected source, and set INPUT
    so the display remains in CALIBRATION GOOD without reaching HOT.
 4. Check peak, RMS/LUFS, DC offset, clipping, stereo correlation, and noise.
 5. Tune input trim, per-engine output trims, feedback limits, and presets by ear.
-6. Reduce the 80 ms ALSA buffer in steps while watching for clock drift and
-   underruns between USB capture and HDMI playback.
+6. Soak-test the new 40 ms ALSA buffer over a long performance; return to
+   80 ms if USB/HDMI clock drift produces crackles.
 
 ## Remaining engineering work
 
-- Add rendered stereo fixtures that verify looper channel separation and
-  preset modulation values in CI.
-- Extend rendered-audio fixtures from each base engine to every variant,
-  looper route, and representative preset.
-- Add LUFS and long feedback-run thresholds to the existing peak, RMS, DC,
-  clipping, and stereo-correlation checks.
+- Add explicit preset modulation-value and loop-motion continuity assertions.
+- Add true-peak/oversampling checks beyond integer-PCM sample peaks.
+- Extend hardware buffer validation from short clean starts to a long
+  USB-input/HDMI-output clock-drift soak.
 - Evaluate a global rjlib plate-reverb option against Clouds' internal reverb.
 
 ## Performance workflow roadmap
@@ -87,15 +90,15 @@ direct-loop, and true-bypass controls.
 - [x] STRUM-style chains that rhythmically replay recent note onsets
 - [x] Map Density to event activity and Texture to ordering/variation
 
-### Phase 4: calibration and regression
+### Phase 4: calibration and regression (complete)
 
 - [x] Render 48 kHz stereo fixtures for all six base engines
 - [x] Extend fixtures to every variant and both looper routes
-- [ ] Add representative full-preset fixtures
+- [x] Render and safety-check all 16 factory presets
 - [x] Measure peak, RMS, DC, clipping, and stereo correlation
 - [x] Add stereo channel-separation assertions for PRE/POST loop routes
-- [ ] Add LUFS and long feedback stability runs
-- [x] Add input/output peak hold and a repeatable H1n calibration workflow
-- [ ] Reduce the 80 ms hardware buffer after underrun and drift testing
+- [x] Add integrated loudness, six-second feedback/freeze, and tail-growth checks
+- [x] Add input/output peak hold and a repeatable USB-input calibration workflow
+- [x] Reduce the production hardware buffer from 80 ms to 40 ms after staged trials
 
 No parity percentage should be published without controlled listening tests.

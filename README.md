@@ -122,7 +122,16 @@ is Pocketcosm's final software volume while the app owns ALSA. A
 class-compliant USB audio interface is detected automatically at launch and
 used for true-stereo input; otherwise enable DEMO. Input gain, output trim,
 startup system volume, sample rate, and audio buffering can be set in
-`config.env`; see `config.env.example`.
+`config.env`; see `config.env.example`. The USB-input/PocketTerm combination
+is now configured at a validated 40 ms Pd buffer, down from the original 80
+ms; use 80 ms as the fallback if a long session develops crackles.
+
+The UCA222/PCM2902 exposes fixed-gain line capture and no ALSA capture mixer.
+Use Pocketcosm INPUT GAIN for software trim: the tested source measured
+−14.4 dBFS raw and is configured locally at 1.4×. Software gain can compensate
+for a quiet line source, but a microphone, passive guitar, or other
+high-impedance source still needs an appropriate preamp or DI to avoid excess
+noise and impedance-related tone loss.
 
 ## DSP dependencies
 
@@ -139,6 +148,12 @@ Run the non-hardware regression checks with:
 ```sh
 ./tests/check.sh
 ```
+
+The suite renders every base engine, all 18 variants, all 16 factory presets,
+both looper routes, and six-second high-feedback/freeze runs. It checks PCM
+safety, stereo correlation, DC, peak/RMS, BS.1770-style integrated loudness,
+tail growth, and preset loudness spread. Factory preset output trims are
+matched to a six-LU window while retaining headroom for sparse textures.
 
 Phrase looper:
 

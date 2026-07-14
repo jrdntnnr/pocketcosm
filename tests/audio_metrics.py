@@ -9,6 +9,12 @@ import sys
 import wave
 
 
+K_SHELF_B = (1.53512485958697, -2.69169618940638, 1.19839281085285)
+K_SHELF_A = (-1.69065929318241, 0.73248077421585)
+K_HIGHPASS_B = (1.0, -2.0, 1.0)
+K_HIGHPASS_A = (-1.99004745483398, 0.99007225036621)
+
+
 def db(value):
     return 20 * math.log10(max(value, 1e-12))
 
@@ -33,6 +39,49 @@ def decode_samples(raw, width):
     raise ValueError(f"unsupported PCM sample width: {width}")
 
 
+def biquad(values, b, a):
+    output = []
+    x1 = x2 = y1 = y2 = 0.0
+    b0, b1, b2 = b
+    a1, a2 = a
+    for value in values:
+        filtered = b0 * value + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2
+        output.append(filtered)
+        x2, x1 = x1, value
+        y2, y1 = y1, filtered
+    return output
+
+
+def integrated_lufs(channels, rate):
+    """Approximate ITU-R BS.1770-4 integrated loudness for mono/stereo PCM."""
+    block = round(rate * 0.4)
+    hop = round(block * 0.25)
+    if not channels or min(map(len, channels)) < block:
+        return None
+    weighted = []
+    for values in channels:
+        shelf = biquad(values, K_SHELF_B, K_SHELF_A)
+        weighted.append(biquad(shelf, K_HIGHPASS_B, K_HIGHPASS_A))
+    energies = []
+    for start in range(0, min(map(len, weighted)) - block + 1, hop):
+        energy = sum(
+            sum(value * value for value in channel[start:start + block]) / block
+            for channel in weighted
+        )
+        if energy > 0:
+            energies.append(energy)
+    absolute = [energy for energy in energies
+                if -0.691 + 10 * math.log10(energy) >= -70]
+    if not absolute:
+        return -240.0
+    ungated = sum(absolute) / len(absolute)
+    relative_gate = -0.691 + 10 * math.log10(ungated) - 10
+    gated = [energy for energy in absolute
+             if -0.691 + 10 * math.log10(energy) >= relative_gate]
+    integrated = sum(gated) / len(gated)
+    return round(-0.691 + 10 * math.log10(integrated), 3)
+
+
 def analyze(path):
     with wave.open(path, "rb") as wav:
         channels = wav.getnchannels()
@@ -55,6 +104,11 @@ def analyze(path):
 
     peak = max((abs(value) for value in samples), default=0)
     rms = math.sqrt(sum(value * value for value in samples) / max(1, len(samples)))
+    window = max(channels, len(samples) // 5)
+    head = samples[:window]
+    tail = samples[-window:]
+    head_rms = math.sqrt(sum(value * value for value in head) / max(1, len(head)))
+    tail_rms = math.sqrt(sum(value * value for value in tail) / max(1, len(tail)))
     clipping = sum(abs(value) >= 0.999 for value in samples)
     result = {
         "path": path,
@@ -66,6 +120,8 @@ def analyze(path):
         "rms_dbfs": round(db(rms), 3),
         "clipping_samples": clipping,
         "channel": channel_metrics,
+        "lufs_i": integrated_lufs(separated, rate),
+        "tail_growth_db": round(db(tail_rms) - db(head_rms), 3),
     }
 
     if channels == 2:
@@ -81,7 +137,8 @@ def analyze(path):
     return result
 
 
-def safety_errors(metrics, max_abs_correlation=None):
+def safety_errors(metrics, max_abs_correlation=None, min_lufs=None, max_lufs=None,
+                  max_tail_growth=None):
     errors = []
     if metrics["channels"] != 2:
         errors.append("fixture is not stereo")
@@ -105,6 +162,13 @@ def safety_errors(metrics, max_abs_correlation=None):
         errors.append(
             f"stereo correlation exceeds {max_abs_correlation} absolute"
         )
+    if min_lufs is not None and metrics.get("lufs_i", -240) < min_lufs:
+        errors.append(f"integrated loudness is below {min_lufs} LUFS")
+    if max_lufs is not None and metrics.get("lufs_i", 240) > max_lufs:
+        errors.append(f"integrated loudness exceeds {max_lufs} LUFS")
+    if (max_tail_growth is not None
+            and metrics.get("tail_growth_db", 240) > max_tail_growth):
+        errors.append(f"tail growth exceeds {max_tail_growth} dB")
     return errors
 
 
@@ -113,11 +177,17 @@ def main():
     parser.add_argument("wav")
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--max-abs-correlation", type=float)
+    parser.add_argument("--min-lufs", type=float)
+    parser.add_argument("--max-lufs", type=float)
+    parser.add_argument("--max-tail-growth", type=float)
     args = parser.parse_args()
     metrics = analyze(args.wav)
     print(json.dumps(metrics, sort_keys=True))
     if args.check:
-        errors = safety_errors(metrics, args.max_abs_correlation)
+        errors = safety_errors(
+            metrics, args.max_abs_correlation, args.min_lufs, args.max_lufs,
+            args.max_tail_growth
+        )
         if errors:
             for error in errors:
                 print(error, file=sys.stderr)

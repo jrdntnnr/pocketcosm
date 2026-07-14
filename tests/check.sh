@@ -7,9 +7,11 @@ cd "$project_dir"
 bash -n build-dsp.sh launch-pocketcosm.sh restore-desktop-audio.sh \
   toggle-pocketcosm.sh tests/pd-load.sh tests/loop-quantize.sh \
   tests/loop-persistence.sh tests/cloud-events.sh tests/rendered-audio.sh \
-  tests/rendered-variants.sh tests/rendered-loop-routes.sh tests/transitions.sh
+  tests/rendered-variants.sh tests/rendered-loop-routes.sh tests/transitions.sh \
+  tests/rendered-presets.sh tests/rendered-stability.sh
 python3 -m py_compile pocketcosm-ui.py
 python3 -m py_compile tests/audio_metrics.py
+python3 -m py_compile tests/preset_loudness.py
 git diff --check
 test "$(wc -l < presets.txt)" -eq 16
 awk 'NF != 30 { exit 1 }' presets.txt
@@ -21,3 +23,5 @@ tests/transitions.sh
 tests/rendered-audio.sh
 tests/rendered-variants.sh
 tests/rendered-loop-routes.sh
+tests/rendered-presets.sh
+tests/rendered-stability.sh
