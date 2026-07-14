@@ -150,15 +150,38 @@ GLITCH_VARIATION_MACROS = (
     ),
 )
 
+# Multi Delay variations combine distinct stereo tap layouts with clocked
+# divisor rotation (PATTERN) and delay-time/filter motion (WARP).
+MULTIDELAY_VARIATION_NAMES = (
+    ("STRAIGHT", "PINGPONG", "CASCADE", "POLY"),
+    ("CLASSIC", "BEND", "ORBIT", "MELT"),
+)
+MULTIDELAY_VARIATION_MACROS = (
+    (
+        {"bpm": 104, "subdivision": 0.5, "feedback": 0.38, "space": 0.22, "mix": 0.84, "tone": 110},
+        {"bpm": 112, "subdivision": 0.5, "feedback": 0.48, "space": 0.30, "mix": 0.88, "tone": 106},
+        {"bpm": 120, "subdivision": 0.333333, "feedback": 0.58, "space": 0.38, "mix": 0.92, "tone": 100},
+        {"bpm": 126, "subdivision": 0.25, "feedback": 0.68, "space": 0.48, "mix": 0.95, "tone": 94},
+    ),
+    (
+        {"bpm": 146, "subdivision": 0.25, "feedback": 0.84, "space": 0.72, "mix": 0.96, "tone": 86},
+        {"bpm": 118, "subdivision": 0.333333, "feedback": 0.72, "space": 0.58, "mix": 0.94, "tone": 92},
+        {"bpm": 96, "subdivision": 0.5, "feedback": 0.78, "space": 0.68, "mix": 0.96, "tone": 82},
+        {"bpm": 72, "subdivision": 0.75, "feedback": 0.88, "space": 0.82, "mix": 0.98, "tone": 76},
+    ),
+)
+
 VARIATION_NAMES_BY_BANK = {
     0: MICRO_VARIATION_NAMES,
     1: GRANULE_VARIATION_NAMES,
     2: GLITCH_VARIATION_NAMES,
+    3: MULTIDELAY_VARIATION_NAMES,
 }
 VARIATION_MACROS_BY_BANK = {
     0: MICRO_VARIATION_MACROS,
     1: GRANULE_VARIATION_MACROS,
     2: GLITCH_VARIATION_MACROS,
+    3: MULTIDELAY_VARIATION_MACROS,
 }
 
 

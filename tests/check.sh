@@ -12,7 +12,7 @@ bash -n build-dsp.sh launch-pocketcosm.sh restore-desktop-audio.sh \
   tests/rendered-presets.sh tests/rendered-stability.sh tests/loop-motion.sh \
   tests/rendered-ambience.sh tests/rendered-output-stage.sh \
   tests/rendered-micro-variations.sh tests/rendered-granule-variations.sh \
-  tests/rendered-glitch-variations.sh
+  tests/rendered-glitch-variations.sh tests/rendered-multidelay-variations.sh
 python3 -m py_compile pocketcosm-ui.py
 python3 -m py_compile tests/audio_metrics.py
 python3 -m py_compile tests/preset_loudness.py
@@ -37,6 +37,7 @@ tests/rendered-variants.sh
 tests/rendered-micro-variations.sh
 tests/rendered-granule-variations.sh
 tests/rendered-glitch-variations.sh
+tests/rendered-multidelay-variations.sh
 tests/rendered-loop-routes.sh
 tests/rendered-presets.sh
 tests/rendered-stability.sh

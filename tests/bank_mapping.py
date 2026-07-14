@@ -75,6 +75,19 @@ def main():
     }
     if len(glitch_signatures) != 12:
         raise SystemExit("Glitch variation macros are not distinct")
+    expected_multidelay_variations = (
+        ("STRAIGHT", "PINGPONG", "CASCADE", "POLY"),
+        ("CLASSIC", "BEND", "ORBIT", "MELT"),
+    )
+    if ui.MULTIDELAY_VARIATION_NAMES != expected_multidelay_variations:
+        raise SystemExit("unexpected Multi Delay variation map")
+    multidelay_signatures = {
+        tuple(sorted(macro.items()))
+        for effect in ui.MULTIDELAY_VARIATION_MACROS
+        for macro in effect
+    }
+    if len(multidelay_signatures) != 8:
+        raise SystemExit("Multi Delay variation macros are not distinct")
 
     targets = set()
     for bank, effects in enumerate(ui.BANK_EFFECTS):
@@ -159,7 +172,7 @@ def main():
             raise SystemExit(f"invalid touch target in bank {bank}")
 
     for bank in ui.VARIATION_NAMES_BY_BANK:
-        for effect in range(3):
+        for effect in range(len(ui.BANK_EFFECTS[bank])):
             controller.select_effect(bank, effect)
             for variation in range(4):
                 controller.select_variation(variation)
@@ -193,6 +206,14 @@ def main():
     controller.select_variation(2)
     if controller.state["grain"] != 83.0:
         raise SystemExit("Glitch variation parameter memory was not restored")
+
+    controller.select_effect(3, 1)
+    controller.select_variation(1)
+    controller.state["feedback"] = 0.543
+    controller.select_variation(3)
+    controller.select_variation(1)
+    if controller.state["feedback"] != 0.543:
+        raise SystemExit("Multi Delay variation parameter memory was not restored")
 
     controller.select_effect(1, 0)
     controller.state["mix"] = 0.333

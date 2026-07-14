@@ -155,11 +155,11 @@ direct-loop, and true-bypass controls.
 
 #### Remaining Phase 8 work
 
-- [ ] Implement four meaningful variations for each effect
+- [x] Implement four meaningful variations for each effect
   - [x] Micro Loop: 12 distinct MOSAIC, SEQ, and GLIDE behaviors
   - [x] Granules: 12 HAZE, TUNNEL, and STRUM behaviors
   - [x] Glitch: 12 BLOCKS, INTERRUPT, and ARP behaviors
-  - [ ] Multi Delay: 8 PATTERN and WARP behaviors
+  - [x] Multi Delay: 8 PATTERN and WARP behaviors
 - [ ] Replace compatibility aliases with separately defined effect behaviors
 - [ ] Build a unified stereo onset/phrase event engine for all four banks
 - [ ] Add global forward/reverse effect playback
@@ -194,6 +194,16 @@ direct-loop, and true-bypass controls.
 - [x] Remember edited controls independently for all 12 Glitch behaviors
 - [x] Preserve first-variation behavior for legacy Glitch, CHOP, and ARP presets
 - [x] Render and safety-check all 12 behaviors, including output distinction
+
+#### Phase 8.5: Multi Delay variation engine (complete)
+
+- [x] Add four large touch variations to PATTERN and WARP
+- [x] Give PATTERN straight, alternating, rotating, and polyrhythmic stereo taps
+- [x] Preserve the legacy WARP topology as its deterministic first variation
+- [x] Give WARP clocked delay bends, alternating orbits, and drifting motion
+- [x] Remember edited controls independently for all 8 Multi Delay behaviors
+- [x] Preserve first-variation behavior for legacy Multi Delay, PING, and WARP presets
+- [x] Render and safety-check all 8 behaviors, including stereo distinction
 
 ### Phase 9: output performance recording (planned)
 

@@ -70,6 +70,9 @@ Interface:
   FRACTURE for BLOCKS; GATE, STUTTER, BURST, and CHANCE for INTERRUPT; and
   UPWARD, DOWNWARD, BOUNCE, and RANDOM for ARP. These change trigger masks,
   fragment-size trajectories, repeat counts, probability, and pitch paths.
+- Multi Delay exposes STRAIGHT, PINGPONG, CASCADE, and POLY for PATTERN, plus
+  CLASSIC, BEND, ORBIT, and MELT for WARP. PATTERN rearranges or rotates stereo
+  beat divisions; WARP adds clocked delay-time bends and resonant filter motion.
 - Loop: record, play, overdub, undo, reverse, pre/post routing, half-speed,
   fade, loop progress, and hold-to-clear
 - Edit: 16 presets (A/B banks) and detailed sound controls. Tapping a preset
@@ -183,7 +186,7 @@ Run the non-hardware regression checks with:
 
 The suite renders every base engine, all 18 legacy engine variants, all 12
 Micro Loop behaviors, all 12 Granules behaviors, all 12 Glitch behaviors, all
-16 factory presets, both
+8 Multi Delay behaviors, all 16 factory presets, both
 looper routes, and six-second high-feedback/freeze runs. It checks PCM safety,
 output distinction, stereo correlation, DC, peak/RMS, BS.1770-style integrated
 loudness, tail growth, and preset loudness spread. Factory preset output trims

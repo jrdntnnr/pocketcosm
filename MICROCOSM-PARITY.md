@@ -32,6 +32,9 @@ phrase looper while replacing the weakest home-grown processing:
 - BLOCKS, INTERRUPT, and ARP now have four independently remembered rhythmic
   behaviors each, with distinct trigger masks, repeat structures, fragment
   trajectories, probability, and pitch paths.
+- PATTERN and WARP now have four independently remembered behaviors each,
+  combining distinct stereo beat divisions with rotating taps, clocked
+  delay-time bends, and resonant filter motion.
 
 ## Still to validate or improve
 
