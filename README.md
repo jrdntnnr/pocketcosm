@@ -54,6 +54,10 @@ Interface:
   a per-effect XY pad, macro controls, Hold, Capture, and Bypass. EFFECT FOCUS
   is intentionally effect-forward through most of its range. Rhythmic effects
   show their current position on a shared 16-step clock.
+- Micro Loop effects each expose four additional touch variations: SHARDS,
+  OCTAVES, FIFTHS, and DRIFT for MOSAIC; GRID, SKIP, BURST, and SPARSE for SEQ;
+  and RISE, FALL, PENDULUM, and SCATTER for GLIDE. Each variation changes the
+  fragment trigger, duration, pitch path, and repeat topology.
 - Loop: record, play, overdub, undo, reverse, pre/post routing, half-speed,
   fade, loop progress, and hold-to-clear
 - Edit: 16 presets (A/B banks) and detailed sound controls. Tapping a preset
@@ -106,8 +110,7 @@ Banks and effects:
 
 The staged bank refactor preserves existing CHOP, PING, ARP-direction, and
 Reverse preset states. They remain recallable as legacy variations while the
-DSP grows from the current 18 behaviors toward four variations for each of
-the 11 canonical effects.
+remaining three banks grow toward four variations for each canonical effect.
 
 The Cloud engine uses the original open-source Mutable Instruments Clouds DSP
 for stereo granular processing, freeze, pitch, feedback, diffusion, and
@@ -164,11 +167,12 @@ Run the non-hardware regression checks with:
 ./tests/check.sh
 ```
 
-The suite renders every base engine, all 18 variants, all 16 factory presets,
-both looper routes, and six-second high-feedback/freeze runs. It checks PCM
-safety, stereo correlation, DC, peak/RMS, BS.1770-style integrated loudness,
-tail growth, and preset loudness spread. Factory preset output trims are
-matched to a six-LU window while retaining headroom for sparse textures.
+The suite renders every base engine, all 18 legacy engine variants, all 12
+Micro Loop behaviors, all 16 factory presets, both looper routes, and
+six-second high-feedback/freeze runs. It checks PCM safety, output distinction,
+stereo correlation, DC, peak/RMS, BS.1770-style integrated loudness, tail
+growth, and preset loudness spread. Factory preset output trims are matched to
+a six-LU window while retaining headroom for sparse textures.
 
 Phrase looper:
 

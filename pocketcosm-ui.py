@@ -66,6 +66,34 @@ BANK_EFFECTS = (
     (("PATTERN", 4, 0), ("WARP", 4, 2)),
 )
 
+# Phase 8.2 begins with a complete four-variation Micro Loop bank. These names
+# describe actual trigger/pitch/repeat topologies implemented in pt-microloop.
+MICRO_VARIATION_NAMES = (
+    ("SHARDS", "OCTAVES", "FIFTHS", "DRIFT"),
+    ("GRID", "SKIP", "BURST", "SPARSE"),
+    ("RISE", "FALL", "PENDULUM", "SCATTER"),
+)
+MICRO_VARIATION_MACROS = (
+    (
+        {"grain": 185, "subdivision": 0.5, "feedback": 0.42, "space": 0.28, "mix": 0.88, "tone": 106},
+        {"grain": 280, "subdivision": 0.75, "feedback": 0.52, "space": 0.34, "mix": 0.90, "tone": 100},
+        {"grain": 110, "subdivision": 0.333333, "feedback": 0.35, "space": 0.18, "mix": 0.91, "tone": 112},
+        {"grain": 420, "subdivision": 0.5, "feedback": 0.68, "space": 0.58, "mix": 0.94, "tone": 88},
+    ),
+    (
+        {"grain": 62, "subdivision": 0.25, "feedback": 0.28, "space": 0.16, "mix": 0.94, "tone": 112},
+        {"grain": 120, "subdivision": 0.333333, "feedback": 0.38, "space": 0.24, "mix": 0.92, "tone": 104},
+        {"grain": 48, "subdivision": 0.25, "feedback": 0.65, "space": 0.20, "mix": 0.96, "tone": 110},
+        {"grain": 380, "subdivision": 1.0, "feedback": 0.72, "space": 0.52, "mix": 0.93, "tone": 90},
+    ),
+    (
+        {"grain": 460, "subdivision": 0.75, "feedback": 0.62, "space": 0.58, "mix": 0.91, "tone": 90},
+        {"grain": 460, "subdivision": 0.75, "feedback": 0.62, "space": 0.52, "mix": 0.91, "tone": 94},
+        {"grain": 260, "subdivision": 0.5, "feedback": 0.54, "space": 0.42, "mix": 0.93, "tone": 102},
+        {"grain": 95, "subdivision": 0.333333, "feedback": 0.68, "space": 0.48, "mix": 0.95, "tone": 96},
+    ),
+)
+
 
 def bank_effect_for_engine(mode, variant):
     """Return the canonical (bank, effect) for an existing engine state."""
@@ -197,7 +225,8 @@ PARAM_KEYS = ("grain", "delay", "bpm", "pitch", "pitchmix", "texture",
 
 DEFAULTS = {
     "demo": 1.0, "freeze": 0.0, "bypass": 0.0, "mode": 0.0,
-    "variant": 0.0, "clouds_mode": 0.0, "subdivision": 0.5,
+    "variant": 0.0, "effect_variation": 0.0,
+    "clouds_mode": 0.0, "subdivision": 0.5,
     "reverb_style": 0.0, "midiclock": 0.0,
     "input_gain": 0.8, "output_gain": 1.0, "master_volume": 1.0,
     "source_monitor": 1.0, "loop_monitor": 1.0,
@@ -259,12 +288,14 @@ class PocketcosmUI:
         self.page = 0
         self.bank = 1
         self.bank_effect = [0, 0, 0, 0]
+        self.effect_variation = [[0 for _ in effects] for effects in BANK_EFFECTS]
         self.preset_bank = 0
         self.sub = [0, 0, 0, 0, 0, 0]  # remembered variant per engine
         self.subdiv = 1  # tempo subdivision index
         self.revstyle = 0  # reverb style index
         self.engine_mem = {}  # per-engine remembered sound params
         self.effect_mem = {}  # per-canonical-effect remembered sound params
+        self.variation_mem = {}  # per-effect/variation edited sound params
         self.running = True
         self.drag = None
         self.press_target = None
@@ -444,6 +475,11 @@ class PocketcosmUI:
                             # Reverse is retained for old presets until it becomes
                             # the global forward/reverse performance control.
                             self.bank = 3
+                    elif key == "effect_variation":
+                        identity = self.active_effect()
+                        if identity is not None and identity[0] == 0:
+                            bank, effect = identity
+                            self.effect_variation[bank][effect] = max(0, min(3, round(value)))
                     elif key == "subdivision":
                         self.subdiv = min(
                             range(len(SUBDIVISIONS)),
@@ -468,6 +504,22 @@ class PocketcosmUI:
         mode = int(self.state["mode"]) % len(ENGINE_NAMES)
         return bank_effect_for_engine(mode, self.state["variant"])
 
+    def active_variation(self, identity=None):
+        identity = self.active_effect() if identity is None else identity
+        if identity is None or identity[0] != 0:
+            return 0
+        bank, effect = identity
+        return self.effect_variation[bank][effect]
+
+    def remember_current_sound(self):
+        identity = self.active_effect()
+        if identity is None:
+            return
+        values = {key: self.state[key] for key in PARAM_KEYS}
+        self.effect_mem[identity] = values
+        if identity[0] == 0:
+            self.variation_mem[(*identity, self.active_variation(identity))] = values
+
     def select_effect(self, bank, effect):
         """Select one of the 11 canonical effects without invalidating presets."""
         target = (bank, effect)
@@ -477,14 +529,22 @@ class PocketcosmUI:
             return
         current = self.active_effect()
         if current is not None:
-            self.effect_mem[current] = {key: self.state[key] for key in PARAM_KEYS}
+            self.remember_current_sound()
         mode, variant = bank_effect_target(bank, effect)
         self.action("transition")
         self.set_value("mode", mode)
         self.set_value("variant", variant)
         if mode == 0:
             self.set_value("clouds_mode", 0)
-        values = self.effect_mem.get(target, VARIANTS[mode][variant])
+        if bank == 0:
+            variation = self.effect_variation[bank][effect]
+            self.set_value("effect_variation", variation)
+            values = self.variation_mem.get(
+                (bank, effect, variation), MICRO_VARIATION_MACROS[effect][variation]
+            )
+        else:
+            self.set_value("effect_variation", 0)
+            values = self.effect_mem.get(target, VARIANTS[mode][variant])
         for key, value in values.items():
             self.set_value(key, value)
         self.sub[mode] = variant
@@ -494,6 +554,26 @@ class PocketcosmUI:
     def select_bank(self, bank):
         """Change bank and recall its most recently selected canonical effect."""
         self.select_effect(bank, self.bank_effect[bank])
+
+    def select_variation(self, variation):
+        """Select and restore one of four real Micro Loop behaviors."""
+        identity = self.active_effect()
+        if identity is None or identity[0] != 0:
+            return
+        variation = max(0, min(3, int(variation)))
+        old = self.active_variation(identity)
+        if variation == old:
+            return
+        self.remember_current_sound()
+        bank, effect = identity
+        self.effect_variation[bank][effect] = variation
+        self.action("transition")
+        self.set_value("effect_variation", variation)
+        values = self.variation_mem.get(
+            (bank, effect, variation), MICRO_VARIATION_MACROS[effect][variation]
+        )
+        for key, value in values.items():
+            self.set_value(key, value)
 
     def switch_engine(self, new):
         """Switch effect engine, remembering each engine's own sound."""
@@ -721,9 +801,25 @@ class PocketcosmUI:
             pygame.Rect(18 + i * (ew + effect_gap), 119, ew, 28)
             for i in range(count)
         ]
-        L["pad"] = pygame.Rect(18, 159, 326, 196)
+        L["variations"] = []
+        if self.bank == 0:
+            variation_gap = 8
+            vw = (604 - variation_gap * 3) // 4
+            L["variations"] = [
+                pygame.Rect(18 + i * (vw + variation_gap), 153, vw, 27)
+                for i in range(4)
+            ]
+            pad_y, pad_h = 191, 164
+            fader_y, fader_step, fader_h = 190, 42, 37
+        else:
+            pad_y, pad_h = 159, 196
+            fader_y, fader_step, fader_h = 161, 51, 39
+        L["pad"] = pygame.Rect(18, pad_y, 326, pad_h)
         fx = 360
-        L["faders"] = [pygame.Rect(fx, 161 + i * 51, 622 - fx, 39) for i in range(4)]
+        L["faders"] = [
+            pygame.Rect(fx, fader_y + i * fader_step, 622 - fx, fader_h)
+            for i in range(4)
+        ]
         aw = (604 - 14 * 2) // 3
         L["actions"] = [pygame.Rect(18 + i * (aw + 14), 367, aw, 50) for i in range(3)]
         return L
@@ -795,6 +891,12 @@ class PocketcosmUI:
             on = identity == (self.bank, i)
             self.lamp(r, BANK_COLORS[self.bank], "on" if on else "off",
                       BANK_EFFECTS[self.bank][i][0], 12, radius=5)
+        if self.bank == 0:
+            effect = self.bank_effect[0]
+            selected = self.effect_variation[0][effect]
+            for i, r in enumerate(L["variations"]):
+                self.lamp(r, GREEN, "on" if selected == i else "off",
+                          MICRO_VARIATION_NAMES[effect][i], 10, radius=4)
         if mode == 0:
             chain = max(0, min(8, int(self.state["granule_chain"])))
             firing = self.is_flash("granule_hit")
@@ -805,10 +907,11 @@ class PocketcosmUI:
                                    (x, 153), 4 if (firing and i == chain % 8) else 2)
         elif mode in (1, 2, 4, 5):
             step = int(self.state["pattern_step"]) % 16
+            indicator_y = 185 if self.bank == 0 else 153
             for i in range(16):
                 x = 20 + round(i * 322 / 15)
                 pygame.draw.circle(self.screen, color if i == step else (173, 158, 122),
-                                   (x, 153), 3 if i == step else 2)
+                                   (x, indicator_y), 3 if i == step else 2)
         # XY pad
         xs, ys = XY_SPECS[mode]
         fx = self.normalized(xs[1], xs[2], self.state[xs[0]], xs[4])
@@ -1036,6 +1139,10 @@ class PocketcosmUI:
             for i, r in enumerate(L["effects"]):
                 if r.collidepoint(pos):
                     self.select_effect(self.bank, i)
+                    return
+            for i, r in enumerate(L["variations"]):
+                if r.collidepoint(pos):
+                    self.select_variation(i)
                     return
             if L["pad"].collidepoint(pos):
                 self.drag = ("xy", None, None)

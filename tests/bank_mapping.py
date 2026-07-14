@@ -33,6 +33,20 @@ def main():
         raise SystemExit(f"unexpected canonical bank map: {actual}")
     if sum(map(len, ui.BANK_EFFECTS)) != 11:
         raise SystemExit("canonical bank map must expose exactly eleven effects")
+    expected_micro_variations = (
+        ("SHARDS", "OCTAVES", "FIFTHS", "DRIFT"),
+        ("GRID", "SKIP", "BURST", "SPARSE"),
+        ("RISE", "FALL", "PENDULUM", "SCATTER"),
+    )
+    if ui.MICRO_VARIATION_NAMES != expected_micro_variations:
+        raise SystemExit("unexpected Micro Loop variation map")
+    macro_signatures = {
+        tuple(sorted(macro.items()))
+        for effect in ui.MICRO_VARIATION_MACROS
+        for macro in effect
+    }
+    if len(macro_signatures) != 12:
+        raise SystemExit("Micro Loop variation macros are not distinct")
 
     targets = set()
     for bank, effects in enumerate(ui.BANK_EFFECTS):
@@ -72,16 +86,21 @@ def main():
 
     class Harness:
         active_effect = ui.PocketcosmUI.active_effect
+        active_variation = ui.PocketcosmUI.active_variation
+        remember_current_sound = ui.PocketcosmUI.remember_current_sound
         select_effect = ui.PocketcosmUI.select_effect
         select_bank = ui.PocketcosmUI.select_bank
+        select_variation = ui.PocketcosmUI.select_variation
         perform_layout = ui.PocketcosmUI.perform_layout
 
         def __init__(self):
             self.state = dict(ui.DEFAULTS)
             self.bank = 1
             self.bank_effect = [0, 0, 0, 0]
+            self.effect_variation = [[0 for _ in effects] for effects in ui.BANK_EFFECTS]
             self.sub = [0, 0, 0, 0, 0, 0]
             self.effect_mem = {}
+            self.variation_mem = {}
             self.actions = []
 
         def action(self, key):
@@ -100,9 +119,29 @@ def main():
         layout = controller.perform_layout()
         if len(layout["tabs"]) != 4 or len(layout["effects"]) != len(effects):
             raise SystemExit(f"touch layout does not match bank {bank}")
-        controls = layout["tabs"] + layout["effects"]
+        expected_variations = 4 if bank == 0 else 0
+        if len(layout["variations"]) != expected_variations:
+            raise SystemExit(f"variation touch layout does not match bank {bank}")
+        controls = layout["tabs"] + layout["effects"] + layout["variations"]
         if any(rect.width < 100 or rect.left < 18 or rect.right > 622 for rect in controls):
             raise SystemExit(f"invalid touch target in bank {bank}")
+
+    for effect in range(3):
+        controller.select_effect(0, effect)
+        for variation in range(4):
+            controller.select_variation(variation)
+            if controller.active_variation() != variation:
+                raise SystemExit(f"variation selection failed for {(effect, variation)}")
+            if controller.state["effect_variation"] != variation:
+                raise SystemExit("variation was not sent to the DSP state")
+
+    controller.select_effect(0, 0)
+    controller.select_variation(2)
+    controller.state["mix"] = 0.444
+    controller.select_variation(3)
+    controller.select_variation(2)
+    if controller.state["mix"] != 0.444:
+        raise SystemExit("per-variation edited parameter memory was not restored")
 
     controller.select_effect(1, 0)
     controller.state["mix"] = 0.333

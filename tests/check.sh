@@ -9,7 +9,8 @@ bash -n build-dsp.sh launch-pocketcosm.sh restore-desktop-audio.sh \
   tests/loop-persistence.sh tests/cloud-events.sh tests/rendered-audio.sh \
   tests/rendered-variants.sh tests/rendered-loop-routes.sh tests/transitions.sh \
   tests/rendered-presets.sh tests/rendered-stability.sh tests/loop-motion.sh \
-  tests/rendered-ambience.sh tests/rendered-output-stage.sh
+  tests/rendered-ambience.sh tests/rendered-output-stage.sh \
+  tests/rendered-micro-variations.sh
 python3 -m py_compile pocketcosm-ui.py
 python3 -m py_compile tests/audio_metrics.py
 python3 -m py_compile tests/preset_loudness.py
@@ -30,6 +31,7 @@ tests/rendered-ambience.sh
 tests/rendered-output-stage.sh
 tests/rendered-audio.sh
 tests/rendered-variants.sh
+tests/rendered-micro-variations.sh
 tests/rendered-loop-routes.sh
 tests/rendered-presets.sh
 tests/rendered-stability.sh

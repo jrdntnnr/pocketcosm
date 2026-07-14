@@ -153,9 +153,22 @@ direct-loop, and true-bypass controls.
 #### Remaining Phase 8 work
 
 - [ ] Implement four meaningful variations for each effect
+  - [x] Micro Loop: 12 distinct MOSAIC, SEQ, and GLIDE behaviors
+  - [ ] Granules: 12 HAZE, TUNNEL, and STRUM behaviors
+  - [ ] Glitch: 12 BLOCKS, INTERRUPT, and ARP behaviors
+  - [ ] Multi Delay: 8 PATTERN and WARP behaviors
 - [ ] Replace compatibility aliases with separately defined effect behaviors
 - [ ] Build a unified stereo onset/phrase event engine for all four banks
 - [ ] Add global forward/reverse effect playback
 - [ ] Standardize Activity, Shape, Repeats, and Subdivision controls
+
+#### Phase 8.2: Micro Loop variation engine (complete)
+
+- [x] Separate canonical effect identity from its four-way variation state
+- [x] Add four large touch targets without reducing the performance controls
+- [x] Give all 12 behaviors distinct trigger, fragment, pitch, and repeat logic
+- [x] Remember edited controls independently for each Micro Loop variation
+- [x] Reset legacy preset recalls to the first variation for deterministic compatibility
+- [x] Render and safety-check all 12 behaviors, including output distinction
 
 No parity percentage should be published without controlled listening tests.

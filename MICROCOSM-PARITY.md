@@ -25,6 +25,8 @@ phrase looper while replacing the weakest home-grown processing:
   a protected 4x hardware-compensation range at the true final bus.
 - The Perform page now presents the same four conceptual banks and 11 named
   effects while retaining legacy preset compatibility underneath.
+- MOSAIC, SEQ, and GLIDE now have four independently selectable DSP behaviors
+  each, rather than four cosmetic parameter snapshots.
 
 ## Still to validate or improve
 
