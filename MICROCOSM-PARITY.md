@@ -19,6 +19,8 @@ phrase looper while replacing the weakest home-grown processing:
 - The EFFECT FOCUS taper is deliberately effect-forward and the output uses
   soft saturation.
 - The global pitch voice uses rjlib's established pitch-shift abstraction.
+- PLATE now uses rjlib's distinct Dattorro-style stereo reverb rather than
+  another parameter set on the same room algorithm.
 
 ## Still to validate or improve
 

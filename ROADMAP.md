@@ -44,6 +44,10 @@ tests over feature-count comparisons.
 - Added factory-preset value/range coverage and loop-motion continuity checks
 - Extended fixed-gain USB-interface input trim to 8x with a 4x UCA222 startup
   setting on the test unit
+- Replaced the PLATE label's `rev3~` retuning with rjlib's distinct
+  Dattorro-style stereo plate and a click-safe algorithm handoff
+- Added isolated room/plate differentiation, stereo, tail, and true-peak
+  renders and exercised the plate in high-feedback stability tests
 - Validated 60, 40, and 20 ms hardware starts with the USB interface and
   retained 40 ms as the production buffer for additional long-session margin
 
@@ -64,7 +68,6 @@ tests over feature-count comparisons.
   USB-input/PocketTerm-output clock-drift soak.
 - Measure physical round-trip latency rather than relying on configured buffer
   size and clean-start tests.
-- Evaluate a global rjlib plate-reverb option against Clouds' internal reverb.
 
 ## Performance workflow roadmap
 
@@ -112,5 +115,14 @@ direct-loop, and true-bypass controls.
 - [x] Add estimated 4x inter-sample true-peak checks to stability renders
 - [x] Assert factory-preset ranges, engine coverage, modulation, and uniqueness
 - [x] Assert that reverse and half-speed loop changes preserve playback phase
+
+### Phase 6: distinct global plate ambience (complete)
+
+- [x] Use rjlib's Dattorro-style stereo plate for the PLATE selection
+- [x] Retain the established ROOM, HALL, and SPACE `rev3~` responses
+- [x] Crossfade between ambience algorithms over 80 ms at equal power
+- [x] Match plate/room fixture loudness and rebalance the affected factory preset
+- [x] Assert stereo decorrelation, true peak, differentiation, and tail presence
+- [x] Exercise the plate during six-engine high-feedback/freeze stability renders
 
 No parity percentage should be published without controlled listening tests.

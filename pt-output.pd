@@ -3,7 +3,7 @@
 #X obj 260 210 mtof;
 #X obj 20 410 bob~;
 #X obj 120 410 bob~;
-#X obj 20 445 rev3~ 88 88 3200 45;
+#X obj 20 445 pt-ambience;
 #X obj 300 260 r pc-space;
 #X obj 300 290 pack f 60;
 #X obj 300 320 line~;

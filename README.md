@@ -117,6 +117,11 @@ crossfade. Phrase-loop reverse and half-speed changes retain the current
 reader phase and use a separate short transition envelope, so they do not
 restart or invalidate the phrase.
 
+The ambience selector uses the established `rev3~` network for ROOM, HALL,
+and SPACE. PLATE switches to rjlib's Dattorro-style stereo plate with an
+80 ms equal-power handoff, so changing algorithms does not hard-cut the wet
+return. SPACE remains the wet ambience amount for either algorithm.
+
 The PocketTerm playback endpoint exposes no hardware mixer, so SYSTEM VOLUME
 is Pocketcosm's final software volume while the app owns ALSA. A
 class-compliant USB audio interface is detected automatically at launch and
@@ -139,8 +144,8 @@ impedance-related tone loss.
 
 - `Mi4Pd/clds~`: Pure Data wrapper around the MIT-licensed Mutable Instruments
   Clouds DSP. Built locally for the PocketTerm's aarch64 Pi 5.
-- `rjlib`: portable Pure Data effects library. Pocketcosm currently uses its
-  stereo pitch-shifting building blocks.
+- `rjlib`: portable Pure Data effects library. Pocketcosm uses its stereo
+  pitch-shifting building blocks and Dattorro-style plate reverb.
 
 Both dependencies are pinned as Git submodules. Run `git submodule update
 --init --recursive` followed by `./build-dsp.sh` after a fresh checkout.
