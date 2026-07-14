@@ -1,0 +1,6 @@
+#N canvas 120 120 300 180 10;
+#X obj 20 20 inlet~;
+#X obj 20 60 expr~ tanh($v1*1.05)/1.05;
+#X obj 20 100 outlet~;
+#X connect 0 0 1 0;
+#X connect 1 0 2 0;

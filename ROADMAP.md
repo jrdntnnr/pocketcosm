@@ -48,6 +48,10 @@ tests over feature-count comparisons.
   Dattorro-style stereo plate and a click-safe algorithm handoff
 - Added isolated room/plate differentiation, stereo, tail, and true-peak
   renders and exercised the plate in high-feedback stability tests
+- Extended preset-independent PocketTerm system volume to 4x, moved soft
+  peak protection to the true final bus, and configured this unit at 2x
+- Added unity/overload output-stage renders with audible-rise, clipping, and
+  estimated true-peak assertions
 - Validated 60, 40, and 20 ms hardware starts with the USB interface and
   retained 40 ms as the production buffer for additional long-session margin
 
@@ -124,5 +128,14 @@ direct-loop, and true-bypass controls.
 - [x] Match plate/room fixture loudness and rebalance the affected factory preset
 - [x] Assert stereo decorrelation, true peak, differentiation, and tail presence
 - [x] Exercise the plate during six-engine high-feedback/freeze stability renders
+
+### Phase 7: protected hardware output gain (complete)
+
+- [x] Keep preset OUTPUT TRIM separate from device SYSTEM VOLUME
+- [x] Extend SYSTEM VOLUME to 4x and display it as an explicit multiplier
+- [x] Start this PocketTerm at 2x without changing factory preset balances
+- [x] Move soft peak protection after output trim, system volume, and fades
+- [x] Assert an audible overload-level rise without clipped PCM samples
+- [x] Retain factory-preset loudness matching after the final-bus change
 
 No parity percentage should be published without controlled listening tests.

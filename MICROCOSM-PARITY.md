@@ -21,6 +21,8 @@ phrase looper while replacing the weakest home-grown processing:
 - The global pitch voice uses rjlib's established pitch-shift abstraction.
 - PLATE now uses rjlib's distinct Dattorro-style stereo reverb rather than
   another parameter set on the same room algorithm.
+- Preset output matching and PocketTerm playback volume are now separate, with
+  a protected 4x hardware-compensation range at the true final bus.
 
 ## Still to validate or improve
 

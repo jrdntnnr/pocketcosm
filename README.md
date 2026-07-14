@@ -123,7 +123,10 @@ and SPACE. PLATE switches to rjlib's Dattorro-style stereo plate with an
 return. SPACE remains the wet ambience amount for either algorithm.
 
 The PocketTerm playback endpoint exposes no hardware mixer, so SYSTEM VOLUME
-is Pocketcosm's final software volume while the app owns ALSA. A
+is Pocketcosm's final protected software volume while the app owns ALSA. It
+now reaches 4x, is independent of preset OUTPUT TRIM, and starts at 2x on this
+unit. A final soft ceiling is applied after every gain and transition stage so
+the additional level cannot create full-scale PCM clipping. A
 class-compliant USB audio interface is detected automatically at launch and
 used for true-stereo input; otherwise enable DEMO. Input gain, output trim,
 startup system volume, sample rate, and audio buffering can be set in
