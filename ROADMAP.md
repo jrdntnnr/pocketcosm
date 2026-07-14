@@ -158,7 +158,7 @@ direct-loop, and true-bypass controls.
 - [ ] Implement four meaningful variations for each effect
   - [x] Micro Loop: 12 distinct MOSAIC, SEQ, and GLIDE behaviors
   - [x] Granules: 12 HAZE, TUNNEL, and STRUM behaviors
-  - [ ] Glitch: 12 BLOCKS, INTERRUPT, and ARP behaviors
+  - [x] Glitch: 12 BLOCKS, INTERRUPT, and ARP behaviors
   - [ ] Multi Delay: 8 PATTERN and WARP behaviors
 - [ ] Replace compatibility aliases with separately defined effect behaviors
 - [ ] Build a unified stereo onset/phrase event engine for all four banks
@@ -183,6 +183,16 @@ direct-loop, and true-bypass controls.
 - [x] Give STRUM forward, reverse, alternating, and pseudo-random chains
 - [x] Remember edited controls independently for all 12 Granules behaviors
 - [x] Preserve first-variation behavior for every legacy Cloud preset
+- [x] Render and safety-check all 12 behaviors, including output distinction
+
+#### Phase 8.4: Glitch variation engine (complete)
+
+- [x] Add four large touch variations to BLOCKS, INTERRUPT, and ARP
+- [x] Give BLOCKS four trigger grids and fragment-size trajectories
+- [x] Give INTERRUPT gated, stuttered, burst, and probabilistic repeats
+- [x] Give ARP upward, downward, bouncing, and random pitch paths
+- [x] Remember edited controls independently for all 12 Glitch behaviors
+- [x] Preserve first-variation behavior for legacy Glitch, CHOP, and ARP presets
 - [x] Render and safety-check all 12 behaviors, including output distinction
 
 ### Phase 9: output performance recording (planned)

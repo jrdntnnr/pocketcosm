@@ -122,13 +122,43 @@ GRANULE_VARIATION_MACROS = (
     ),
 )
 
+# Glitch variations are rhythmic repeat topologies implemented by pt-glitch
+# (BLOCKS and INTERRUPT) and pt-arp (ARP).
+GLITCH_VARIATION_NAMES = (
+    ("QUARTERS", "SYNCOPATE", "TUMBLE", "FRACTURE"),
+    ("GATE", "STUTTER", "BURST", "CHANCE"),
+    ("UPWARD", "DOWNWARD", "BOUNCE", "RANDOM"),
+)
+GLITCH_VARIATION_MACROS = (
+    (
+        {"grain": 150, "bpm": 104, "subdivision": 0.5, "density": 0.48, "onset": 0.62, "feedback": 0.40, "space": 0.24, "tone": 108, "mix": 0.90},
+        {"grain": 105, "bpm": 116, "subdivision": 0.333333, "density": 0.64, "onset": 0.68, "feedback": 0.48, "space": 0.30, "tone": 104, "mix": 0.92},
+        {"grain": 72, "bpm": 128, "subdivision": 0.25, "density": 0.78, "onset": 0.72, "feedback": 0.58, "space": 0.36, "tone": 98, "mix": 0.94},
+        {"grain": 48, "bpm": 138, "subdivision": 0.25, "density": 0.88, "onset": 0.78, "feedback": 0.66, "space": 0.46, "tone": 90, "mix": 0.96},
+    ),
+    (
+        {"grain": 95, "bpm": 112, "subdivision": 0.5, "density": 0.46, "onset": 0.72, "feedback": 0.38, "space": 0.20, "tone": 110, "mix": 0.91},
+        {"grain": 55, "bpm": 124, "subdivision": 0.25, "density": 0.70, "onset": 0.76, "feedback": 0.52, "space": 0.28, "tone": 104, "mix": 0.94},
+        {"grain": 42, "bpm": 136, "subdivision": 0.25, "density": 0.86, "onset": 0.82, "feedback": 0.62, "space": 0.38, "tone": 96, "mix": 0.96},
+        {"grain": 135, "bpm": 108, "subdivision": 0.333333, "density": 0.58, "onset": 0.66, "feedback": 0.72, "space": 0.52, "tone": 88, "mix": 0.95},
+    ),
+    (
+        {"grain": 145, "bpm": 112, "subdivision": 0.5, "density": 0.50, "pitch": 0, "pitchmix": 0.35, "feedback": 0.40, "space": 0.28, "tone": 108, "mix": 0.92},
+        {"grain": 130, "bpm": 118, "subdivision": 0.5, "density": 0.58, "pitch": 0, "pitchmix": 0.42, "feedback": 0.48, "space": 0.34, "tone": 104, "mix": 0.93},
+        {"grain": 105, "bpm": 126, "subdivision": 0.333333, "density": 0.68, "pitch": -5, "pitchmix": 0.50, "feedback": 0.58, "space": 0.44, "tone": 98, "mix": 0.95},
+        {"grain": 78, "bpm": 142, "subdivision": 0.25, "density": 0.82, "pitch": -12, "pitchmix": 0.62, "feedback": 0.68, "space": 0.56, "tone": 90, "mix": 0.97},
+    ),
+)
+
 VARIATION_NAMES_BY_BANK = {
     0: MICRO_VARIATION_NAMES,
     1: GRANULE_VARIATION_NAMES,
+    2: GLITCH_VARIATION_NAMES,
 }
 VARIATION_MACROS_BY_BANK = {
     0: MICRO_VARIATION_MACROS,
     1: GRANULE_VARIATION_MACROS,
+    2: GLITCH_VARIATION_MACROS,
 }
 
 

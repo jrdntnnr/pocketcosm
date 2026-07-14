@@ -61,6 +61,20 @@ def main():
     }
     if len(granule_signatures) != 12:
         raise SystemExit("Granules variation macros are not distinct")
+    expected_glitch_variations = (
+        ("QUARTERS", "SYNCOPATE", "TUMBLE", "FRACTURE"),
+        ("GATE", "STUTTER", "BURST", "CHANCE"),
+        ("UPWARD", "DOWNWARD", "BOUNCE", "RANDOM"),
+    )
+    if ui.GLITCH_VARIATION_NAMES != expected_glitch_variations:
+        raise SystemExit("unexpected Glitch variation map")
+    glitch_signatures = {
+        tuple(sorted(macro.items()))
+        for effect in ui.GLITCH_VARIATION_MACROS
+        for macro in effect
+    }
+    if len(glitch_signatures) != 12:
+        raise SystemExit("Glitch variation macros are not distinct")
 
     targets = set()
     for bank, effects in enumerate(ui.BANK_EFFECTS):
@@ -137,14 +151,14 @@ def main():
         layout = controller.perform_layout()
         if len(layout["tabs"]) != 4 or len(layout["effects"]) != len(effects):
             raise SystemExit(f"touch layout does not match bank {bank}")
-        expected_variations = 4 if bank in (0, 1) else 0
+        expected_variations = 4 if bank in ui.VARIATION_NAMES_BY_BANK else 0
         if len(layout["variations"]) != expected_variations:
             raise SystemExit(f"variation touch layout does not match bank {bank}")
         controls = layout["tabs"] + layout["effects"] + layout["variations"]
         if any(rect.width < 100 or rect.left < 18 or rect.right > 622 for rect in controls):
             raise SystemExit(f"invalid touch target in bank {bank}")
 
-    for bank in (0, 1):
+    for bank in ui.VARIATION_NAMES_BY_BANK:
         for effect in range(3):
             controller.select_effect(bank, effect)
             for variation in range(4):
@@ -171,6 +185,14 @@ def main():
     controller.select_variation(1)
     if controller.state["texture"] != 0.234:
         raise SystemExit("Granules variation parameter memory was not restored")
+
+    controller.select_effect(2, 1)
+    controller.select_variation(2)
+    controller.state["grain"] = 83.0
+    controller.select_variation(3)
+    controller.select_variation(2)
+    if controller.state["grain"] != 83.0:
+        raise SystemExit("Glitch variation parameter memory was not restored")
 
     controller.select_effect(1, 0)
     controller.state["mix"] = 0.333

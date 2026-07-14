@@ -29,6 +29,9 @@ phrase looper while replacing the weakest home-grown processing:
   each, rather than four cosmetic parameter snapshots.
 - HAZE, TUNNEL, and STRUM now also have four independent event/scan behaviors
   each, including clocked clouds, backward scans, long chains, and pitch paths.
+- BLOCKS, INTERRUPT, and ARP now have four independently remembered rhythmic
+  behaviors each, with distinct trigger masks, repeat structures, fragment
+  trajectories, probability, and pitch paths.
 
 ## Still to validate or improve
 
