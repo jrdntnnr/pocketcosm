@@ -41,6 +41,9 @@ phrase looper while replacing the weakest home-grown processing:
   eight-second stereo memory for every canonical bank. It combines onset and
   clock requests with global forward, reverse, alternating, or randomized
   playback and bounded click-safe event stealing before the selected processor.
+- All 11 canonical effects now have exact UI identities. Older CHOP, PING,
+  ARP-direction, and Reverse presets retain their separate DSP and loop data but
+  are visibly marked as legacy rather than aliased to a canonical effect.
 
 ## Still to validate or improve
 

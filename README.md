@@ -139,9 +139,10 @@ Banks and effects:
 - Glitch: BLOCKS, probabilistic INTERRUPT, and repeat-and-pitch ARP sequences
 - Multi Delay: rhythmic PATTERN and resonant/pitch-shifted WARP tap topologies
 
-The staged bank refactor preserves existing CHOP, PING, ARP-direction, and
-Reverse preset states. They remain recallable as legacy variations while the
-remaining three banks grow toward four variations for each canonical effect.
+The completed bank refactor gives all 11 canonical effects exact identities.
+Existing CHOP, PING, ARP-direction, and Reverse preset states remain recallable
+with their original DSP and saved loops, but are explicitly labelled LEGACY
+instead of silently impersonating INTERRUPT, PATTERN, or canonical ARP.
 
 The Cloud engine uses the original open-source Mutable Instruments Clouds DSP
 for stereo granular processing, freeze, pitch, feedback, diffusion, and

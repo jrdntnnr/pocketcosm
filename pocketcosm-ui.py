@@ -205,7 +205,7 @@ VARIATION_MACROS_BY_BANK = {
 
 
 def bank_effect_for_engine(mode, variant):
-    """Return the canonical (bank, effect) for an existing engine state."""
+    """Return an exact canonical (bank, effect), never a compatibility alias."""
     mode = int(mode) % len(ENGINE_NAMES)
     variant = max(0, min(2, round(variant)))
     if mode == 5:
@@ -213,15 +213,32 @@ def bank_effect_for_engine(mode, variant):
     if mode == 0:
         return 1, variant
     if mode == 1:
-        # Legacy CHOP remains an INTERRUPT variation until the 44-variation pass.
-        return 2, 0 if variant == 0 else 1
+        return (2, variant) if variant < 2 else None
     if mode == 2:
-        # UP/DOWN/RANDOM are retained as ARP variations.
-        return 2, 2
+        return (2, 2) if variant == 0 else None
     if mode == 4:
-        # Legacy PING remains a PATTERN variation.
-        return 3, 1 if variant == 2 else 0
+        if variant == 0:
+            return 3, 0
+        if variant == 2:
+            return 3, 1
     return None
+
+
+LEGACY_EFFECTS = {
+    (1, 2): ("CHOP", 2),
+    (2, 1): ("ARP DOWN", 2),
+    (2, 2): ("ARP RANDOM", 2),
+    (3, 0): ("TAPE REVERSE", 3),
+    (3, 1): ("REVERSE SWELL", 3),
+    (3, 2): ("REVERSE WARP", 3),
+    (4, 1): ("PING", 3),
+}
+
+
+def legacy_effect_for_engine(mode, variant):
+    """Return the explicit legacy label/bank for an old preset engine state."""
+    key = (int(mode) % len(ENGINE_NAMES), max(0, min(2, round(variant))))
+    return LEGACY_EFFECTS.get(key)
 
 
 def bank_effect_target(bank, effect):
@@ -676,10 +693,10 @@ class PocketcosmUI:
                         if identity is not None:
                             self.bank, effect = identity
                             self.bank_effect[self.bank] = effect
-                        elif mode == 3:
-                            # Reverse is retained for old presets until it becomes
-                            # the global forward/reverse performance control.
-                            self.bank = 3
+                        else:
+                            legacy = legacy_effect_for_engine(mode, self.sub[mode])
+                            if legacy is not None:
+                                self.bank = legacy[1]
                     elif key == "effect_variation":
                         identity = self.active_effect()
                         if identity is not None and identity[0] in VARIATION_NAMES_BY_BANK:
@@ -942,7 +959,8 @@ class PocketcosmUI:
         mode = int(self.state["mode"]) % len(ENGINE_NAMES)
         identity = bank_effect_for_engine(mode, self.state["variant"])
         if identity is None:
-            title = ENGINE_FULL[mode]
+            legacy = legacy_effect_for_engine(mode, self.state["variant"])
+            title = f"LEGACY · {legacy[0]}" if legacy else ENGINE_FULL[mode]
             color = ENGINE_COLOR[mode]
         else:
             bank, effect = identity
@@ -1102,7 +1120,7 @@ class PocketcosmUI:
             on = identity == (self.bank, i)
             self.lamp(r, BANK_COLORS[self.bank], "on" if on else "off",
                       BANK_EFFECTS[self.bank][i][0], 12, radius=5)
-        if self.bank in VARIATION_NAMES_BY_BANK:
+        if identity is not None and self.bank in VARIATION_NAMES_BY_BANK:
             effect = self.bank_effect[self.bank]
             selected = self.effect_variation[self.bank][effect]
             for i, r in enumerate(L["variations"]):

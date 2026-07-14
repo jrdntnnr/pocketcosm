@@ -99,20 +99,22 @@ def main():
             if ui.bank_effect_for_engine(*target) != (bank, effect):
                 raise SystemExit(f"target does not round-trip: {(bank, effect, target)}")
 
-    # Existing non-canonical variants remain recognizable instead of breaking
-    # old presets during this staged rebuild.
-    compatibility = {
-        (1, 2): (2, 1),  # CHOP -> INTERRUPT family
-        (2, 1): (2, 2),  # ARP DOWN -> ARP
-        (2, 2): (2, 2),  # ARP RANDOM -> ARP
-        (4, 1): (3, 0),  # PING -> PATTERN family
+    # Legacy states remain recallable and explicitly labelled, but no longer
+    # impersonate one of the eleven canonical effect identities.
+    legacy = {
+        (1, 2): ("CHOP", 2),
+        (2, 1): ("ARP DOWN", 2),
+        (2, 2): ("ARP RANDOM", 2),
+        (3, 0): ("TAPE REVERSE", 3),
+        (3, 1): ("REVERSE SWELL", 3),
+        (3, 2): ("REVERSE WARP", 3),
+        (4, 1): ("PING", 3),
     }
-    for engine, identity in compatibility.items():
-        if ui.bank_effect_for_engine(*engine) != identity:
-            raise SystemExit(f"legacy engine mapping changed: {engine}")
-    for variant in range(3):
-        if ui.bank_effect_for_engine(3, variant) is not None:
-            raise SystemExit("legacy reverse must not impersonate a bank effect")
+    for engine, label in legacy.items():
+        if ui.bank_effect_for_engine(*engine) is not None:
+            raise SystemExit(f"legacy engine still impersonates a canonical effect: {engine}")
+        if ui.legacy_effect_for_engine(*engine) != label:
+            raise SystemExit(f"legacy engine lost its explicit identity: {engine}")
 
     preset_rows = [
         [float(value.rstrip(";")) for value in line.split()]
@@ -122,8 +124,15 @@ def main():
         ui.bank_effect_for_engine(row[0], row[1]) is not None
         for row in preset_rows
     )
-    if canonical != 14:
-        raise SystemExit(f"expected 14 canonical and 2 legacy reverse presets, got {canonical}")
+    legacy_presets = sum(
+        ui.legacy_effect_for_engine(row[0], row[1]) is not None
+        for row in preset_rows
+    )
+    if canonical != 12 or legacy_presets != 4:
+        raise SystemExit(
+            f"expected 12 canonical and 4 explicit legacy presets, got "
+            f"{canonical} canonical/{legacy_presets} legacy"
+        )
 
     class Harness:
         active_effect = ui.PocketcosmUI.active_effect

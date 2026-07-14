@@ -143,7 +143,7 @@ direct-loop, and true-bypass controls.
 - [x] Assert an audible overload-level rise without clipped PCM samples
 - [x] Retain factory-preset loudness matching after the final-bus change
 
-### Phase 8: 11-effect behavior rebuild (in progress)
+### Phase 8: 11-effect behavior rebuild (complete)
 
 #### Phase 8.1: canonical bank presentation (complete)
 
@@ -153,14 +153,15 @@ direct-loop, and true-bypass controls.
 - [x] Remember the last selected effect in each bank and its edited parameters
 - [x] Validate all bank/effect targets and every existing preset mapping
 
-#### Remaining Phase 8 work
+#### Phase 8 completion checklist
 
 - [x] Implement four meaningful variations for each effect
   - [x] Micro Loop: 12 distinct MOSAIC, SEQ, and GLIDE behaviors
   - [x] Granules: 12 HAZE, TUNNEL, and STRUM behaviors
   - [x] Glitch: 12 BLOCKS, INTERRUPT, and ARP behaviors
   - [x] Multi Delay: 8 PATTERN and WARP behaviors
-- [ ] Replace compatibility aliases with separately defined effect behaviors
+- [x] Keep legacy compatibility behaviors separately defined without allowing
+  them to impersonate canonical effect identities
 - [x] Build a unified stereo onset/phrase event engine for all four banks
 - [x] Add global forward/reverse effect playback
 - [x] Standardize Activity, Shape, Repeats, and Subdivision controls
@@ -175,6 +176,14 @@ direct-loop, and true-bypass controls.
 - [x] Add global FORWARD, REVERSE, ALTERNATE, and RANDOM event directions
 - [x] Publish shared duration, age, direction, repeat, and event-count state
 - [x] Assert direction order, true stereo, edge continuity, and sustained stability
+
+#### Phase 8.7: canonical identity finalization (complete)
+
+- [x] Make all 11 canonical engine/variant targets exact and unique
+- [x] Label CHOP, PING, ARP DOWN/RANDOM, and Reverse states explicitly as legacy
+- [x] Preserve all legacy preset values and saved-loop recall without migration
+- [x] Keep legacy DSP branches independently audible from their canonical families
+- [x] Add rendered numerical distinction checks for every compatibility branch
 
 #### Phase 8.2: Micro Loop variation engine (complete)
 
@@ -223,5 +232,16 @@ direct-loop, and true-bypass controls.
 - [x] Close files safely on stop, app exit, service restart, and storage failure
 - [x] Use Pure Data's buffered WAV writer and report creation/free-space errors
 - [x] Add exact-bus, 24-bit format, channel separation, and sustained-write tests
+
+### Phase 10: hardware listening and validation (next)
+
+- [ ] Confirm stable stereo USB capture and PocketTerm speaker/headphone playback
+- [ ] Calibrate input trim, output trim, and system volume from representative sources
+- [ ] Record matched dry and processed passes for all 11 canonical effects
+- [ ] Listen through all direction modes, phrase densities, loop routes, and monitor mutes
+- [ ] Tune effect/preset loudness, event blend, feedback limits, and onset sensitivity by ear
+- [ ] Measure physical round-trip latency at the production 40 ms buffer
+- [ ] Perform an hours-long USB-input/output clock-drift and recording soak
+- [ ] Document the validated interface, sample rate, levels, latency, and known limits
 
 No parity percentage should be published without controlled listening tests.
