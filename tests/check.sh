@@ -6,7 +6,8 @@ cd "$project_dir"
 
 bash -n build-dsp.sh launch-pocketcosm.sh restore-desktop-audio.sh \
   toggle-pocketcosm.sh tests/pd-load.sh tests/loop-quantize.sh \
-  tests/loop-persistence.sh tests/cloud-events.sh tests/rendered-audio.sh \
+  tests/loop-persistence.sh tests/preset-loop-isolation.sh \
+  tests/cloud-events.sh tests/rendered-audio.sh \
   tests/rendered-variants.sh tests/rendered-loop-routes.sh tests/transitions.sh \
   tests/rendered-presets.sh tests/rendered-stability.sh tests/loop-motion.sh \
   tests/rendered-ambience.sh tests/rendered-output-stage.sh \
@@ -22,6 +23,7 @@ awk 'NF != 30 { exit 1 }' presets.txt
 tests/pd-load.sh
 tests/loop-quantize.sh
 tests/loop-persistence.sh
+tests/preset-loop-isolation.sh
 tests/loop-motion.sh
 tests/preset_values.py
 tests/bank_mapping.py

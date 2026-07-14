@@ -52,6 +52,9 @@ tests over feature-count comparisons.
   peak protection to the true final bus, and configured this unit at 2x
 - Added unity/overload output-stage renders with audible-rise, clipping, and
   estimated true-peak assertions
+- Isolated effect-preset recall from live loop length, transport modifiers,
+  routing, quantization, and monitor state so selecting a preset cannot shorten
+  or otherwise rewrite the current phrase
 - Reorganized the Perform page into the canonical four banks and 11 named
   effects while retaining compatibility with all existing engine presets
 - Validated 60, 40, and 20 ms hardware starts with the USB interface and

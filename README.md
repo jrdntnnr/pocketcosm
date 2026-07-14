@@ -64,9 +64,11 @@ Interface:
   number recalls it immediately; LOAD reloads the selected slot and SAVE
   overwrites it. If a phrase loop exists, SAVE also writes its true-stereo
   audio and restores it with that preset. Recalling a slot with no saved loop,
-  or whose loop file is unavailable, leaves the current phrase playing. The
-  selected slot's performance name is shown above the bank so its intended
-  character is visible rather than represented by a number alone.
+  or whose loop file is unavailable, leaves the current phrase playing at its
+  full recorded length and preserves routing, reverse, half-speed, quantize,
+  bar length, and direct-monitor choices. The selected slot's performance name
+  is shown above the bank so its intended character is visible rather than
+  represented by a number alone.
 - Mod: independent base pitch, shifted-voice blend, LFO depth, and LFO rate,
   with OFF, SUBTLE, and WIDE shortcuts
 - Levels: true-stereo H1n input/output meters with peak hold, H1n input gain,
