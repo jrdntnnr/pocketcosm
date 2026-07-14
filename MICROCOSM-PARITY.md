@@ -27,6 +27,8 @@ phrase looper while replacing the weakest home-grown processing:
   effects while retaining legacy preset compatibility underneath.
 - MOSAIC, SEQ, and GLIDE now have four independently selectable DSP behaviors
   each, rather than four cosmetic parameter snapshots.
+- HAZE, TUNNEL, and STRUM now also have four independent event/scan behaviors
+  each, including clocked clouds, backward scans, long chains, and pitch paths.
 
 ## Still to validate or improve
 

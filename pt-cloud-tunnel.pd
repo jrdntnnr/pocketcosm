@@ -17,7 +17,7 @@
 #X obj 460 150 s pc-cloud-chain;
 #X obj 540 90 s pc-cloud-fire;
 #X obj 20 270 r pc-cloud-step-tunnel;
-#X obj 20 300 expr if(($f1%4)==0\,int($f1/4)\,-1);
+#X obj 20 300 expr if(if($f2==0\,($f1%4)==0\,if($f2==1\,($f1%2)==0\,if($f2==2\,(($f1%4)==0)||(($f1%4)==3)\,($f1%2)==0)))\,if($f2==0\,int($f1/4)\,if($f2==2\,$f1\,int($f1/2)))\,-1);
 #X obj 20 330 sel -1;
 #X obj 100 360 t b f;
 #X obj 180 390 f 0;
@@ -30,11 +30,11 @@
 #X obj 100 510 spigot;
 #X obj 200 480 r pc-cloud-tunnel-active;
 #X obj 100 540 t b f f;
-#X obj 310 540 expr if(($f1%4)==0\,0\,if(($f1%4)==1\,-12\,if(($f1%4)==2\,7\,-5)));
+#X obj 310 540 expr if($f2==0\,if(($f1%4)==0\,0\,if(($f1%4)==1\,-12\,if(($f1%4)==2\,7\,-5)))\,if($f2==1\,-7*($f1%4)\,if($f2==2\,if(($f1%4)==0\,0\,if(($f1%4)==1\,7\,if(($f1%4)==2\,12\,7)))\,if(($f1%4)==0\,0\,if(($f1%4)==1\,-12\,if(($f1%4)==2\,12\,-5))))));
 #X obj 310 570 / 64;
 #X msg 310 600 pitch \$1;
 #X obj 310 630 s pc-cloud-event;
-#X obj 500 540 expr ($f2+($f1*(0.12+(0.28*$f3))))-int($f2+($f1*(0.12+(0.28*$f3))));
+#X obj 500 540 expr if($f4==0\,$f2+($f1*(0.12+(0.28*$f3)))\,if($f4==1\,$f2-($f1*(0.08+(0.20*$f3)))\,if($f4==2\,$f2+((if(($f1%2)==0\,-1\,1))*(0.12+(0.18*$f3)))\,$f2+($f1*0.04))))-floor(if($f4==0\,$f2+($f1*(0.12+(0.28*$f3)))\,if($f4==1\,$f2-($f1*(0.08+(0.20*$f3)))\,if($f4==2\,$f2+((if(($f1%2)==0\,-1\,1))*(0.12+(0.18*$f3)))\,$f2+($f1*0.04)))));
 #X msg 500 570 position \$1;
 #X obj 720 510 r pc-texture;
 #X obj 720 90 r pc-cloud-reset;
@@ -45,6 +45,9 @@
 #X obj 20 145 expr min(max($f2+(($f1-0.5)*0.18)\,0)\,1);
 #X obj 180 145 r pc-delay;
 #X obj 180 175 expr min(max(($f1-20)/1780\,0)\,1);
+#X obj 860 20 r pc-effect-variation;
+#X obj 860 50 f 0;
+#X obj 860 80 expr if($f1==0\,4\,if($f1==1\,6\,if($f1==2\,4\,8)));
 #X connect 0 0 1 0;
 #X connect 1 0 16 0;
 #X connect 1 1 12 0;
@@ -96,3 +99,10 @@
 #X connect 43 0 4 0;
 #X connect 44 0 45 0;
 #X connect 45 0 43 1;
+#X connect 46 0 18 1;
+#X connect 46 0 31 1;
+#X connect 46 0 35 3;
+#X connect 46 0 47 1;
+#X connect 1 2 47 0;
+#X connect 47 0 48 0;
+#X connect 48 0 11 0;

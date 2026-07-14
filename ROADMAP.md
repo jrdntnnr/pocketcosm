@@ -157,7 +157,7 @@ direct-loop, and true-bypass controls.
 
 - [ ] Implement four meaningful variations for each effect
   - [x] Micro Loop: 12 distinct MOSAIC, SEQ, and GLIDE behaviors
-  - [ ] Granules: 12 HAZE, TUNNEL, and STRUM behaviors
+  - [x] Granules: 12 HAZE, TUNNEL, and STRUM behaviors
   - [ ] Glitch: 12 BLOCKS, INTERRUPT, and ARP behaviors
   - [ ] Multi Delay: 8 PATTERN and WARP behaviors
 - [ ] Replace compatibility aliases with separately defined effect behaviors
@@ -172,6 +172,16 @@ direct-loop, and true-bypass controls.
 - [x] Give all 12 behaviors distinct trigger, fragment, pitch, and repeat logic
 - [x] Remember edited controls independently for each Micro Loop variation
 - [x] Reset legacy preset recalls to the first variation for deterministic compatibility
+- [x] Render and safety-check all 12 behaviors, including output distinction
+
+#### Phase 8.3: Granules variation engine (complete)
+
+- [x] Add four large touch variations to HAZE, TUNNEL, and STRUM
+- [x] Give HAZE onset bursts, clocked pulses, and backward memory scanning
+- [x] Give TUNNEL descending, resonant, and long-chain scan trajectories
+- [x] Give STRUM forward, reverse, alternating, and pseudo-random chains
+- [x] Remember edited controls independently for all 12 Granules behaviors
+- [x] Preserve first-variation behavior for every legacy Cloud preset
 - [x] Render and safety-check all 12 behaviors, including output distinction
 
 No parity percentage should be published without controlled listening tests.

@@ -94,6 +94,43 @@ MICRO_VARIATION_MACROS = (
     ),
 )
 
+# Granules uses the same four-way performance architecture, backed by distinct
+# event topologies in the three pt-cloud-* controllers.
+GRANULE_VARIATION_NAMES = (
+    ("MIST", "BLOOM", "PULSE", "BACKWASH"),
+    ("DRONE", "DESCEND", "RESONATE", "INFINITE"),
+    ("FORWARD", "REVERSE", "ALTERNATE", "RANDOM"),
+)
+GRANULE_VARIATION_MACROS = (
+    (
+        {"grain": 240, "delay": 520, "bpm": 96, "subdivision": 0.5, "texture": 0.55, "density": 0.40, "onset": 0.62, "feedback": 0.38, "space": 0.45, "tone": 108, "pitch": 0, "mix": 0.88},
+        {"grain": 360, "delay": 780, "bpm": 82, "subdivision": 0.75, "texture": 0.70, "density": 0.62, "onset": 0.52, "feedback": 0.58, "space": 0.68, "tone": 102, "pitch": 0, "mix": 0.92},
+        {"grain": 95, "delay": 420, "bpm": 112, "subdivision": 0.25, "texture": 0.42, "density": 0.82, "onset": 0.68, "feedback": 0.44, "space": 0.34, "tone": 112, "pitch": 0, "mix": 0.94},
+        {"grain": 620, "delay": 1100, "bpm": 72, "subdivision": 0.5, "texture": 0.85, "density": 0.50, "onset": 0.45, "feedback": 0.72, "space": 0.78, "tone": 92, "pitch": -12, "mix": 0.95},
+    ),
+    (
+        {"grain": 720, "delay": 900, "bpm": 72, "subdivision": 0.5, "texture": 0.76, "density": 0.64, "onset": 0.52, "feedback": 0.70, "space": 0.72, "tone": 96, "pitch": -12, "mix": 0.91},
+        {"grain": 520, "delay": 980, "bpm": 84, "subdivision": 0.5, "texture": 0.68, "density": 0.72, "onset": 0.50, "feedback": 0.65, "space": 0.65, "tone": 94, "pitch": 0, "mix": 0.93},
+        {"grain": 260, "delay": 680, "bpm": 92, "subdivision": 0.333333, "texture": 0.48, "density": 0.60, "onset": 0.56, "feedback": 0.80, "space": 0.52, "tone": 98, "pitch": 0, "mix": 0.94},
+        {"grain": 850, "delay": 1400, "bpm": 60, "subdivision": 0.75, "texture": 0.90, "density": 0.75, "onset": 0.42, "feedback": 0.90, "space": 0.85, "tone": 86, "pitch": -12, "mix": 0.97},
+    ),
+    (
+        {"grain": 105, "delay": 420, "bpm": 110, "subdivision": 0.5, "texture": 0.46, "density": 0.72, "onset": 0.72, "feedback": 0.42, "space": 0.38, "tone": 110, "pitch": 0, "mix": 0.88},
+        {"grain": 120, "delay": 520, "bpm": 104, "subdivision": 0.5, "texture": 0.56, "density": 0.70, "onset": 0.68, "feedback": 0.48, "space": 0.44, "tone": 106, "pitch": 0, "mix": 0.90},
+        {"grain": 90, "delay": 460, "bpm": 118, "subdivision": 0.333333, "texture": 0.58, "density": 0.82, "onset": 0.70, "feedback": 0.52, "space": 0.50, "tone": 104, "pitch": 0, "mix": 0.92},
+        {"grain": 65, "delay": 700, "bpm": 126, "subdivision": 0.25, "texture": 0.82, "density": 0.95, "onset": 0.76, "feedback": 0.62, "space": 0.62, "tone": 96, "pitch": -5, "mix": 0.95},
+    ),
+)
+
+VARIATION_NAMES_BY_BANK = {
+    0: MICRO_VARIATION_NAMES,
+    1: GRANULE_VARIATION_NAMES,
+}
+VARIATION_MACROS_BY_BANK = {
+    0: MICRO_VARIATION_MACROS,
+    1: GRANULE_VARIATION_MACROS,
+}
+
 
 def bank_effect_for_engine(mode, variant):
     """Return the canonical (bank, effect) for an existing engine state."""
@@ -477,7 +514,7 @@ class PocketcosmUI:
                             self.bank = 3
                     elif key == "effect_variation":
                         identity = self.active_effect()
-                        if identity is not None and identity[0] == 0:
+                        if identity is not None and identity[0] in VARIATION_NAMES_BY_BANK:
                             bank, effect = identity
                             self.effect_variation[bank][effect] = max(0, min(3, round(value)))
                     elif key == "subdivision":
@@ -506,7 +543,7 @@ class PocketcosmUI:
 
     def active_variation(self, identity=None):
         identity = self.active_effect() if identity is None else identity
-        if identity is None or identity[0] != 0:
+        if identity is None or identity[0] not in VARIATION_NAMES_BY_BANK:
             return 0
         bank, effect = identity
         return self.effect_variation[bank][effect]
@@ -517,7 +554,7 @@ class PocketcosmUI:
             return
         values = {key: self.state[key] for key in PARAM_KEYS}
         self.effect_mem[identity] = values
-        if identity[0] == 0:
+        if identity[0] in VARIATION_NAMES_BY_BANK:
             self.variation_mem[(*identity, self.active_variation(identity))] = values
 
     def select_effect(self, bank, effect):
@@ -536,11 +573,12 @@ class PocketcosmUI:
         self.set_value("variant", variant)
         if mode == 0:
             self.set_value("clouds_mode", 0)
-        if bank == 0:
+        if bank in VARIATION_NAMES_BY_BANK:
             variation = self.effect_variation[bank][effect]
             self.set_value("effect_variation", variation)
             values = self.variation_mem.get(
-                (bank, effect, variation), MICRO_VARIATION_MACROS[effect][variation]
+                (bank, effect, variation),
+                VARIATION_MACROS_BY_BANK[bank][effect][variation],
             )
         else:
             self.set_value("effect_variation", 0)
@@ -556,9 +594,9 @@ class PocketcosmUI:
         self.select_effect(bank, self.bank_effect[bank])
 
     def select_variation(self, variation):
-        """Select and restore one of four real Micro Loop behaviors."""
+        """Select and restore one of four bank-specific DSP behaviors."""
         identity = self.active_effect()
-        if identity is None or identity[0] != 0:
+        if identity is None or identity[0] not in VARIATION_NAMES_BY_BANK:
             return
         variation = max(0, min(3, int(variation)))
         old = self.active_variation(identity)
@@ -570,7 +608,8 @@ class PocketcosmUI:
         self.action("transition")
         self.set_value("effect_variation", variation)
         values = self.variation_mem.get(
-            (bank, effect, variation), MICRO_VARIATION_MACROS[effect][variation]
+            (bank, effect, variation),
+            VARIATION_MACROS_BY_BANK[bank][effect][variation],
         )
         for key, value in values.items():
             self.set_value(key, value)
@@ -802,7 +841,7 @@ class PocketcosmUI:
             for i in range(count)
         ]
         L["variations"] = []
-        if self.bank == 0:
+        if self.bank in VARIATION_NAMES_BY_BANK:
             variation_gap = 8
             vw = (604 - variation_gap * 3) // 4
             L["variations"] = [
@@ -891,23 +930,24 @@ class PocketcosmUI:
             on = identity == (self.bank, i)
             self.lamp(r, BANK_COLORS[self.bank], "on" if on else "off",
                       BANK_EFFECTS[self.bank][i][0], 12, radius=5)
-        if self.bank == 0:
-            effect = self.bank_effect[0]
-            selected = self.effect_variation[0][effect]
+        if self.bank in VARIATION_NAMES_BY_BANK:
+            effect = self.bank_effect[self.bank]
+            selected = self.effect_variation[self.bank][effect]
             for i, r in enumerate(L["variations"]):
-                self.lamp(r, GREEN, "on" if selected == i else "off",
-                          MICRO_VARIATION_NAMES[effect][i], 10, radius=4)
+                self.lamp(r, BANK_COLORS[self.bank], "on" if selected == i else "off",
+                          VARIATION_NAMES_BY_BANK[self.bank][effect][i], 10, radius=4)
         if mode == 0:
             chain = max(0, min(8, int(self.state["granule_chain"])))
             firing = self.is_flash("granule_hit")
+            indicator_y = 185 if self.bank in VARIATION_NAMES_BY_BANK else 153
             for i in range(8):
                 x = 28 + round(i * 306 / 7)
                 active = i < chain
                 pygame.draw.circle(self.screen, color if (active or firing) else (173, 158, 122),
-                                   (x, 153), 4 if (firing and i == chain % 8) else 2)
+                                   (x, indicator_y), 4 if (firing and i == chain % 8) else 2)
         elif mode in (1, 2, 4, 5):
             step = int(self.state["pattern_step"]) % 16
-            indicator_y = 185 if self.bank == 0 else 153
+            indicator_y = 185 if self.bank in VARIATION_NAMES_BY_BANK else 153
             for i in range(16):
                 x = 20 + round(i * 322 / 15)
                 pygame.draw.circle(self.screen, color if i == step else (173, 158, 122),

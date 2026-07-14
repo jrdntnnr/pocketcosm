@@ -58,6 +58,11 @@ Interface:
   OCTAVES, FIFTHS, and DRIFT for MOSAIC; GRID, SKIP, BURST, and SPARSE for SEQ;
   and RISE, FALL, PENDULUM, and SCATTER for GLIDE. Each variation changes the
   fragment trigger, duration, pitch path, and repeat topology.
+- Granules effects also expose four touch variations: MIST, BLOOM, PULSE, and
+  BACKWASH for HAZE; DRONE, DESCEND, RESONATE, and INFINITE for TUNNEL; and
+  FORWARD, REVERSE, ALTERNATE, and RANDOM for STRUM. They change onset/clock
+  scheduling, scan direction, pitch trajectory, chain length, and Clouds
+  texture while retaining the bank's live-input response.
 - Loop: record, play, overdub, undo, reverse, pre/post routing, half-speed,
   fade, loop progress, and hold-to-clear
 - Edit: 16 presets (A/B banks) and detailed sound controls. Tapping a preset
@@ -170,11 +175,11 @@ Run the non-hardware regression checks with:
 ```
 
 The suite renders every base engine, all 18 legacy engine variants, all 12
-Micro Loop behaviors, all 16 factory presets, both looper routes, and
-six-second high-feedback/freeze runs. It checks PCM safety, output distinction,
-stereo correlation, DC, peak/RMS, BS.1770-style integrated loudness, tail
-growth, and preset loudness spread. Factory preset output trims are matched to
-a six-LU window while retaining headroom for sparse textures.
+Micro Loop behaviors, all 12 Granules behaviors, all 16 factory presets, both
+looper routes, and six-second high-feedback/freeze runs. It checks PCM safety,
+output distinction, stereo correlation, DC, peak/RMS, BS.1770-style integrated
+loudness, tail growth, and preset loudness spread. Factory preset output trims
+are matched to a six-LU window while retaining headroom for sparse textures.
 
 Phrase looper:
 
