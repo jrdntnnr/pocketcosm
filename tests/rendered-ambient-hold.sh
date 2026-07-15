@@ -4,6 +4,13 @@ set -eu
 project_dir="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$project_dir"
 
+runtime_dir=${XDG_RUNTIME_DIR:-/tmp}
+exec 9>"$runtime_dir/pocketcosm-engine.lock"
+if ! flock -n 9; then
+  echo "Pocketcosm audio lock is already held" >&2
+  exit 2
+fi
+
 if pgrep -x pd >/dev/null; then
   echo "Refusing to run a second Pd engine; stop pocketcosm.service first" >&2
   exit 2

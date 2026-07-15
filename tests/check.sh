@@ -1,6 +1,11 @@
 #!/bin/bash
 set -eu
 
+if pgrep -x pd >/dev/null; then
+  echo "Refusing to run tests while a Pd engine is active" >&2
+  exit 2
+fi
+
 project_dir="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$project_dir"
 

@@ -2,6 +2,13 @@
 set -eu
 
 project_dir=/home/pi/pocketcosm
+runtime_dir=${XDG_RUNTIME_DIR:-/tmp}
+exec 9>"$runtime_dir/pocketcosm-engine.lock"
+if ! flock -n 9; then
+  printf 'Pocketcosm: another engine or hardware test already owns the audio lock\n' >&2
+  exit 0
+fi
+
 if [ -f "$project_dir/config.env" ]; then
   # shellcheck disable=SC1091
   source "$project_dir/config.env"
