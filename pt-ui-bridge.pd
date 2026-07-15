@@ -168,6 +168,7 @@
 #X obj 20 545 s pc-layer-ui-set;
 #X obj 180 545 s pc-layer-ui-action;
 #X obj 340 545 s pc-project-action;
+#X obj 500 545 s pc-recording-action;
 #X connect 0 0 1 0;
 #X connect 1 0 2 0;
 #X connect 1 1 66 0;
@@ -277,3 +278,4 @@
 #X connect 2 38 166 0;
 #X connect 66 11 167 0;
 #X connect 66 11 168 0;
+#X connect 66 11 169 0;

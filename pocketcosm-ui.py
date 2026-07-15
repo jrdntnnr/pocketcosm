@@ -46,6 +46,7 @@ from pocketcosm_layers import (
 )
 from pocketcosm_projects import PROJECT_STATE_KEYS, ProjectError, ProjectManager
 from pocketcosm_recovery import AutosaveScheduler, RecoveryJournal
+from pocketcosm_recordings import RecordingError, RecordingLibrary
 
 
 WIDTH, HEIGHT = 640, 480
@@ -446,6 +447,7 @@ DEFAULTS = {
     "output_recording": 0.0, "output_record_seconds": 0.0,
     "output_record_error": 0.0, "expression": 0.0,
     "project_busy": 0.0, "project_error": 0.0,
+    "previewing": 0.0,
 }
 
 
@@ -516,6 +518,17 @@ class PocketcosmUI:
         self.recording_dir = pathlib.Path(
             os.environ.get("POCKETCOSM_RECORDING_DIR", DEFAULT_RECORDING_DIR)
         ).expanduser()
+        self.recording_library = RecordingLibrary(self.recording_dir)
+        self.recordings = self.recording_library.list()
+        self.recording_index = 0
+        self.recording_page_index = 0
+        self.recording_name_mode = False
+        self.recording_name_text = ""
+        self.recording_message = ""
+        self.recording_delete_confirm_until = 0.0
+        self.preview_path = None
+        self.preview_loop_monitor = None
+        self.pending_recording_refresh = None
         self.output_record_path = None
         self.output_record_started = None
         self.record_error_text = ""
@@ -695,6 +708,8 @@ class PocketcosmUI:
         self.state["output_record_error"] = 1.0
 
     def start_output_recording(self):
+        if self.state.get("previewing", 0.0) >= 0.5:
+            self.stop_recording_preview()
         try:
             self.recording_dir.mkdir(parents=True, exist_ok=True)
             free = shutil.disk_usage(self.recording_dir).free
@@ -722,6 +737,7 @@ class PocketcosmUI:
             self.action("output_record_stop")
         self.state["output_recording"] = 0.0
         self.output_record_started = None
+        self.pending_recording_refresh = time.monotonic() + 0.25
         if error:
             self._recording_error(error)
 
@@ -734,6 +750,102 @@ class PocketcosmUI:
     def output_record_time(self):
         seconds = max(0, round(self.state.get("output_record_seconds", 0)))
         return f"{seconds // 60:02d}:{seconds % 60:02d}"
+
+    def refresh_recordings(self, preferred=None):
+        self.recordings = self.recording_library.list()
+        if preferred is not None:
+            preferred = pathlib.Path(preferred)
+            for index, recording in enumerate(self.recordings):
+                if recording["path"] == preferred:
+                    self.recording_index = index
+                    break
+        self.recording_index = max(
+            0, min(self.recording_index, max(0, len(self.recordings) - 1))
+        )
+        self.recording_page_index = self.recording_index // 4
+
+    def selected_recording(self):
+        if not self.recordings:
+            return None
+        return self.recordings[
+            max(0, min(self.recording_index, len(self.recordings) - 1))
+        ]
+
+    @staticmethod
+    def recording_duration(seconds):
+        seconds = max(0, round(seconds))
+        return f"{seconds // 60:02d}:{seconds % 60:02d}"
+
+    @staticmethod
+    def recording_size(byte_count):
+        if byte_count >= 1024 ** 3:
+            return f"{byte_count / 1024 ** 3:.1f} GB"
+        return f"{byte_count / 1024 ** 2:.1f} MB"
+
+    def start_recording_preview(self):
+        recording = self.selected_recording()
+        if recording is None or self.state.get("output_recording", 0.0) >= 0.5:
+            return
+        path_text = str(recording["path"])
+        if (not path_text.isascii() or any(ch.isspace() for ch in path_text)
+                or ";" in path_text or "," in path_text):
+            self.recording_message = "PREVIEW PATH CANNOT CONTAIN SPACES"
+            return
+        if self.state.get("previewing", 0.0) >= 0.5:
+            self.stop_recording_preview()
+        self.preview_loop_monitor = self.state.get("loop_monitor", 1.0)
+        if self.preview_loop_monitor < 0.5:
+            self.set_value("loop_monitor", 1.0)
+        self.send(f"action recording_preview symbol {path_text}")
+        self.state["previewing"] = 1.0
+        self.preview_path = recording["path"]
+        self.recording_message = "PREVIEWING THROUGH FINAL OUTPUT"
+
+    def finish_recording_preview(self):
+        self.state["previewing"] = 0.0
+        self.preview_path = None
+        if self.preview_loop_monitor is not None:
+            self.set_value("loop_monitor", self.preview_loop_monitor)
+            self.preview_loop_monitor = None
+
+    def stop_recording_preview(self):
+        if self.state.get("previewing", 0.0) >= 0.5 or self.preview_path is not None:
+            self.action("recording_preview_stop")
+        self.finish_recording_preview()
+
+    def rename_recording(self, name):
+        recording = self.selected_recording()
+        if recording is None or self.state.get("output_recording", 0.0) >= 0.5:
+            return
+        if self.preview_path == recording["path"]:
+            self.stop_recording_preview()
+        try:
+            renamed = self.recording_library.rename(recording["path"], name)
+            self.refresh_recordings(renamed["path"])
+            self.recording_message = "RECORDING RENAMED"
+        except (OSError, RecordingError) as exc:
+            self.recording_message = str(exc).upper()[:44]
+
+    def delete_recording(self):
+        recording = self.selected_recording()
+        if recording is None or self.state.get("output_recording", 0.0) >= 0.5:
+            return
+        if self.preview_path == recording["path"]:
+            self.stop_recording_preview()
+        try:
+            self.recording_library.delete(recording["path"])
+            self.refresh_recordings()
+            self.recording_message = "RECORDING MOVED TO TRASH"
+        except (OSError, RecordingError) as exc:
+            self.recording_message = str(exc).upper()[:44]
+
+    def finish_recording_name(self):
+        name = self.recording_name_text.strip()
+        self.recording_name_mode = False
+        if name:
+            self.rename_recording(name)
+        else:
+            self.recording_message = "NAME CANNOT BE EMPTY"
 
     def toggle(self, key):
         self.set_value(key, 0 if self.state.get(key, 0) >= 0.5 else 1)
@@ -1108,6 +1220,9 @@ class PocketcosmUI:
                                 "layer2_overdub_active") and old_value is not None
                             and float(old_value) >= 0.5 and value < 0.5):
                         self.autosave.mark_audio_dirty(time.monotonic(), urgent=True)
+                    if (key == "previewing" and old_value is not None
+                            and float(old_value) >= 0.5 and value < 0.5):
+                        self.finish_recording_preview()
                     if key in ("inmeter_l", "inmeter_r"):
                         self.peak_hold["in"] = max(self.peak_hold["in"], value)
                     elif key in ("outmeter_l", "outmeter_r"):
@@ -1484,8 +1599,8 @@ class PocketcosmUI:
     def loop_layout(self):
         L = {}
         gap = 10
-        tw = (604 - gap * 2) // 3
-        L["tabs"] = [pygame.Rect(18 + i * (tw + gap), 65, tw, 36) for i in range(3)]
+        tw = (604 - gap * 3) // 4
+        L["tabs"] = [pygame.Rect(18 + i * (tw + gap), 65, tw, 36) for i in range(4)]
         L["progress"] = pygame.Rect(18, 111, 604, 11)
         L["record"] = pygame.Rect(18, 134, 287, 144)
         L["play"] = pygame.Rect(320, 134, 143, 144)
@@ -1500,6 +1615,15 @@ class PocketcosmUI:
         aw = (604 - 12 * 3) // 4
         L["mix_actions"] = [pygame.Rect(18 + i * (aw + 12), 365, aw, 52)
                             for i in range(4)]
+        return L
+
+    def recording_layout(self):
+        L = {"tabs": self.loop_layout()["tabs"]}
+        L["rows"] = [pygame.Rect(18, 108 + i * 45, 604, 38) for i in range(5)]
+        aw = (604 - 12 * 3) // 4
+        L["actions"] = [pygame.Rect(18 + i * (aw + 12), 343, aw, 48)
+                        for i in range(4)]
+        L["status"] = pygame.Rect(18, 400, 604, 17)
         return L
 
     def edit_layout(self):
@@ -1689,12 +1813,83 @@ class PocketcosmUI:
             self.lamp(rect, color, state, label, 12, radius=7, sublabel=sublabel,
                       pulse=printing and label in ("RESAMPLE", "BOUNCE"))
 
+    def recording_library_page(self):
+        if self.recording_name_mode:
+            self.recording_keyboard_page()
+            return
+        L = self.recording_layout()
+        page_count = max(1, math.ceil(len(self.recordings) / 4))
+        self.recording_page_index %= page_count
+        visible = self.recordings[
+            self.recording_page_index * 4:self.recording_page_index * 4 + 4
+        ]
+        selected = self.selected_recording()
+        for index, rect in enumerate(L["rows"][:4]):
+            if index >= len(visible):
+                self.lamp(rect, GREEN, "dead", "EMPTY", 12, radius=5)
+                continue
+            recording = visible[index]
+            chosen = selected is not None and recording["path"] == selected["path"]
+            playing = self.preview_path == recording["path"]
+            sublabel = (f"{self.recording_duration(recording['duration'])} · "
+                        f"{recording['bit_depth']}-BIT {recording['channels']}CH · "
+                        f"{recording['date']}")
+            self.lamp(rect, ORANGE if playing else TEAL,
+                      "on" if (chosen or playing) else "off", recording["name"],
+                      12, radius=5, sublabel=sublabel)
+        self.lamp(L["rows"][4], BLUE, "on" if page_count > 1 else "dead",
+                  f"PAGE {self.recording_page_index + 1} / {page_count}", 12,
+                  radius=5, sublabel=f"{len(self.recordings)} RECORDINGS · TAP TO ADVANCE")
+        previewing = self.state.get("previewing", 0.0) >= 0.5
+        confirm = time.monotonic() < self.recording_delete_confirm_until
+        locked = self.state.get("output_recording", 0.0) >= 0.5
+        actions = (
+            (GREEN, "STOP" if previewing else "PREVIEW", "FINAL OUTPUT"),
+            (PURPLE, "RENAME", "TOUCH KEYBOARD"),
+            (RED, "CONFIRM" if confirm else "DELETE", "MOVE TO TRASH"),
+            (BLUE, "REFRESH", "RESCAN FILES"),
+        )
+        for rect, (color, label, sublabel) in zip(L["actions"], actions):
+            state = "dead" if locked and label not in ("STOP", "REFRESH") else (
+                "on" if (label == "STOP" or label == "CONFIRM") else "off"
+            )
+            self.lamp(rect, color, state, label, 11, radius=6, sublabel=sublabel)
+        try:
+            storage = self.recording_library.storage()
+            storage_text = f"FREE {self.recording_size(storage['free'])}"
+        except OSError:
+            storage_text = "STORAGE UNAVAILABLE"
+        message = self.recording_message or storage_text
+        self.text(message[:52], L["status"].center, "mono", 10,
+                  RED if "FAILED" in message or "UNAVAILABLE" in message else SECONDARY,
+                  "center")
+
+    def recording_keyboard_page(self):
+        L = self.project_keyboard_layout()
+        self.text("RENAME RECORDING", (18, 60), "bold", 11, MUTED)
+        self.led((self.recording_name_text or "_")[-38:], L["field"].center, 15, "center")
+        characters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ1234"
+        for rect, character in zip(L["keys"], characters):
+            self.lamp(rect, TEAL if character.isalpha() else BLUE, "off", character,
+                      15, radius=6)
+        self.lamp(L["space"], PURPLE, "off", "HYPHEN", 13, radius=7)
+        self.lamp(L["back"], ORANGE, "off", "⌫", 20, radius=7)
+        self.lamp(L["cancel"], RED, "off", "CANCEL", 12, radius=7)
+        self.lamp(L["ok"], GREEN, "on", "OK", 15, radius=7)
+
     def loop_page(self):
         L = self.loop_layout()
+        if self.recording_name_mode:
+            self.recording_keyboard_page()
+            return
         for index, rect in enumerate(L["tabs"]):
-            colors = (TEAL, ORANGE, PURPLE)
+            colors = (TEAL, ORANGE, PURPLE, RED)
             self.lamp(rect, colors[index], "on" if self.loop_view == index else "off",
-                      ("LAYER A", "LAYER B", "MIX / PRINT")[index], 13, radius=6)
+                      ("LAYER A", "LAYER B", "MIX / PRINT", "RECORDINGS")[index],
+                      11 if index >= 2 else 13, radius=6)
+        if self.loop_view == 3:
+            self.recording_library_page()
+            return
         if self.loop_view == 2:
             self.loop_mix_page(L)
             return
@@ -2081,11 +2276,72 @@ class PocketcosmUI:
                 self.toggle("bypass")
 
         elif self.page == 1:
+            if self.recording_name_mode:
+                L = self.project_keyboard_layout()
+                characters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ1234"
+                for rect, character in zip(L["keys"], characters):
+                    if rect.collidepoint(pos) and len(self.recording_name_text) < 64:
+                        self.recording_name_text += character
+                        return
+                if L["space"].collidepoint(pos) and self.recording_name_text:
+                    if len(self.recording_name_text) < 64 and not self.recording_name_text.endswith("-"):
+                        self.recording_name_text += "-"
+                elif L["back"].collidepoint(pos):
+                    self.recording_name_text = self.recording_name_text[:-1]
+                elif L["cancel"].collidepoint(pos):
+                    self.recording_name_mode = False
+                elif L["ok"].collidepoint(pos):
+                    self.finish_recording_name()
+                return
             L = self.loop_layout()
             for index, rect in enumerate(L["tabs"]):
                 if rect.collidepoint(pos):
                     self.loop_view = index
                     return
+            if self.loop_view == 3:
+                recording_layout = self.recording_layout()
+                visible = self.recordings[
+                    self.recording_page_index * 4:self.recording_page_index * 4 + 4
+                ]
+                for index, rect in enumerate(recording_layout["rows"][:4]):
+                    if rect.collidepoint(pos) and index < len(visible):
+                        path = visible[index]["path"]
+                        self.recording_index = next(
+                            i for i, recording in enumerate(self.recordings)
+                            if recording["path"] == path
+                        )
+                        self.recording_message = ""
+                        return
+                if recording_layout["rows"][4].collidepoint(pos):
+                    page_count = max(1, math.ceil(len(self.recordings) / 4))
+                    self.recording_page_index = (
+                        self.recording_page_index + 1
+                    ) % page_count
+                    return
+                for index, rect in enumerate(recording_layout["actions"]):
+                    if not rect.collidepoint(pos):
+                        continue
+                    if index == 0:
+                        if self.state.get("previewing", 0.0) >= 0.5:
+                            self.stop_recording_preview()
+                        else:
+                            self.start_recording_preview()
+                    elif index == 1 and self.selected_recording() is not None:
+                        if self.state.get("output_recording", 0.0) < 0.5:
+                            self.recording_name_mode = True
+                            self.recording_name_text = self.selected_recording()["name"]
+                    elif index == 2:
+                        if time.monotonic() < self.recording_delete_confirm_until:
+                            self.delete_recording()
+                            self.recording_delete_confirm_until = 0.0
+                        else:
+                            self.recording_delete_confirm_until = time.monotonic() + 3.0
+                            self.recording_message = "TAP DELETE AGAIN TO CONFIRM"
+                    else:
+                        self.refresh_recordings()
+                        self.recording_message = "LIBRARY REFRESHED"
+                    return
+                return
             if self.loop_view == 2:
                 specs = (
                     ("layer_crossfade", "", 0, 1, PURPLE, "%", "lin"),
@@ -2368,6 +2624,21 @@ class PocketcosmUI:
         self.clear_progress = 0.0
 
     def keydown(self, key):
+        if self.recording_name_mode:
+            if key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+                self.finish_recording_name()
+            elif key == pygame.K_ESCAPE:
+                self.recording_name_mode = False
+            elif key == pygame.K_BACKSPACE:
+                self.recording_name_text = self.recording_name_text[:-1]
+            elif key in (pygame.K_SPACE, pygame.K_MINUS):
+                if len(self.recording_name_text) < 64 and self.recording_name_text:
+                    self.recording_name_text += "-"
+            else:
+                character = pygame.key.name(key).upper()
+                if len(character) == 1 and character.isalnum() and len(self.recording_name_text) < 64:
+                    self.recording_name_text += character
+            return
         if self.project_name_mode is not None:
             if key in (pygame.K_RETURN, pygame.K_KP_ENTER):
                 self.finish_project_name()
@@ -2499,6 +2770,10 @@ class PocketcosmUI:
                     self.send(f"action {operation} symbol {path_text}")
                 else:
                     self.project_message = "PROJECT PATH CANNOT CONTAIN SPACES"
+        if (self.pending_recording_refresh is not None
+                and now >= self.pending_recording_refresh):
+            self.pending_recording_refresh = None
+            self.refresh_recordings(self.output_record_path)
         if now - self.last_sync > 2.0:
             self.sync()
         if self.autosave.control_due(now):
@@ -2550,6 +2825,9 @@ class PocketcosmUI:
                 self.draw()
                 self.clock.tick(20)
         finally:
+            if self.state.get("previewing", 0.0) >= 0.5:
+                self.stop_recording_preview()
+                time.sleep(0.04)
             if self.state.get("output_recording", 0) >= 0.5:
                 self.stop_output_recording()
                 time.sleep(0.12)

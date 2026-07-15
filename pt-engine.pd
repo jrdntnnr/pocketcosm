@@ -31,3 +31,4 @@
 #X obj 500 195 pt-layer-mixer;
 #X obj 610 20 pt-layer-control;
 #X obj 610 55 pt-project-persistence;
+#X obj 610 90 pt-recording-preview;

@@ -288,12 +288,12 @@ direct-loop, and true-bypass controls.
 - [x] Preserve a last-known-good checkpoint when a write is interrupted
 - [x] Bound autosave frequency so disk I/O cannot interrupt audio performance
 
-### Phase 15: touchscreen recording library
+### Phase 15: touchscreen recording library (complete)
 
-- [ ] Browse completed output recordings without leaving Pocketcosm
-- [ ] Preview, stop, rename, and delete recordings with confirmation
-- [ ] Display duration, date, format, and free storage
-- [ ] Keep recording and library file operations safe during shutdown
+- [x] Browse completed output recordings without leaving Pocketcosm
+- [x] Preview, stop, rename, and delete recordings with confirmation
+- [x] Display duration, date, format, and free storage
+- [x] Keep recording and library file operations safe during shutdown
 
 ### Phase 16: MIDI learn and expanded mapping
 

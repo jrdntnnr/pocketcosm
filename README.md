@@ -87,6 +87,8 @@ Interface:
   hold-to-clear. The MIX / PRINT view adds equal-power A/B crossfade,
   independent gain/pan/mute, A-through-effects resampling, A+B bounce, and a
   separate REC OUTPUT control for capturing the complete performance to disk.
+  RECORDINGS opens the completed-WAV browser with metadata, protected preview,
+  touch rename, paging, free-space status, and confirmed delete-to-trash.
 - Edit: 16 presets (A/B banks) and detailed sound controls. Tapping a preset
   number recalls it immediately; LOAD reloads the selected slot and SAVE
   overwrites it. If a phrase loop exists, SAVE also writes its true-stereo
@@ -252,6 +254,12 @@ Output recording:
   the WAV header is closed before normal app exit or service restart
 - Recording refuses to start below 64 MiB free and stops below 32 MiB, if the
   storage disappears, or if Pure Data fails to create the file
+- The RECORDINGS Loop tab lists valid WAVs newest-first with duration, date,
+  bit depth, channel count, and free storage. PREVIEW passes stereo audio
+  through Pocketcosm's normal output trim, system volume, and protection path.
+- RENAME uses the on-screen keyboard. DELETE requires a second tap and moves
+  the file into `.trash`; rename/delete remain locked while REC OUTPUT is
+  writing, and previews stop safely before app shutdown or file operations.
 
 Performance motion:
 
