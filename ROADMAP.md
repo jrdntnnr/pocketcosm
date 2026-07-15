@@ -321,12 +321,16 @@ MIDI remain available, but do not define completion for these phases.
 - [x] Route HAZE through the new core while retaining the current WARP processor
 - [ ] Render the current reference chord followed by at least 60 seconds of autonomous tail
 
-Historical baseline: `tests/rendered-ambient-core.sh` recorded 64.85 seconds from a
-three-second source. Its 50–60 second wet-only window measures -49.53 dBFS,
+Historical baseline: `tests/rendered-ambient-core.sh` recorded 64.85 seconds from
+the old three-second demo source. Its 50–60 second wet-only window measures -49.53 dBFS,
 0.29 stereo correlation, and 0.22 similarity to the preceding analysis window,
 with no clipping. That render predates the corrected regeneration limiter and
 new evolution/topology work, so it no longer closes the current render gate.
 The protected writer stops silence from erasing captured audio.
+Current ambient render fixtures instead inject a deterministic true-stereo
+A2–E3–A3–B3 add9 chord with a bounded three-second envelope through the normal
+source bus. `tests/ambient_render_fixture.py` rejects the former noise/sine demo
+stimulus, but the updated fixtures have not yet been executed.
 Reservoir input now combines the sustained energy detector with a retriggerable
 1.2-second onset window, retaining the decay after an attack falls back below
 the sustained threshold without bypassing CAPTURE or Hold;

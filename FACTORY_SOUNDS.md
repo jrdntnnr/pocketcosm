@@ -24,6 +24,11 @@ evolution, stereo movement, tonal balance, and whether level changes remain
 musical. Infinite/Hold must also be checked after ten minutes. Automated
 render metrics are safety evidence only and cannot approve a sound.
 
+Automated ambient renders use the same deterministic stereo A2–E3–A3–B3 add9
+fixture for comparable machine evidence. Hardware approval should still use
+the source types in the table rather than treating that one chord as a complete
+musical evaluation.
+
 Run `tests/ambient-hardware-session.sh 600` for the ten-minute pass. It checks
 for current-boot USB power events, active firmware throttle flags, temperature,
 memory, the engine lock, and an already-running Pd before starting the normal
