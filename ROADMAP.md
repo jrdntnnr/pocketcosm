@@ -382,9 +382,13 @@ The four Ambient Core profiles now combine distinct cadence, fragment bounds,
 memory-age ranges, musical pitch sets, feedback matrices, filter limits, and
 independently modulated left/right long and short regeneration taps. Those tap
 times drift on the shared multi-minute arc and remain below the 900 ms topology
-memory limit. `tests/ambient_topology.py` checks that the profiles cannot reduce
-to one channel-matched delay layout. The five sound-character boxes remain open
-until the profiles pass listening rather than merely structural distinction.
+memory limit. Pitch injection is also profile-aware: BLOOM rises harmonically,
+TUNNEL injects only a restrained downshifted shadow, CONSTELLATION opposes up
+and down particles across stereo, and MOSAIC keeps injection low enough to
+preserve recognizable material. `tests/ambient_topology.py` and
+`tests/ambient_shimmer.py` check those structural identities. The five
+sound-character boxes remain open until the profiles pass listening rather
+than merely structural distinction.
 
 ### Phase 22: ambient performance controls
 

@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+"""Validate profile-aware sparse pitch injection without running DSP."""
+
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parent.parent
+EXPECTED = {
+    0: (12, 7, 1.0),       # BLOOM: upward harmonic lift
+    1: (-12, -7, 0.35),    # TUNNEL: restrained downward shadow
+    2: (12, -12, 0.7),     # CONSTELLATION: wide opposing particles
+    3: (7, -5, 0.2),       # MOSAIC: preserve recognizable source body
+}
+
+
+def main():
+    patch = (ROOT / "pt-ambient-shimmer.pd").read_text(encoding="utf-8")
+    if "r pc-ambient-profile;" not in patch or "sel 0 1 2 3;" not in patch:
+        raise AssertionError("pitch injection is not selected by hero profile")
+    for left, right, amount in EXPECTED.values():
+        token = f"{left:g} {right:g} {amount:g};"
+        if token not in patch:
+            raise AssertionError(f"missing profile pitch injection: {token}")
+    if patch.count("e_pitchshift pc-ambient-shimmer-") != 2:
+        raise AssertionError("profile identity increased the pitch-shifter CPU count")
+    if patch.count("pitch $1;") != 2:
+        raise AssertionError("both stereo pitch shifters are not profile-controlled")
+    if "pack f 2500;" not in patch or "line~ 1;" not in patch:
+        raise AssertionError("profile injection amount is not smoothly transitioned")
+    if EXPECTED[1][0] >= 0 or EXPECTED[1][1] >= 0:
+        raise AssertionError("TUNNEL does not remain exclusively downshifted")
+    if EXPECTED[3][2] >= EXPECTED[0][2]:
+        raise AssertionError("MOSAIC shimmer masks recognizable material")
+    print("Ambient profile pitch-injection test passed")
+
+
+if __name__ == "__main__":
+    main()

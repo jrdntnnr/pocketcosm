@@ -35,6 +35,7 @@ python3 -m py_compile tests/hero_distinction.py
 python3 -m py_compile tests/stereo-regeneration.py
 python3 -m py_compile tests/ambient_scheduler.py
 python3 -m py_compile tests/ambient_topology.py
+python3 -m py_compile tests/ambient_shimmer.py
 python3 -m py_compile tests/output-recording-ui.py
 python3 -m py_compile pocketcosm_motion.py
 python3 -m py_compile tests/motion.py
@@ -75,6 +76,7 @@ tests/pd_structure.py
 tests/stereo-regeneration.py
 tests/ambient_scheduler.py
 tests/ambient_topology.py
+tests/ambient_shimmer.py
 tests/reference-audition.py
 tests/motion.py
 tests/layers.py

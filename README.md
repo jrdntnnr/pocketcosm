@@ -85,7 +85,9 @@ Interface:
   delay processor, with semantic controls mirrored to its legacy parameters
   and a filtered, saturated true-stereo regeneration return. Each Ambient Core
   hero also has independently drifting left/right long and short regeneration
-  taps rather than sharing one fixed delay layout.
+  taps rather than sharing one fixed delay layout. BLOOM injects upward
+  harmonics, TUNNEL stays downshifted, CONSTELLATION spreads opposing octave
+  particles, and MOSAIC keeps pitch injection deliberately restrained.
 - Loop: two independent true-stereo phrase layers with record, play, overdub,
   undo, reverse, pre/post routing, half-speed, fade, quantization, and
   hold-to-clear. The MIX / PRINT view adds equal-power A/B crossfade,
