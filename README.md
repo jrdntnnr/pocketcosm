@@ -82,6 +82,10 @@ Interface:
   trajectories create a slower deterministic arc across those walks; stereo
   diffusion, sparse up/down pitch injection, ducked plate space, and
   topology-specific regeneration occur inside the loop.
+- Regeneration remains at unity below −9 dBFS and is smoothly reduced only
+  above that threshold; the limiter uses Pure Data `env~`'s 0–100 dB scale.
+  Soft saturation is normalized at low level so quiet Hold passes are not
+  progressively attenuated while peaks still bend safely.
 - Changing processors no longer starts a fixed tail-kill timer. The Ambient
   Core remains active while its measured field is audible and sleeps only
   after eight continuous seconds of silence; PANIC remains the explicit way to

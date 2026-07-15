@@ -319,12 +319,14 @@ MIDI remain available, but do not define completion for these phases.
   sustained voices with 80 ms–6 second fragment times
 - [x] Use onset- and energy-aware input capture instead of unconditional replacement
 - [x] Route HAZE through the new core while retaining the current WARP processor
-- [x] Render a reference chord followed by at least 60 seconds of autonomous tail
+- [ ] Render the current reference chord followed by at least 60 seconds of autonomous tail
 
-Evidence: `tests/rendered-ambient-core.sh` records 64.85 seconds from a
+Historical baseline: `tests/rendered-ambient-core.sh` recorded 64.85 seconds from a
 three-second source. Its 50–60 second wet-only window measures -49.53 dBFS,
 0.29 stereo correlation, and 0.22 similarity to the preceding analysis window,
-with no clipping. The protected writer stops silence from erasing captured audio.
+with no clipping. That render predates the corrected regeneration limiter and
+new evolution/topology work, so it no longer closes the current render gate.
+The protected writer stops silence from erasing captured audio.
 Reservoir input now combines the sustained energy detector with a retriggerable
 1.2-second onset window, retaining the decay after an attack falls back below
 the sustained threshold without bypassing CAPTURE or Hold;
@@ -346,6 +348,15 @@ The legacy/WARP path now also returns through a filtered, softly saturated
 left/right cross-coupling matrix; `tests/stereo-regeneration.py` verifies that
 the old mono return is no longer consumed and that the matrix preserves stereo
 independence without adding loop gain.
+The Ambient Core limiter now interprets Pd `env~` correctly: 91 is -9 dBFS.
+The previous `-9` comparison attenuated almost every regeneration return by
+tens of decibels; `tests/ambient_energy.py` locks the corrected unity-below-
+threshold transfer curve. All prior ambient renders are therefore historical,
+not current stability evidence.
+Both saturation stages inside regeneration are normalized to unity small-signal
+gain, so they bend peaks without imposing a 10–20% loss on every quiet Hold
+pass. The corrected limiter and saturation transfer curves are jointly guarded
+by `tests/ambient_energy.py`; ten-minute stability remains a required render.
 
 ### Phase 19: perceptual evolution
 

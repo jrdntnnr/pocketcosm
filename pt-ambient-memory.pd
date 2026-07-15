@@ -29,8 +29,8 @@
 #X obj 150 380 hip~ 35;
 #X obj 20 410 lop~ 12000;
 #X obj 150 410 lop~ 12000;
-#X obj 20 440 expr~ tanh($v1*0.8);
-#X obj 150 440 expr~ tanh($v1*0.8);
+#X obj 20 440 expr~ tanh($v1*0.8)/0.8;
+#X obj 150 440 expr~ tanh($v1*0.8)/0.8;
 #X obj 20 480 s~ $0-write-l;
 #X obj 150 480 s~ $0-write-r;
 #X obj 340 350 env~ 2048;

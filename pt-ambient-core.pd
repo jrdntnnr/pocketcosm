@@ -30,7 +30,7 @@
 #X obj 430 270 +~;
 #X obj 430 300 *~ 0.5;
 #X obj 430 330 env~ 2048;
-#X obj 430 360 expr if($f1>-9\,pow(10\,(-9-$f1)/20)\,1);
+#X obj 430 360 expr if($f1>91\,pow(10\,(91-$f1)/20)\,1);
 #X obj 430 390 pack f 100;
 #X obj 430 420 line~;
 #X obj 20 470 *~;
@@ -47,8 +47,8 @@
 #X obj 220 610 hip~ 60;
 #X obj 20 640 lop~ 7000;
 #X obj 220 640 lop~ 7000;
-#X obj 20 670 expr~ tanh($v1*0.9);
-#X obj 220 670 expr~ tanh($v1*0.9);
+#X obj 20 670 expr~ tanh($v1*0.9)/0.9;
+#X obj 220 670 expr~ tanh($v1*0.9)/0.9;
 #X obj 20 700 *~;
 #X obj 220 700 *~;
 #X obj 20 740 s~ pc-ambient-feedback-l;
