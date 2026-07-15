@@ -57,7 +57,7 @@
 #X obj 520 500 f 0.7;
 #X obj 650 470 r pc-freeze;
 #X obj 650 500 t b f;
-#X obj 520 540 expr if($f2>0\,0.999\,0.58+(0.415*min(max($f1\,0)\,1)));
+#X obj 520 540 expr if($f2>0\,0.999\,0.05+(0.945*pow(min(max($f1\,0)\,1)\,0.72)));
 #X obj 520 570 pack f 60;
 #X obj 520 600 line~;
 #X obj 800 470 r pc-mode;

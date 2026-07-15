@@ -86,6 +86,8 @@ Interface:
   above that threshold; the limiter uses Pure Data `env~`'s 0–100 dB scale.
   Soft saturation is normalized at low level so quiet Hold passes are not
   progressively attenuated while peaks still bend safely.
+- REGENERATE follows a curved 5%–99.5% range, moving from isolated returns to
+  near-infinite continuity; Hold is a separate protected 99.9% state.
 - Changing processors no longer starts a fixed tail-kill timer. The Ambient
   Core remains active while its measured field is audible and sleeps only
   after eight continuous seconds of silence; PANIC remains the explicit way to

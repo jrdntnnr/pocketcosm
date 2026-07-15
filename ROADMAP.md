@@ -357,6 +357,11 @@ Both saturation stages inside regeneration are normalized to unity small-signal
 gain, so they bend peaks without imposing a 10–20% loss on every quiet Hold
 pass. The corrected limiter and saturation transfer curves are jointly guarded
 by `tests/ambient_energy.py`; ten-minute stability remains a required render.
+REGENERATE now spans a curved 5%–99.5% loop gain instead of the former narrow
+58%–99.5% interval, giving the XY surface a genuine transition from isolated
+returns through connected ambience to near-infinite evolution. Hold remains a
+separate 99.9% state. The control-law endpoints and monotonicity share the same
+transfer-curve regression test.
 
 ### Phase 19: perceptual evolution
 

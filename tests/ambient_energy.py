@@ -13,6 +13,11 @@ def gain(env_db):
     return 10 ** ((91 - env_db) / 20) if env_db > 91 else 1.0
 
 
+def regenerate(amount, hold=False):
+    amount = min(max(amount, 0.0), 1.0)
+    return 0.999 if hold else 0.05 + 0.945 * amount ** 0.72
+
+
 def main():
     core = (ROOT / "pt-ambient-core.pd").read_text(encoding="utf-8")
     expected = "if($f1>91\\,pow(10\\,(91-$f1)/20)\\,1)"
@@ -27,6 +32,9 @@ def main():
         raise AssertionError("stereo reservoir saturation lacks unity small-signal gain")
     if "tanh($v1*0.9);" in core or "tanh($v1*0.8);" in memory:
         raise AssertionError("lossy unnormalized saturation remains in the ambient loop")
+    regeneration_curve = "0.05+(0.945*pow(min(max($f1\\,0)\\,1)\\,0.72))"
+    if regeneration_curve not in core:
+        raise AssertionError("REGENERATE does not span the expressive curved range")
 
     if any(gain(value) != 1 for value in (0, 42, 80, 90, 91)):
         raise AssertionError("limiter attenuates ordinary ambient levels")
@@ -47,6 +55,16 @@ def main():
             raise AssertionError("normalized saturation attenuates the tail floor")
         if not 0 < full_scale < 1:
             raise AssertionError("normalized saturation does not bend full scale")
+
+    values = [regenerate(index / 100) for index in range(101)]
+    if not math.isclose(values[0], 0.05) or not math.isclose(values[-1], 0.995):
+        raise AssertionError("REGENERATE endpoints are incorrect")
+    if values[-1] - values[0] < 0.9:
+        raise AssertionError("REGENERATE still has an inaudibly narrow span")
+    if any(right <= left for left, right in zip(values, values[1:])):
+        raise AssertionError("REGENERATE curve is not strictly monotonic")
+    if not math.isclose(regenerate(0, hold=True), 0.999):
+        raise AssertionError("Hold no longer overrides the performance macro")
 
     print("Ambient regeneration energy-control test passed")
 
