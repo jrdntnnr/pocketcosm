@@ -29,6 +29,13 @@ fixture for comparable machine evidence. Hardware approval should still use
 the source types in the table rather than treating that one chord as a complete
 musical evaluation.
 
+Render one processor at a time after preflight, beginning with
+`tests/rendered-ambient-heroes.sh bloom`. The script runs Pd without audio-device
+access at reduced priority, refuses low-memory or hot starts, cools between
+processors, and preserves WAVs, Pd logs, metrics, commit ID, and environmental
+readings under `test-results/renders/`. Use the `all` argument only after each
+individual processor is known to complete safely.
+
 Run `tests/ambient-hardware-session.sh 600` for the ten-minute pass. It checks
 for current-boot USB power events, active firmware throttle flags, temperature,
 memory, the engine lock, and an already-running Pd before starting the normal

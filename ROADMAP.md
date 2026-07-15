@@ -331,6 +331,11 @@ Current ambient render fixtures instead inject a deterministic true-stereo
 A2–E3–A3–B3 add9 chord with a bounded three-second envelope through the normal
 source bus. `tests/ambient_render_fixture.py` rejects the former noise/sine demo
 stimulus, but the updated fixtures have not yet been executed.
+`tests/rendered-ambient-heroes.sh` now defaults to isolated, reduced-priority
+execution with explicit per-hero selection, thermal/memory guards, a five-second
+cool-down, and persistent commit-tagged evidence. Cross-hero distinction runs
+only for an explicitly requested complete set; begin with `bloom` rather than a
+five-render batch on the 1 GB Pi.
 Reservoir input now combines the sustained energy detector with a retriggerable
 1.2-second onset window, retaining the decay after an attack falls back below
 the sustained threshold without bypassing CAPTURE or Hold;
