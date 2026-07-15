@@ -88,6 +88,8 @@ Interface:
   progressively attenuated while peaks still bend safely.
 - REGENERATE follows a curved 5%–99.5% range, moving from isolated returns to
   near-infinite continuity; Hold is a separate protected 99.9% state.
+  Every hero feedback matrix is unity-sum or lower before that gain, so Hold is
+  mathematically contractive even if all direct and delayed paths align.
 - Changing processors no longer starts a fixed tail-kill timer. The Ambient
   Core remains active while its measured field is audible and sleeps only
   after eight continuous seconds of silence; PANIC remains the explicit way to

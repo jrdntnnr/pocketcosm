@@ -362,6 +362,10 @@ REGENERATE now spans a curved 5%–99.5% loop gain instead of the former narrow
 returns through connected ambience to near-infinite evolution. Hold remains a
 separate 99.9% state. The control-law endpoints and monotonicity share the same
 transfer-curve regression test.
+The TUNNEL and MOSAIC feedback matrices were reduced from a 1.02 coherent sum
+to exactly unity before the protected gain. All four topologies are therefore
+contractive even at Hold's 0.999 setting instead of relying on the limiter to
+arrest slow growth; `tests/ambient_topology.py` verifies this worst-case bound.
 
 ### Phase 19: perceptual evolution
 
