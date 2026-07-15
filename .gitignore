@@ -9,6 +9,7 @@ build/
 loops/*.wav
 motion-presets.json
 layer-presets.json
+projects/
 motion-presets.json.tmp
 *~
 .DS_Store

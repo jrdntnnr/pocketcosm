@@ -44,6 +44,7 @@ from pocketcosm_layers import (
     LayerPresetStore,
     layer_snapshot,
 )
+from pocketcosm_projects import ProjectError, ProjectManager
 
 
 WIDTH, HEIGHT = 640, 480
@@ -52,6 +53,8 @@ UI_PORT = 9002
 FONT_DIR = os.path.join(PROJECT_DIR, "fonts")
 DEFAULT_RECORDING_DIR = pathlib.Path.home() / "Music" / "Pocketcosm"
 DEFAULT_MOTION_PRESET_PATH = pathlib.Path(__file__).with_name("motion-presets.json")
+DEFAULT_PROJECT_ROOT = pathlib.Path(__file__).with_name("projects")
+DEFAULT_MIDI_MAPPING_PATH = pathlib.Path(__file__).with_name("midi-mappings.json")
 MIN_RECORD_START_FREE = 64 * 1024 * 1024
 MIN_RECORD_CONTINUE_FREE = 32 * 1024 * 1024
 
@@ -440,6 +443,7 @@ DEFAULTS = {
     "outmeter_l": -100.0, "outmeter_r": -100.0, "clip": 0.0,
     "output_recording": 0.0, "output_record_seconds": 0.0,
     "output_record_error": 0.0, "expression": 0.0,
+    "project_busy": 0.0, "project_error": 0.0,
 }
 
 
@@ -488,6 +492,7 @@ class PocketcosmUI:
         self.bank_effect = [0, 0, 0, 0]
         self.effect_variation = [[0 for _ in effects] for effects in BANK_EFFECTS]
         self.preset_bank = 0
+        self.edit_view = 0
         self.sub = [0, 0, 0, 0, 0, 0]  # remembered variant per engine
         self.subdiv = 1  # tempo subdivision index
         self.revstyle = 0  # reverb style index
@@ -522,12 +527,28 @@ class PocketcosmUI:
         self.pending_motion_recall = None
         self.pending_layer_recall = None
         self.pending_layer_print = None
+        self.pending_project_audio = None
+        self.current_project_id = None
+        self.project_index = 0
+        self.project_page_index = 0
+        self.project_name_mode = None
+        self.project_name_text = ""
+        self.project_delete_confirm_until = 0.0
+        self.project_message = ""
         self.motion_store = MotionPresetStore(
             os.environ.get("POCKETCOSM_MOTION_PRESETS", DEFAULT_MOTION_PRESET_PATH)
         )
         self.layer_store = LayerPresetStore(
             os.environ.get("POCKETCOSM_LAYER_PRESETS", DEFAULT_LAYER_PRESET_PATH)
         )
+        self.project_manager = ProjectManager(
+            os.environ.get("POCKETCOSM_PROJECT_ROOT", DEFAULT_PROJECT_ROOT),
+            motion_path=self.motion_store.path,
+            layer_path=self.layer_store.path,
+            midi_path=os.environ.get("POCKETCOSM_MIDI_MAPPINGS", DEFAULT_MIDI_MAPPING_PATH),
+            live_loops=pathlib.Path(PROJECT_DIR) / "loops",
+        )
+        self.projects = self.project_manager.list_projects()
 
         self.tx = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.rx = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -743,6 +764,159 @@ class PocketcosmUI:
         self.pending_layer_print = (time.monotonic() + duration_ms / 1000.0, source)
         self.loop_view = 1
         self.flash("layer_print")
+
+    def refresh_projects(self, preferred=None):
+        self.projects = self.project_manager.list_projects()
+        if preferred:
+            for index, project in enumerate(self.projects):
+                if project["id"] == preferred:
+                    self.project_index = index
+                    break
+        self.project_index = max(0, min(self.project_index, max(0, len(self.projects) - 1)))
+        self.project_page_index = self.project_index // 4
+
+    def selected_project(self):
+        if not self.projects:
+            return None
+        return self.projects[max(0, min(self.project_index, len(self.projects) - 1))]
+
+    def queue_project_audio(self, operation, path):
+        self.action("transition")
+        self.pending_project_audio = (time.monotonic() + 0.07, operation, pathlib.Path(path))
+
+    def create_project(self, name):
+        try:
+            project = self.project_manager.create(
+                name, self.state, motion=self.motion.to_dict()
+            )
+            self.current_project_id = project["id"]
+            self.refresh_projects(project["id"])
+            self.queue_project_audio("project_save", self.project_manager._path(project["id"]))
+            self.project_message = "PROJECT CREATED"
+        except (OSError, ProjectError) as exc:
+            self.project_message = str(exc).upper()[:42]
+            self.flash("project_error")
+
+    def save_project(self):
+        project = self.selected_project()
+        if project is None:
+            self.create_project(time.strftime("Project %Y-%m-%d %H%M"))
+            return
+        try:
+            self.project_manager.save(
+                project["id"], self.state, motion=self.motion.to_dict()
+            )
+            self.current_project_id = project["id"]
+            self.queue_project_audio("project_save", self.project_manager._path(project["id"]))
+            self.refresh_projects(project["id"])
+            self.project_message = "PROJECT SAVED"
+        except (OSError, ProjectError) as exc:
+            self.project_message = str(exc).upper()[:42]
+            self.flash("project_error")
+
+    def load_project(self):
+        project = self.selected_project()
+        if project is None:
+            return
+        try:
+            loaded = self.project_manager.load(project["id"])
+            self.action("transition")
+            for key, value in loaded["controls"].items():
+                if key not in ("loop_valid", "layer2_valid"):
+                    self.set_value(key, value)
+                else:
+                    self.state[key] = value
+            if self.state.get("loop_valid", 0.0) < 0.5:
+                self.action("clear")
+            if self.state.get("layer2_valid", 0.0) < 0.5:
+                self.action("layer2_clear")
+            replacement = MotionEngine()
+            replacement.load_dict(loaded["motion"])
+            self.motion = replacement
+            self.motion_sent = {}
+            self.motion_discrete = None
+            self.motion_was_active = False
+            self.motion_base = {key: self.state[key] for key in PARAM_KEYS}
+            self.current_project_id = project["id"]
+            self.pending_project_audio = (
+                time.monotonic() + 0.07, "project_load", loaded["path"]
+            )
+            self.project_message = "PROJECT LOADED"
+        except (OSError, ProjectError) as exc:
+            self.project_message = str(exc).upper()[:42]
+            self.flash("project_error")
+
+    def rename_project(self, name):
+        project = self.selected_project()
+        if project is None:
+            return
+        try:
+            renamed = self.project_manager.rename(project["id"], name)
+            self.refresh_projects(renamed["id"])
+            self.project_message = "PROJECT RENAMED"
+        except (OSError, ProjectError) as exc:
+            self.project_message = str(exc).upper()[:42]
+
+    def duplicate_project(self):
+        project = self.selected_project()
+        if project is None:
+            return
+        try:
+            duplicate = self.project_manager.duplicate(project["id"])
+            self.refresh_projects(duplicate["id"])
+            self.project_message = "PROJECT DUPLICATED"
+        except (OSError, ProjectError) as exc:
+            self.project_message = str(exc).upper()[:42]
+
+    def export_project(self):
+        project = self.selected_project()
+        if project is None:
+            return
+        try:
+            directory = pathlib.Path.home() / "Music" / "Pocketcosm" / "Projects"
+            filename = "-".join(project["name"].lower().split()) + ".pcosm"
+            self.project_manager.export_project(project["id"], directory / filename)
+            self.project_message = f"EXPORTED · {filename}"[:42]
+        except (OSError, ProjectError) as exc:
+            self.project_message = str(exc).upper()[:42]
+
+    def import_project(self):
+        directory = pathlib.Path.home() / "Music" / "Pocketcosm" / "Projects"
+        archives = sorted(directory.glob("*.pcosm"), key=lambda path: path.stat().st_mtime,
+                          reverse=True) if directory.is_dir() else []
+        if not archives:
+            self.project_message = "NO .PCOSM FILES TO IMPORT"
+            return
+        try:
+            imported = self.project_manager.import_project(archives[0])
+            self.refresh_projects(imported["id"])
+            self.project_message = "LATEST PROJECT IMPORTED"
+        except (OSError, ProjectError) as exc:
+            self.project_message = str(exc).upper()[:42]
+
+    def delete_project(self):
+        project = self.selected_project()
+        if project is None:
+            return
+        try:
+            self.project_manager.delete(project["id"])
+            if self.current_project_id == project["id"]:
+                self.current_project_id = None
+            self.refresh_projects()
+            self.project_message = "PROJECT MOVED TO TRASH"
+        except (OSError, ProjectError) as exc:
+            self.project_message = str(exc).upper()[:42]
+
+    def finish_project_name(self):
+        mode = self.project_name_mode
+        name = self.project_name_text.strip()
+        self.project_name_mode = None
+        if not name:
+            self.project_message = "NAME CANNOT BE EMPTY"
+        elif mode == "new":
+            self.create_project(name)
+        elif mode == "rename":
+            self.rename_project(name)
 
     def recall_motion_preset(self, slot):
         replacement = MotionEngine()
@@ -1256,6 +1430,7 @@ class PocketcosmUI:
 
     def edit_layout(self):
         L = {}
+        L["tabs"] = [pygame.Rect(18, 61, 294, 34), pygame.Rect(328, 61, 294, 34)]
         flexes = [1.15] + [1.0] * 8 + [1.8, 1.8]
         total = sum(flexes)
         avail = 604 - 9 * (len(flexes) - 1)
@@ -1263,7 +1438,7 @@ class PocketcosmUI:
         L["presets"] = []
         for fl in flexes:
             w = round(avail * fl / total)
-            L["presets"].append(pygame.Rect(x, 88, w, 40))
+            L["presets"].append(pygame.Rect(x, 101, w, 34))
             x += w + 9
         colw = (604 - 18) // 2
         L["params"] = []
@@ -1274,6 +1449,29 @@ class PocketcosmUI:
         L["subdiv"] = pygame.Rect(196, 381, 104, 36)
         L["revstyle"] = pygame.Rect(308, 381, 104, 36)
         L["clk"] = pygame.Rect(420, 381, 100, 36)
+        return L
+
+    def project_layout(self):
+        L = {"tabs": [pygame.Rect(18, 61, 294, 34), pygame.Rect(328, 61, 294, 34)]}
+        L["rows"] = [pygame.Rect(18, 102 + i * 41, 604, 35) for i in range(5)]
+        aw = (604 - 12 * 3) // 4
+        L["actions"] = [
+            pygame.Rect(18 + col * (aw + 12), 315 + row * 54, aw, 45)
+            for row in range(2) for col in range(4)
+        ]
+        return L
+
+    def project_keyboard_layout(self):
+        L = {"field": pygame.Rect(18, 66, 604, 42)}
+        key_width = (604 - 8 * 9) // 10
+        L["keys"] = [
+            pygame.Rect(18 + col * (key_width + 8), 121 + row * 58, key_width, 48)
+            for row in range(3) for col in range(10)
+        ]
+        L["space"] = pygame.Rect(18, 302, 284, 52)
+        L["back"] = pygame.Rect(314, 302, 92, 52)
+        L["cancel"] = pygame.Rect(418, 302, 92, 52)
+        L["ok"] = pygame.Rect(522, 302, 100, 52)
         return L
 
     def levels_layout(self):
@@ -1496,7 +1694,15 @@ class PocketcosmUI:
 
     def edit_page(self):
         L = self.edit_layout()
-        self.text("PRESETS", (18, 64), "bold", 11, MUTED)
+        if self.project_name_mode is not None:
+            self.project_keyboard_page()
+            return
+        for index, rect in enumerate(L["tabs"]):
+            self.lamp(rect, (PURPLE, TEAL)[index], "on" if self.edit_view == index else "off",
+                      ("EFFECT PRESETS", "PROJECTS")[index], 13, radius=6)
+        if self.edit_view == 1:
+            self.project_page()
+            return
         bank = self.preset_bank
         slot = int(self.state["preset_slot"])
         self.text(f"#{slot + 1}  {PRESET_NAMES[slot % len(PRESET_NAMES)]}",
@@ -1519,6 +1725,62 @@ class PocketcosmUI:
         self.lamp(L["subdiv"], GOLD, "on", SUBDIVISIONS[self.subdiv][0], 15, radius=8, sublabel="SYNC")
         self.lamp(L["revstyle"], PURPLE, "on", REVERB_STYLES[self.revstyle][0], 14, radius=8, sublabel="VERB")
         self.lamp(L["clk"], BLUE, "on" if self.state["midiclock"] >= 0.5 else "off", "MIDI CLK", 13, radius=8)
+
+    def project_page(self):
+        L = self.project_layout()
+        for index, rect in enumerate(L["tabs"]):
+            self.lamp(rect, (PURPLE, TEAL)[index], "on" if self.edit_view == index else "off",
+                      ("EFFECT PRESETS", "PROJECTS")[index], 13, radius=6)
+        page_count = max(1, math.ceil(len(self.projects) / 4))
+        self.project_page_index %= page_count
+        visible = self.projects[self.project_page_index * 4:self.project_page_index * 4 + 4]
+        selected = self.selected_project()
+        for index, rect in enumerate(L["rows"][:4]):
+            if index >= len(visible):
+                self.lamp(rect, GREEN, "dead", "EMPTY", 12, radius=5)
+                continue
+            project = visible[index]
+            active = project["id"] == self.current_project_id
+            chosen = selected is not None and project["id"] == selected["id"]
+            sublabel = ("ACTIVE · " if active else "") + project.get("updated", "")[:10]
+            self.lamp(rect, TEAL, "on" if chosen else "off", project["name"], 13,
+                      radius=5, sublabel=sublabel)
+        self.lamp(L["rows"][4], BLUE, "on" if page_count > 1 else "dead",
+                  f"PAGE {self.project_page_index + 1} / {page_count}", 12, radius=5,
+                  sublabel=f"{len(self.projects)} PROJECTS · TAP TO ADVANCE")
+        confirm = time.monotonic() < self.project_delete_confirm_until
+        actions = (
+            (GREEN, "NEW", "NAME + CAPTURE"),
+            (TEAL, "LOAD", "RESTORE SESSION"),
+            (ORANGE, "SAVE", "UPDATE ACTIVE"),
+            (PURPLE, "RENAME", "TOUCH KEYBOARD"),
+            (BLUE, "DUPLICATE", "SAFE COPY"),
+            (GREEN, "EXPORT", ".PCOSM ARCHIVE"),
+            (TEAL, "IMPORT", "LATEST ARCHIVE"),
+            (RED, "CONFIRM" if confirm else "DELETE", "MOVE TO TRASH"),
+        )
+        for rect, (color, label, sublabel) in zip(L["actions"], actions):
+            self.lamp(rect, color, "on" if (confirm and label == "CONFIRM") else "off",
+                      label, 11, radius=6, sublabel=sublabel)
+        message = self.project_message or (
+            selected["name"] if selected is not None else "CREATE A PROJECT TO CAPTURE THIS SESSION"
+        )
+        self.text(message[:46], (320, 306), "mono", 10,
+                  RED if self.is_flash("project_error") else SECONDARY, "center")
+
+    def project_keyboard_page(self):
+        L = self.project_keyboard_layout()
+        self.text("NEW PROJECT NAME" if self.project_name_mode == "new" else "RENAME PROJECT",
+                  (18, 60), "bold", 11, MUTED)
+        self.led((self.project_name_text or "_")[-38:], L["field"].center, 15, "center")
+        characters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ1234"
+        for rect, character in zip(L["keys"], characters):
+            self.lamp(rect, TEAL if character.isalpha() else BLUE, "off", character,
+                      15, radius=6)
+        self.lamp(L["space"], PURPLE, "off", "SPACE", 14, radius=7)
+        self.lamp(L["back"], ORANGE, "off", "⌫", 20, radius=7)
+        self.lamp(L["cancel"], RED, "off", "CANCEL", 12, radius=7)
+        self.lamp(L["ok"], GREEN, "on", "OK", 15, radius=7)
 
     def levels_page(self):
         L = self.levels_layout()
@@ -1812,7 +2074,72 @@ class PocketcosmUI:
                     return
 
         elif self.page == 2:
+            if self.project_name_mode is not None:
+                L = self.project_keyboard_layout()
+                characters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ1234"
+                for rect, character in zip(L["keys"], characters):
+                    if rect.collidepoint(pos) and len(self.project_name_text) < 48:
+                        self.project_name_text += character
+                        return
+                if L["space"].collidepoint(pos) and self.project_name_text:
+                    if len(self.project_name_text) < 48 and not self.project_name_text.endswith(" "):
+                        self.project_name_text += " "
+                elif L["back"].collidepoint(pos):
+                    self.project_name_text = self.project_name_text[:-1]
+                elif L["cancel"].collidepoint(pos):
+                    self.project_name_mode = None
+                elif L["ok"].collidepoint(pos):
+                    self.finish_project_name()
+                return
             L = self.edit_layout()
+            for index, rect in enumerate(L["tabs"]):
+                if rect.collidepoint(pos):
+                    self.edit_view = index
+                    return
+            if self.edit_view == 1:
+                project_layout = self.project_layout()
+                visible = self.projects[self.project_page_index * 4:self.project_page_index * 4 + 4]
+                for index, rect in enumerate(project_layout["rows"][:4]):
+                    if rect.collidepoint(pos) and index < len(visible):
+                        project_id = visible[index]["id"]
+                        self.project_index = next(
+                            i for i, project in enumerate(self.projects)
+                            if project["id"] == project_id
+                        )
+                        self.project_message = ""
+                        return
+                if project_layout["rows"][4].collidepoint(pos):
+                    page_count = max(1, math.ceil(len(self.projects) / 4))
+                    self.project_page_index = (self.project_page_index + 1) % page_count
+                    return
+                for index, rect in enumerate(project_layout["actions"]):
+                    if not rect.collidepoint(pos):
+                        continue
+                    if index == 0:
+                        self.project_name_mode = "new"
+                        self.project_name_text = time.strftime("PROJECT %Y%m%d %H%M")
+                    elif index == 1:
+                        self.load_project()
+                    elif index == 2:
+                        self.save_project()
+                    elif index == 3 and self.selected_project() is not None:
+                        self.project_name_mode = "rename"
+                        self.project_name_text = self.selected_project()["name"]
+                    elif index == 4:
+                        self.duplicate_project()
+                    elif index == 5:
+                        self.export_project()
+                    elif index == 6:
+                        self.import_project()
+                    elif index == 7:
+                        if time.monotonic() < self.project_delete_confirm_until:
+                            self.delete_project()
+                            self.project_delete_confirm_until = 0.0
+                        else:
+                            self.project_delete_confirm_until = time.monotonic() + 3.0
+                            self.project_message = "TAP DELETE AGAIN TO CONFIRM"
+                    return
+                return
             for i, r in enumerate(L["presets"]):
                 if not r.collidepoint(pos):
                     continue
@@ -1967,6 +2294,21 @@ class PocketcosmUI:
         self.clear_progress = 0.0
 
     def keydown(self, key):
+        if self.project_name_mode is not None:
+            if key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+                self.finish_project_name()
+            elif key == pygame.K_ESCAPE:
+                self.project_name_mode = None
+            elif key == pygame.K_BACKSPACE:
+                self.project_name_text = self.project_name_text[:-1]
+            elif key == pygame.K_SPACE and self.project_name_text:
+                if len(self.project_name_text) < 48 and not self.project_name_text.endswith(" "):
+                    self.project_name_text += " "
+            else:
+                character = pygame.key.name(key).upper()
+                if len(character) == 1 and character.isalnum() and len(self.project_name_text) < 48:
+                    self.project_name_text += character
+            return
         if key == pygame.K_F10:
             self.running = False
         elif key == pygame.K_ESCAPE:
@@ -2073,6 +2415,16 @@ class PocketcosmUI:
                 if source == 2:
                     self.set_value("loop_mute", 1.0)
                 self.pending_layer_print = None
+        if self.pending_project_audio is not None:
+            deadline, operation, path = self.pending_project_audio
+            if now >= deadline:
+                self.pending_project_audio = None
+                path_text = str(path)
+                if (path_text.isascii() and not any(ch.isspace() for ch in path_text)
+                        and ";" not in path_text and "," not in path_text):
+                    self.send(f"action {operation} symbol {path_text}")
+                else:
+                    self.project_message = "PROJECT PATH CANNOT CONTAIN SPACES"
         if now - self.last_sync > 2.0:
             self.sync()
         if self.state.get("output_recording", 0) >= 0.5:

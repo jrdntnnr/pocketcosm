@@ -96,6 +96,10 @@ Interface:
   bar length, and direct-monitor choices. The selected slot's performance name
   is shown above the bank so its intended character is visible rather than
   represented by a number alone.
+- Edit / Projects: named sessions capture the current control state, tempo,
+  motion, preset companion files, all preset-loop assets, and both active loop
+  layers. The touchscreen browser supports New, Load, Save, Rename, Duplicate,
+  Export, Import, and two-tap Delete-to-trash without rewriting `presets.txt`.
 - Motion: three touch views for assignable modulation ROUTES, recorded XY
   GESTURES, and A/B SCENES. Four routes can use either tempo-synced LFO,
   input-envelope following, or random sample-and-hold to move Shape, Activity,
@@ -268,6 +272,19 @@ Performance motion:
   playback state beside the selected preset in `motion-presets.json`. LOAD and
   preset recall restore the companion state without changing the established
   30-value `presets.txt` format.
+
+Projects:
+
+- Open EDIT and tap PROJECTS. NEW and RENAME use the built-in touch keyboard;
+  LOAD restores the selected session and SAVE updates it.
+- Each project is a portable directory under `/home/pi/pocketcosm/projects/`
+  with versioned JSON, relative asset paths, companion files, preset loops,
+  and `audio/layer-a.wav` plus `audio/layer-b.wav` for the current live layers.
+- EXPORT writes a `.pcosm` archive to `~/Music/Pocketcosm/Projects/`; IMPORT
+  safely loads the newest archive in that directory and rejects path traversal.
+- DELETE requires a second tap and moves the project into recoverable `.trash`
+  storage. Missing active-layer audio is treated as an empty layer; corrupt
+  projects are excluded from the browser instead of partially loading.
 
 MIDI:
 

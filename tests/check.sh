@@ -14,7 +14,7 @@ bash -n build-dsp.sh launch-pocketcosm.sh restore-desktop-audio.sh \
   tests/rendered-micro-variations.sh tests/rendered-granule-variations.sh \
   tests/rendered-glitch-variations.sh tests/rendered-multidelay-variations.sh \
   tests/output-recording.sh tests/event-engine.sh tests/rendered-layers.sh \
-  tests/layer2-undo.sh
+  tests/layer2-undo.sh tests/project-persistence.sh
 python3 -m py_compile pocketcosm-ui.py
 python3 -m py_compile tests/audio_metrics.py
 python3 -m py_compile tests/preset_loudness.py
@@ -25,6 +25,9 @@ python3 -m py_compile pocketcosm_motion.py
 python3 -m py_compile tests/motion.py
 python3 -m py_compile pocketcosm_layers.py
 python3 -m py_compile tests/layers.py
+python3 -m py_compile pocketcosm_projects.py
+python3 -m py_compile tests/projects.py
+python3 -m py_compile tests/project-ui.py
 git diff --check
 test "$(wc -l < presets.txt)" -eq 16
 awk 'NF != 30 { exit 1 }' presets.txt
@@ -45,6 +48,9 @@ tests/preset_values.py
 tests/bank_mapping.py
 tests/motion.py
 tests/layers.py
+tests/projects.py
+tests/project-persistence.sh
+tests/project-ui.py
 tests/cloud-events.sh
 tests/transitions.sh
 tests/rendered-ambience.sh

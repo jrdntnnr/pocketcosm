@@ -273,13 +273,13 @@ direct-loop, and true-bypass controls.
 - [x] Render and assert source selection, layer isolation, crossfade, stereo,
   undo, persistence, and bounded print duration
 
-### Phase 13: named sessions and projects
+### Phase 13: named sessions and projects (complete)
 
-- [ ] Create, rename, duplicate, load, and delete named projects by touch
-- [ ] Store preset companions, both loop layers, tempo, performance motion,
+- [x] Create, rename, duplicate, load, and delete named projects by touch
+- [x] Store preset companions, both loop layers, tempo, performance motion,
   gain staging, and MIDI assignments within each project
-- [ ] Keep paths portable and validate missing, partial, and corrupt projects
-- [ ] Provide safe import/export archives without rewriting live factory presets
+- [x] Keep paths portable and validate missing, partial, and corrupt projects
+- [x] Provide safe import/export archives without rewriting live factory presets
 
 ### Phase 14: autosave and crash recovery
 
