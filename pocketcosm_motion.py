@@ -1,0 +1,435 @@
+#!/usr/bin/env python3
+"""Control-rate performance motion for Pocketcosm.
+
+The audio engine keeps ownership of its stable preset values.  This module
+layers tempo LFOs, envelope following, random sample-and-hold, recorded XY
+gestures, expression control, and A/B scene interpolation over those values.
+It deliberately has no pygame or Pure Data dependency so its behavior can be
+tested headlessly.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import os
+import pathlib
+import random
+
+
+PARAM_KEYS = (
+    "grain", "delay", "bpm", "pitch", "pitchmix", "texture",
+    "density", "onset", "tone", "feedback", "space", "mix",
+)
+
+PARAM_SPECS = {
+    "grain": (40.0, 1000.0, "log"),
+    "delay": (20.0, 1800.0, "log"),
+    "bpm": (40.0, 200.0, "lin"),
+    "pitch": (-24.0, 24.0, "lin"),
+    "pitchmix": (0.0, 1.0, "lin"),
+    "texture": (0.0, 1.0, "lin"),
+    "density": (0.0, 1.0, "lin"),
+    "onset": (0.0, 1.0, "lin"),
+    "tone": (50.0, 120.0, "lin"),
+    "feedback": (0.0, 0.97, "lin"),
+    "space": (0.0, 1.0, "lin"),
+    "mix": (0.0, 1.0, "lin"),
+}
+
+ROUTE_SOURCES = ("OFF", "LFO 1", "LFO 2", "ENVELOPE", "RANDOM")
+ROUTE_TARGETS = (
+    "SHAPE", "ACTIVITY", "REPEATS", "PITCH", "FEEDBACK",
+    "MIX", "SPACE", "TONE", "GRAIN", "MEMORY",
+)
+LFO_DIVISIONS = (
+    ("4 BAR", 1.0 / 16.0),
+    ("2 BAR", 1.0 / 8.0),
+    ("1 BAR", 1.0 / 4.0),
+    ("1/2", 1.0 / 2.0),
+    ("1/4", 1.0),
+    ("1/8", 2.0),
+    ("1/16", 4.0),
+)
+RANDOM_DIVISIONS = (
+    ("1 BAR", 4.0), ("1/2", 2.0), ("1/4", 1.0),
+    ("1/8", 0.5), ("1/16", 0.25),
+)
+EXPRESSION_TARGETS = ("OFF", "MORPH") + ROUTE_TARGETS
+
+
+def clamp(value, low=0.0, high=1.0):
+    return max(low, min(high, float(value)))
+
+
+def normalized(key, value):
+    low, high, curve = PARAM_SPECS[key]
+    value = clamp(value, low, high)
+    if curve == "log":
+        return math.log(value / low) / math.log(high / low)
+    return (value - low) / (high - low)
+
+
+def denormalized(key, amount):
+    low, high, curve = PARAM_SPECS[key]
+    amount = clamp(amount)
+    if curve == "log":
+        return low * ((high / low) ** amount)
+    return low + amount * (high - low)
+
+
+def interpolate_values(left, right, amount):
+    """Interpolate parameter dictionaries in perceptually useful domains."""
+    amount = clamp(amount)
+    result = {}
+    for key in PARAM_KEYS:
+        a = normalized(key, left.get(key, denormalized(key, 0.5)))
+        b = normalized(key, right.get(key, denormalized(key, 0.5)))
+        result[key] = denormalized(key, a + (b - a) * amount)
+    return result
+
+
+class MotionEngine:
+    """Mutable, serializable performance-motion state."""
+
+    VERSION = 1
+
+    def __init__(self):
+        self.routes = [
+            {"source": 1, "target": 0, "depth": 0.0},
+            {"source": 3, "target": 1, "depth": 0.0},
+            {"source": 2, "target": 6, "depth": 0.0},
+            {"source": 4, "target": 2, "depth": 0.0},
+        ]
+        self.lfo_divisions = [2, 3]
+        self.random_division = 2
+        self.expression_target = 0
+        self.expression_value = 0.0
+        self.expression_seen = False
+        self.scenes = {"A": None, "B": None}
+        self.morph = 0.0
+        self.gesture = []
+        self.gesture_duration = 0.0
+        self.gesture_playing = False
+        self.gesture_recording = False
+        self.gesture_started = 0.0
+        self.gesture_armed = False
+        self._phase_origin = None
+        self._random_step = None
+        self._random_value = 0.0
+        self._envelope = 0.0
+        self._smoothed = {}
+        self._last_tick = None
+        self._last_discrete_scene = None
+
+    @property
+    def active(self):
+        routes_active = any(
+            route["source"] and abs(route["depth"]) >= 0.005
+            for route in self.routes
+        )
+        scene_active = self.scenes["A"] is not None and self.scenes["B"] is not None
+        expression_active = self.expression_seen and self.expression_target != 0
+        return routes_active or self.gesture_playing or scene_active or expression_active
+
+    def cycle_route_source(self, index):
+        route = self.routes[index]
+        route["source"] = (int(route["source"]) + 1) % len(ROUTE_SOURCES)
+
+    def cycle_route_target(self, index):
+        route = self.routes[index]
+        route["target"] = (int(route["target"]) + 1) % len(ROUTE_TARGETS)
+
+    def set_route_depth(self, index, depth):
+        self.routes[index]["depth"] = clamp(depth, -1.0, 1.0)
+
+    def cycle_lfo_division(self, index):
+        self.lfo_divisions[index] = (
+            int(self.lfo_divisions[index]) + 1
+        ) % len(LFO_DIVISIONS)
+
+    def cycle_random_division(self):
+        self.random_division = (
+            int(self.random_division) + 1
+        ) % len(RANDOM_DIVISIONS)
+
+    def cycle_expression_target(self):
+        self.expression_target = (
+            int(self.expression_target) + 1
+        ) % len(EXPRESSION_TARGETS)
+
+    def set_expression(self, value):
+        self.expression_value = clamp(value)
+        self.expression_seen = True
+
+    def capture_scene(self, name, state):
+        name = "B" if name == "B" else "A"
+        scene = {key: float(state[key]) for key in PARAM_KEYS}
+        for key in ("mode", "variant", "effect_variation", "subdivision", "reverb_style"):
+            if key in state:
+                scene[key] = float(state[key])
+        self.scenes[name] = scene
+
+    def scene_base(self, fallback):
+        left, right = self.scenes["A"], self.scenes["B"]
+        if left is None or right is None:
+            return {key: float(fallback[key]) for key in PARAM_KEYS}
+        amount = self.expression_value if (
+            self.expression_seen and EXPRESSION_TARGETS[self.expression_target] == "MORPH"
+        ) else self.morph
+        return interpolate_values(left, right, amount)
+
+    def discrete_scene(self):
+        left, right = self.scenes["A"], self.scenes["B"]
+        if left is None or right is None:
+            return None
+        amount = self.expression_value if (
+            self.expression_seen and EXPRESSION_TARGETS[self.expression_target] == "MORPH"
+        ) else self.morph
+        scene = right if amount >= 0.5 else left
+        return {
+            key: scene[key]
+            for key in ("mode", "variant", "effect_variation", "subdivision", "reverb_style")
+            if key in scene
+        }
+
+    def arm_gesture(self):
+        self.gesture_armed = True
+
+    def start_gesture(self, now, x, y):
+        self.gesture = [(0.0, clamp(x), clamp(y))]
+        self.gesture_started = float(now)
+        self.gesture_duration = 0.0
+        self.gesture_recording = True
+        self.gesture_playing = False
+        self.gesture_armed = False
+
+    def append_gesture(self, now, x, y):
+        if not self.gesture_recording:
+            return
+        elapsed = clamp(float(now) - self.gesture_started, 0.0, 16.0)
+        if not self.gesture or elapsed - self.gesture[-1][0] >= 0.025:
+            self.gesture.append((elapsed, clamp(x), clamp(y)))
+
+    def stop_gesture(self, now):
+        if not self.gesture_recording:
+            return
+        self.append_gesture(now, self.gesture[-1][1], self.gesture[-1][2])
+        self.gesture_recording = False
+        self.gesture_duration = max(0.1, min(16.0, float(now) - self.gesture_started))
+        self.gesture_playing = len(self.gesture) >= 2
+        self._phase_origin = float(now)
+
+    def clear_gesture(self):
+        self.gesture = []
+        self.gesture_duration = 0.0
+        self.gesture_playing = False
+        self.gesture_recording = False
+        self.gesture_armed = False
+
+    def gesture_value(self, now):
+        if not self.gesture:
+            return None
+        if self.gesture_recording:
+            return self.gesture[-1][1], self.gesture[-1][2]
+        if not self.gesture_playing or self.gesture_duration <= 0:
+            return None
+        origin = self._phase_origin if self._phase_origin is not None else float(now)
+        position = (float(now) - origin) % self.gesture_duration
+        previous = self.gesture[0]
+        for current in self.gesture[1:]:
+            if position <= current[0]:
+                span = max(1e-6, current[0] - previous[0])
+                amount = (position - previous[0]) / span
+                return (
+                    previous[1] + (current[1] - previous[1]) * amount,
+                    previous[2] + (current[2] - previous[2]) * amount,
+                )
+            previous = current
+        first = self.gesture[0]
+        span = max(1e-6, self.gesture_duration - previous[0])
+        amount = (position - previous[0]) / span
+        return (
+            previous[1] + (first[1] - previous[1]) * amount,
+            previous[2] + (first[2] - previous[2]) * amount,
+        )
+
+    def _sources(self, now, bpm, input_db):
+        now = float(now)
+        bpm = clamp(bpm, 40.0, 200.0)
+        origin = self._phase_origin if self._phase_origin is not None else now
+        beats = (now - origin) * bpm / 60.0
+        lfo1_rate = LFO_DIVISIONS[self.lfo_divisions[0]][1]
+        lfo2_rate = LFO_DIVISIONS[self.lfo_divisions[1]][1]
+        lfo1 = math.sin(2.0 * math.pi * beats * lfo1_rate)
+        phase2 = (beats * lfo2_rate) % 1.0
+        lfo2 = 1.0 - 4.0 * abs(phase2 - 0.5)
+
+        target_env = clamp((float(input_db) + 48.0) / 42.0)
+        coefficient = 0.42 if target_env > self._envelope else 0.08
+        self._envelope += (target_env - self._envelope) * coefficient
+
+        random_beats = RANDOM_DIVISIONS[self.random_division][1]
+        random_step = math.floor(beats / max(0.001, random_beats))
+        if random_step != self._random_step:
+            self._random_step = random_step
+            # Stable within a step, independent from global random consumers.
+            self._random_value = random.Random(random_step + 113).uniform(-1.0, 1.0)
+        return (0.0, lfo1, lfo2, self._envelope, self._random_value)
+
+    @staticmethod
+    def _xy_axis(values, axis, amount):
+        for key, low, high, curve in axis[1:]:
+            amount = clamp(amount)
+            if curve == "log":
+                value = low * ((high / low) ** amount)
+            else:
+                value = low + (high - low) * amount
+            values[key] = value
+
+    @staticmethod
+    def _axis_amount(values, axis):
+        key, low, high, curve = axis[1]
+        value = clamp(values.get(key, low), min(low, high), max(low, high))
+        if curve == "log":
+            return math.log(value / low) / math.log(high / low)
+        return (value - low) / (high - low)
+
+    def _apply_target(self, values, target, delta, xy_specs):
+        if target in ("SHAPE", "ACTIVITY"):
+            axis = xy_specs[0 if target == "SHAPE" else 1]
+            amount = self._axis_amount(values, axis) + delta * 0.5
+            self._xy_axis(values, axis, clamp(amount))
+            return
+        key = {
+            "REPEATS": "feedback", "PITCH": "pitch", "FEEDBACK": "feedback",
+            "MIX": "mix", "SPACE": "space", "TONE": "tone",
+            "GRAIN": "grain", "MEMORY": "delay",
+        }[target]
+        values[key] = denormalized(key, normalized(key, values[key]) + delta * 0.5)
+
+    def tick(self, now, base, bpm, input_db, xy_specs):
+        """Return smoothed effective parameters for the current control frame."""
+        now = float(now)
+        if self._phase_origin is None:
+            self._phase_origin = now
+        values = self.scene_base(base)
+        gesture = self.gesture_value(now)
+        if gesture is not None:
+            self._xy_axis(values, xy_specs[0], gesture[0])
+            self._xy_axis(values, xy_specs[1], gesture[1])
+
+        sources = self._sources(now, bpm, input_db)
+        for route in self.routes:
+            source = int(route["source"]) % len(ROUTE_SOURCES)
+            if source == 0:
+                continue
+            target = ROUTE_TARGETS[int(route["target"]) % len(ROUTE_TARGETS)]
+            self._apply_target(values, target, sources[source] * float(route["depth"]), xy_specs)
+
+        expression_name = EXPRESSION_TARGETS[self.expression_target]
+        if self.expression_seen and expression_name not in ("OFF", "MORPH"):
+            self._apply_target(values, expression_name, self.expression_value * 2.0 - 1.0, xy_specs)
+
+        dt = 0.05 if self._last_tick is None else clamp(now - self._last_tick, 0.001, 0.25)
+        self._last_tick = now
+        alpha = 1.0 - math.exp(-dt / 0.075)
+        result = {}
+        for key, target in values.items():
+            current = self._smoothed.get(key, float(base.get(key, target)))
+            current += (float(target) - current) * alpha
+            if key in ("pitch", "tone"):
+                current = round(current, 3)
+            self._smoothed[key] = current
+            result[key] = current
+        return result
+
+    def reset_smoothing(self):
+        self._smoothed = {}
+        self._last_tick = None
+
+    def to_dict(self):
+        return {
+            "version": self.VERSION,
+            "routes": self.routes,
+            "lfo_divisions": self.lfo_divisions,
+            "random_division": self.random_division,
+            "expression_target": self.expression_target,
+            "scenes": self.scenes,
+            "morph": self.morph,
+            "gesture": self.gesture,
+            "gesture_duration": self.gesture_duration,
+            "gesture_playing": self.gesture_playing,
+        }
+
+    def load_dict(self, data):
+        if not isinstance(data, dict) or int(data.get("version", 0)) != self.VERSION:
+            return False
+        routes = data.get("routes", [])
+        if len(routes) == 4:
+            clean = []
+            for route in routes:
+                clean.append({
+                    "source": max(0, min(len(ROUTE_SOURCES) - 1, int(route.get("source", 0)))),
+                    "target": max(0, min(len(ROUTE_TARGETS) - 1, int(route.get("target", 0)))),
+                    "depth": clamp(route.get("depth", 0.0), -1.0, 1.0),
+                })
+            self.routes = clean
+        divisions = data.get("lfo_divisions", self.lfo_divisions)
+        if isinstance(divisions, list) and len(divisions) == 2:
+            self.lfo_divisions = [
+                max(0, min(len(LFO_DIVISIONS) - 1, int(value)))
+                for value in divisions
+            ]
+        self.random_division = max(
+            0, min(len(RANDOM_DIVISIONS) - 1, int(data.get("random_division", 2)))
+        )
+        self.expression_target = max(
+            0, min(len(EXPRESSION_TARGETS) - 1, int(data.get("expression_target", 0)))
+        )
+        scenes = data.get("scenes", {})
+        if isinstance(scenes, dict):
+            self.scenes = {"A": scenes.get("A"), "B": scenes.get("B")}
+        self.morph = clamp(data.get("morph", 0.0))
+        gesture = data.get("gesture", [])
+        self.gesture = [
+            (clamp(point[0], 0.0, 16.0), clamp(point[1]), clamp(point[2]))
+            for point in gesture
+            if isinstance(point, (list, tuple)) and len(point) == 3
+        ][:641]
+        self.gesture_duration = clamp(data.get("gesture_duration", 0.0), 0.0, 16.0)
+        self.gesture_playing = bool(data.get("gesture_playing", False) and len(self.gesture) >= 2)
+        self.gesture_recording = False
+        self.gesture_armed = False
+        self._phase_origin = None
+        self.reset_smoothing()
+        return True
+
+
+class MotionPresetStore:
+    """Atomic companion storage for the 16 existing Pd preset slots."""
+
+    def __init__(self, path):
+        self.path = pathlib.Path(path)
+        self.slots = {}
+        self.load()
+
+    def load(self):
+        try:
+            data = json.loads(self.path.read_text())
+        except (OSError, ValueError, TypeError):
+            self.slots = {}
+            return
+        slots = data.get("slots", {}) if isinstance(data, dict) else {}
+        self.slots = slots if isinstance(slots, dict) else {}
+
+    def save_slot(self, slot, engine):
+        self.slots[str(max(0, min(15, int(slot))))] = engine.to_dict()
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = self.path.with_suffix(self.path.suffix + ".tmp")
+        temporary.write_text(json.dumps({"version": 1, "slots": self.slots}, indent=2) + "\n")
+        os.replace(temporary, self.path)
+
+    def load_slot(self, slot, engine):
+        data = self.slots.get(str(max(0, min(15, int(slot)))))
+        return engine.load_dict(data) if data is not None else False

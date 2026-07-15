@@ -59,6 +59,8 @@ tests over feature-count comparisons.
   effects while retaining compatibility with all existing engine presets
 - Validated 60, 40, and 20 ms hardware starts with the USB interface and
   retained 40 ms as the production buffer for additional long-session margin
+- Added four-route performance modulation, looping XY gestures, A/B scene
+  morphing, CC11 expression assignment, and companion preset persistence
 
 ## Next hardware session
 
@@ -233,7 +235,7 @@ direct-loop, and true-bypass controls.
 - [x] Use Pure Data's buffered WAV writer and report creation/free-space errors
 - [x] Add exact-bus, 24-bit format, channel separation, and sustained-write tests
 
-### Phase 10: hardware listening and validation (next)
+### Phase 10: hardware listening and validation (deferred)
 
 - [ ] Confirm stable stereo USB capture and PocketTerm speaker/headphone playback
 - [ ] Calibrate input trim, output trim, and system volume from representative sources
@@ -243,5 +245,18 @@ direct-loop, and true-bypass controls.
 - [ ] Measure physical round-trip latency at the production 40 ms buffer
 - [ ] Perform an hours-long USB-input/output clock-drift and recording soak
 - [ ] Document the validated interface, sample rate, levels, latency, and known limits
+
+### Phase 11: performance automation and modulation (complete)
+
+- [x] Add four assignable modulation routes with positive or inverted depth
+- [x] Add two tempo-synced LFOs, envelope following, and synced random hold
+- [x] Target Shape, Activity, Repeats, pitch, feedback, mix, space, tone, grain,
+  and memory while retaining bounded parameter ranges
+- [x] Record, interpolate, and loop up to 16 seconds of XY-pad movement
+- [x] Add A/B capture and continuous scene morphing with click-safe algorithm handoff
+- [x] Route MIDI CC11 expression to morph or any available motion destination
+- [x] Store routes, clocks, scenes, gestures, and expression assignments with
+  each preset in a backward-compatible companion file
+- [x] Add headless route, gesture, scene, persistence, and touch-layout tests
 
 No parity percentage should be published without controlled listening tests.

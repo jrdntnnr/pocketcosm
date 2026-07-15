@@ -164,6 +164,7 @@
 #X obj 20 515 s pc-event-direction-mode;
 #X obj 180 515 s pc-event-direction-mode-r;
 #X obj 1240 810 pt-ui-send event_direction pc-event-direction-mode;
+#X obj 1240 835 pt-ui-send expression pc-expression;
 #X connect 0 0 1 0;
 #X connect 1 0 2 0;
 #X connect 1 1 66 0;

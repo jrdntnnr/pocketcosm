@@ -7,5 +7,7 @@ backups/
 config.env
 build/
 loops/*.wav
+motion-presets.json
+motion-presets.json.tmp
 *~
 .DS_Store

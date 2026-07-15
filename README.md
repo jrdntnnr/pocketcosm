@@ -94,8 +94,12 @@ Interface:
   bar length, and direct-monitor choices. The selected slot's performance name
   is shown above the bank so its intended character is visible rather than
   represented by a number alone.
-- Mod: independent base pitch, shifted-voice blend, LFO depth, and LFO rate,
-  with OFF, SUBTLE, and WIDE shortcuts
+- Motion: three touch views for assignable modulation ROUTES, recorded XY
+  GESTURES, and A/B SCENES. Four routes can use either tempo-synced LFO,
+  input-envelope following, or random sample-and-hold to move Shape, Activity,
+  Repeats, pitch, feedback, mix, space, tone, grain, or memory. Gesture paths
+  loop automatically, while scenes continuously morph controls and use the
+  click-safe transition envelope when their effect algorithms differ.
 - Levels: true-stereo H1n input/output meters with peak hold, H1n input gain,
   post-effect output trim, final system volume, independent SOURCE/LOOP
   monitor mutes, master mute, and unity reset. Tap the meter panel to reset
@@ -236,6 +240,26 @@ Output recording:
 - Recording refuses to start below 64 MiB free and stops below 32 MiB, if the
   storage disappears, or if Pure Data fails to create the file
 
+Performance motion:
+
+- ROUTES provides four independent source/destination/depth assignments. Tap a
+  source or destination to cycle it, drag DEPTH left for inverted movement or
+  right for positive movement, and tap the three clock buttons to change LFO
+  and random divisions.
+- On GESTURE, tap ARM RECORD and draw either on its large pad or return to the
+  Perform XY pad. Lifting the finger closes and immediately loops up to 16
+  seconds of interpolated Shape/Activity movement. PLAY pauses or resumes it;
+  RESTART resets its phase.
+- On SCENES, set up a sound and CAPTURE A, set up a second sound and CAPTURE B,
+  then drag SCENE MORPH. Parameters interpolate continuously; differing effect
+  algorithms switch at the center through the existing safety transition.
+- Tap EXPRESSION to cycle CC11 assignment between OFF, scene MORPH, and every
+  modulation destination.
+- SAVE stores routes, clocks, scenes, gesture data, expression assignment, and
+  playback state beside the selected preset in `motion-presets.json`. LOAD and
+  preset recall restore the companion state without changing the established
+  30-value `presets.txt` format.
+
 MIDI:
 
 - MIDI clock sets tempo
@@ -243,6 +267,7 @@ MIDI:
 - Program changes 4-7 recall presets
 - CC 1 mix, 2 feedback, 3 grain, 4 space, 5 tone, 6 density,
   7 pitch, 8 pitch mix
+- CC 11 controls the selected Motion-page expression destination
 - Notes 36-40 control record, play, freeze, overdub, and undo
 - Incoming MIDI is echoed to the MIDI output (Thru)
 

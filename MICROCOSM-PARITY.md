@@ -44,6 +44,10 @@ phrase looper while replacing the weakest home-grown processing:
 - All 11 canonical effects now have exact UI identities. Older CHOP, PING,
   ARP-direction, and Reverse presets retain their separate DSP and loop data but
   are visibly marked as legacy rather than aliased to a canonical effect.
+- A separate performance-motion layer now combines four assignable routes,
+  tempo LFOs, envelope following, random hold, looping XY gestures, A/B scene
+  morphing, and assignable CC11 expression control. Motion data follows each
+  preset without changing the legacy preset format.
 
 ## Still to validate or improve
 

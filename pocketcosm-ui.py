@@ -15,6 +15,7 @@ import os
 import pathlib
 import shutil
 import socket
+import sys
 import time
 
 os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
@@ -24,12 +25,27 @@ os.environ.setdefault("SDL_VIDEODRIVER", "x11")
 
 import pygame
 
+PROJECT_DIR = os.path.dirname(os.path.abspath(__file__))
+if PROJECT_DIR not in sys.path:
+    sys.path.insert(0, PROJECT_DIR)
+
+from pocketcosm_motion import (
+    EXPRESSION_TARGETS,
+    LFO_DIVISIONS,
+    RANDOM_DIVISIONS,
+    ROUTE_SOURCES,
+    ROUTE_TARGETS,
+    MotionEngine,
+    MotionPresetStore,
+)
+
 
 WIDTH, HEIGHT = 640, 480
 PD_HOST, PD_PORT = "127.0.0.1", 9001
 UI_PORT = 9002
-FONT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts")
+FONT_DIR = os.path.join(PROJECT_DIR, "fonts")
 DEFAULT_RECORDING_DIR = pathlib.Path.home() / "Music" / "Pocketcosm"
+DEFAULT_MOTION_PRESET_PATH = pathlib.Path(__file__).with_name("motion-presets.json")
 MIN_RECORD_START_FREE = 64 * 1024 * 1024
 MIN_RECORD_CONTINUE_FREE = 32 * 1024 * 1024
 
@@ -408,7 +424,7 @@ DEFAULTS = {
     "inmeter_l": -100.0, "inmeter_r": -100.0,
     "outmeter_l": -100.0, "outmeter_r": -100.0, "clip": 0.0,
     "output_recording": 0.0, "output_record_seconds": 0.0,
-    "output_record_error": 0.0,
+    "output_record_error": 0.0, "expression": 0.0,
 }
 
 
@@ -481,6 +497,16 @@ class PocketcosmUI:
         self.output_record_started = None
         self.record_error_text = ""
         self.last_record_storage_check = 0.0
+        self.motion = MotionEngine()
+        self.motion_view = 0
+        self.motion_base = {key: self.state[key] for key in PARAM_KEYS}
+        self.motion_sent = {}
+        self.motion_was_active = False
+        self.motion_discrete = None
+        self.pending_motion_recall = None
+        self.motion_store = MotionPresetStore(
+            os.environ.get("POCKETCOSM_MOTION_PRESETS", DEFAULT_MOTION_PRESET_PATH)
+        )
 
         self.tx = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.rx = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -592,6 +618,8 @@ class PocketcosmUI:
 
     def set_value(self, key, value):
         value = float(value)
+        if key in PARAM_KEYS:
+            self.motion_base[key] = value
         self.state[key] = value
         self.send(f"set {key} {value:.6g}")
         self.previous[key] = value
@@ -651,6 +679,85 @@ class PocketcosmUI:
         direction = (round(self.state.get("event_direction", 0)) + 1) % len(EVENT_DIRECTIONS)
         self.set_value("event_direction", direction)
 
+    def motion_snapshot(self):
+        snapshot = dict(self.state)
+        snapshot.update(self.motion_base)
+        return snapshot
+
+    def save_motion_preset(self):
+        try:
+            self.motion_store.save_slot(int(self.state["preset_slot"]), self.motion)
+        except OSError:
+            self.flash("motion_error")
+
+    def recall_motion_preset(self, slot):
+        replacement = MotionEngine()
+        self.motion_store.load_slot(slot, replacement)
+        self.motion = replacement
+        self.motion_sent = {}
+        self.motion_discrete = None
+        self.motion_was_active = False
+        self.motion_base = {key: self.state[key] for key in PARAM_KEYS}
+
+    def capture_motion_scene(self, name):
+        self.motion.capture_scene(name, self.motion_snapshot())
+        self.flash(f"scene_{name.lower()}")
+
+    def apply_xy_amounts(self, xa, ya):
+        mode = int(self.state["mode"]) % len(XY_SPECS)
+        xs, ys = XY_SPECS[mode]
+        for axis, amount in ((xs, xa), (ys, ya)):
+            for key, low, high, curve in axis[1:]:
+                value = self.denormalized(low, high, amount, curve)
+                if key in ("bpm", "pitch", "tone"):
+                    value = round(value)
+                self.set_value(key, value)
+
+    def update_motion(self, now):
+        if self.pending_motion_recall is not None:
+            slot, deadline = self.pending_motion_recall
+            if now >= deadline:
+                self.pending_motion_recall = None
+                self.recall_motion_preset(slot)
+
+        active = self.motion.active
+        if not active:
+            if self.motion_was_active:
+                for key, value in self.motion_base.items():
+                    self.state[key] = value
+                    self.send(f"set {key} {value:.6g}")
+                self.motion.reset_smoothing()
+                self.motion_sent = {}
+            self.motion_was_active = False
+            return
+
+        discrete = self.motion.discrete_scene()
+        signature = tuple(sorted(discrete.items())) if discrete else None
+        if signature != self.motion_discrete:
+            if discrete:
+                self.action("transition")
+                for key in ("mode", "variant", "effect_variation", "subdivision", "reverb_style"):
+                    if key in discrete:
+                        self.set_value(key, discrete[key])
+            self.motion_discrete = signature
+
+        mode = int(self.state["mode"]) % len(XY_SPECS)
+        effective = self.motion.tick(
+            now,
+            self.motion_base,
+            self.motion_base.get("bpm", self.state["bpm"]),
+            max(self.state.get("inmeter_l", -100), self.state.get("inmeter_r", -100)),
+            XY_SPECS[mode],
+        )
+        for key, value in effective.items():
+            previous = self.motion_sent.get(key)
+            tolerance = 0.02 if key in ("grain", "delay", "bpm", "tone") else 0.0005
+            self.state[key] = value
+            if previous is None or abs(value - previous) >= tolerance:
+                self.send(f"set {key} {value:.6g}")
+                self.motion_sent[key] = value
+        self.motion_was_active = True
+
     def flash(self, key):
         self.flash_until[key] = time.monotonic() + 0.35
 
@@ -677,9 +784,21 @@ class PocketcosmUI:
                     value = float(parts[1])
                 except ValueError:
                     continue
+                if key == "expression":
+                    self.motion.set_expression(value)
+                    self.state[key] = value
+                    continue
                 if key in ("hit", "granule_hit"):
                     self.flash(key)
                 else:
+                    if key in PARAM_KEYS:
+                        sent = self.motion_sent.get(key)
+                        is_motion_echo = (
+                            self.motion.active and sent is not None
+                            and abs(value - sent) <= max(1e-5, abs(sent) * 1e-5)
+                        )
+                        if not is_motion_echo:
+                            self.motion_base[key] = value
                     self.state[key] = value
                     self.previous[key] = value
                     if key in ("inmeter_l", "inmeter_r"):
@@ -711,6 +830,8 @@ class PocketcosmUI:
                         self.revstyle = max(0, min(len(REVERB_STYLES) - 1, round(value)))
                     elif key == "master_volume" and value > 0.001:
                         self.unmuted_master = value
+                    elif key == "preset_slot":
+                        self.pending_motion_recall = (int(value), time.monotonic() + 0.12)
 
     def apply_variant(self, mode, variant):
         self.action("transition")
@@ -1001,7 +1122,7 @@ class PocketcosmUI:
         y = HEIGHT - 50
         self.screen.blit(self.vgrad(WIDTH, 50, [(0.0, HEADER_BOT), (1.0, HEADER_TOP)]), (0, y))
         pygame.draw.line(self.screen, BAR_BORDER, (0, y), (WIDTH, y), 2)
-        labels = ("PERFORM", "LOOP", "EDIT", "MOD", "LEVELS")
+        labels = ("PERFORM", "LOOP", "EDIT", "MOTION", "LEVELS")
         for i, label in enumerate(labels):
             cx = WIDTH * (2 * i + 1) // 10
             active = i == self.page
@@ -1100,11 +1221,28 @@ class PocketcosmUI:
 
     def mod_layout(self):
         L = {}
-        L["faders"] = [pygame.Rect(18, 90 + i * 70, 604, 54) for i in range(4)]
-        bw, gap = 194, 11
-        L["off"] = pygame.Rect(18, 375, bw, 42)
-        L["subtle"] = pygame.Rect(18 + bw + gap, 375, bw, 42)
-        L["wide"] = pygame.Rect(18 + 2 * (bw + gap), 375, bw, 42)
+        gap = 10
+        tw = (604 - gap * 2) // 3
+        L["tabs"] = [pygame.Rect(18 + i * (tw + gap), 65, tw, 42) for i in range(3)]
+        if self.motion_view == 0:
+            L["sources"] = [pygame.Rect(18, 119 + i * 59, 124, 48) for i in range(4)]
+            L["targets"] = [pygame.Rect(150, 119 + i * 59, 145, 48) for i in range(4)]
+            L["depths"] = [pygame.Rect(305, 119 + i * 59, 317, 48) for i in range(4)]
+            bw = (604 - gap * 2) // 3
+            L["clocks"] = [pygame.Rect(18 + i * (bw + gap), 367, bw, 50) for i in range(3)]
+        elif self.motion_view == 1:
+            L["gesture_pad"] = pygame.Rect(18, 119, 430, 248)
+            L["gesture_buttons"] = [pygame.Rect(462, 119 + i * 62, 160, 52) for i in range(4)]
+            L["gesture_status"] = pygame.Rect(18, 379, 604, 38)
+        else:
+            L["capture_a"] = pygame.Rect(18, 123, 188, 62)
+            L["capture_b"] = pygame.Rect(434, 123, 188, 62)
+            L["endpoint_a"] = pygame.Rect(218, 123, 96, 62)
+            L["endpoint_b"] = pygame.Rect(326, 123, 96, 62)
+            L["morph"] = pygame.Rect(18, 213, 604, 62)
+            L["expression"] = pygame.Rect(18, 300, 294, 54)
+            L["clear_scenes"] = pygame.Rect(328, 300, 294, 54)
+            L["scene_status"] = pygame.Rect(18, 374, 604, 43)
         return L
 
     # ============ PAGES ======================================================
@@ -1319,17 +1457,93 @@ class PocketcosmUI:
 
     def mod_page(self):
         L = self.mod_layout()
-        self.text("PITCH MODULATION", (18, 69), "display", 19, (42, 34, 24),
-                  "midleft", (255, 255, 255))
-        self.text("SHIFT + LFO VOICE", (622, 69), "mono", 12,
-                  SECONDARY, "midright")
-        for r, spec in zip(L["faders"], MOD_SLIDERS):
-            self.fader(r, spec[4], self.state[spec[0]], spec[2], spec[3],
-                       spec[1], spec[5], spec[6])
-        off = self.state["pitchmix"] <= 0.001
-        self.lamp(L["off"], RED, "on" if off else "off", "MOD OFF", 14, radius=7)
-        self.lamp(L["subtle"], TEAL, "off", "SUBTLE", 15, radius=7)
-        self.lamp(L["wide"], PURPLE, "off", "WIDE", 15, radius=7)
+        for index, (rect, label) in enumerate(zip(L["tabs"], ("ROUTES", "GESTURE", "SCENES"))):
+            self.lamp(rect, (TEAL, PURPLE, ORANGE)[index],
+                      "on" if self.motion_view == index else "off", label, 14, radius=7)
+
+        if self.motion_view == 0:
+            for index, route in enumerate(self.motion.routes):
+                source = ROUTE_SOURCES[route["source"]]
+                target = ROUTE_TARGETS[route["target"]]
+                enabled = route["source"] != 0 and abs(route["depth"]) >= 0.005
+                self.lamp(L["sources"][index], TEAL, "on" if enabled else "off",
+                          source, 11, radius=6, sublabel=f"SOURCE {index + 1}")
+                self.lamp(L["targets"][index], PURPLE, "on" if enabled else "off",
+                          target, 11, radius=6, sublabel="DESTINATION")
+                self.fader(L["depths"][index], ORANGE, route["depth"], -1, 1,
+                           "DEPTH", "", "lin")
+            clocks = (
+                (f"LFO 1 · {LFO_DIVISIONS[self.motion.lfo_divisions[0]][0]}", "SINE"),
+                (f"LFO 2 · {LFO_DIVISIONS[self.motion.lfo_divisions[1]][0]}", "TRIANGLE"),
+                (f"RANDOM · {RANDOM_DIVISIONS[self.motion.random_division][0]}", "SAMPLE + HOLD"),
+            )
+            for rect, (label, sublabel) in zip(L["clocks"], clocks):
+                self.lamp(rect, GOLD, "off", label, 11, radius=7, sublabel=sublabel)
+
+        elif self.motion_view == 1:
+            pad = L["gesture_pad"]
+            pygame.draw.rect(self.screen, (24, 39, 29), pad, border_radius=9)
+            for fraction in (0.25, 0.5, 0.75):
+                x = pad.x + round(pad.width * fraction)
+                y = pad.y + round(pad.height * fraction)
+                pygame.draw.line(self.screen, (54, 82, 59), (x, pad.y), (x, pad.bottom), 1)
+                pygame.draw.line(self.screen, (54, 82, 59), (pad.x, y), (pad.right, y), 1)
+            pygame.draw.rect(self.screen, (22, 20, 15), pad, 2, border_radius=9)
+            self.text("ACTIVITY", (pad.x + 10, pad.y + 9), "bold", 10, PHOSPHOR)
+            self.text("SHAPE →", (pad.x + 10, pad.bottom - 9), "bold", 10,
+                      PHOSPHOR, "bottomleft")
+            points = self.motion.gesture
+            if len(points) >= 2:
+                path = [
+                    (pad.x + round(point[1] * pad.width),
+                     pad.bottom - round(point[2] * pad.height))
+                    for point in points
+                ]
+                pygame.draw.lines(self.screen, PURPLE, False, path, 3)
+            current = self.motion.gesture_value(time.monotonic())
+            if current is not None:
+                position = (pad.x + round(current[0] * pad.width),
+                            pad.bottom - round(current[1] * pad.height))
+                pygame.draw.circle(self.screen, (255, 255, 255), position, 10, 2)
+                pygame.draw.circle(self.screen, TEAL, position, 6)
+            armed = self.motion.gesture_armed or self.motion.gesture_recording
+            labels = (
+                ("RECORDING" if self.motion.gesture_recording else
+                 ("DRAW NOW" if self.motion.gesture_armed else "ARM RECORD"), RED, armed),
+                ("PAUSE" if self.motion.gesture_playing else "PLAY", GREEN,
+                 self.motion.gesture_playing),
+                ("CLEAR", GOLD, False),
+                ("RESTART", BLUE, False),
+            )
+            for rect, (label, color, on) in zip(L["gesture_buttons"], labels):
+                self.lamp(rect, color, "on" if on else "off", label, 12, radius=7)
+            status = (f"{self.motion.gesture_duration:04.1f} SEC · {len(points)} POINTS · "
+                      f"{'LOOPING' if self.motion.gesture_playing else 'STOPPED'}")
+            self.led(status, L["gesture_status"].center, 12, "center")
+
+        else:
+            has_a = self.motion.scenes["A"] is not None
+            has_b = self.motion.scenes["B"] is not None
+            self.lamp(L["capture_a"], TEAL, "on" if has_a else "off", "CAPTURE A", 15,
+                      radius=8, sublabel="FULL EFFECT STATE")
+            self.lamp(L["capture_b"], ORANGE, "on" if has_b else "off", "CAPTURE B", 15,
+                      radius=8, sublabel="FULL EFFECT STATE")
+            self.lamp(L["endpoint_a"], TEAL, "on" if self.motion.morph <= 0.001 else "off",
+                      "A", 22, radius=8)
+            self.lamp(L["endpoint_b"], ORANGE, "on" if self.motion.morph >= 0.999 else "off",
+                      "B", 22, radius=8)
+            self.fader(L["morph"], PURPLE, self.motion.morph, 0, 1,
+                       "SCENE MORPH", "%", "lin")
+            expression = EXPRESSION_TARGETS[self.motion.expression_target]
+            self.lamp(L["expression"], BLUE,
+                      "on" if self.motion.expression_target else "off",
+                      f"EXPRESSION · {expression}", 12, radius=8,
+                      sublabel=f"CC11 {round(self.motion.expression_value * 100)}%")
+            self.lamp(L["clear_scenes"], RED, "off", "CLEAR SCENES", 13,
+                      radius=8, sublabel="KEEP ROUTES + GESTURE")
+            ready = has_a and has_b
+            status = "MORPH READY · ALGORITHM SWITCH AT CENTER" if ready else "CAPTURE A AND B"
+            self.led(status, L["scene_status"].center, 12, "center")
 
     def draw(self):
         self.screen.blit(self.faceplate, (0, 0))
@@ -1360,16 +1574,26 @@ class PocketcosmUI:
     def update_xy(self, pos):
         L = self.perform_layout()
         pad = L["pad"]
-        mode = int(self.state["mode"]) % 6
-        xs, ys = XY_SPECS[mode]
         xa = max(0.0, min(1.0, (pos[0] - pad.x) / pad.width))
         ya = max(0.0, min(1.0, 1 - (pos[1] - pad.y) / pad.height))
-        for axis, amt in ((xs, xa), (ys, ya)):
-            for key, low, high, curve in axis[1:]:
-                value = self.denormalized(low, high, amt, curve)
-                if key in ("bpm", "pitch", "tone"):
-                    value = round(value)
-                self.set_value(key, value)
+        motion = getattr(self, "motion", None)
+        if motion is not None and motion.gesture_recording:
+            motion.append_gesture(time.monotonic(), xa, ya)
+        PocketcosmUI.apply_xy_amounts(self, xa, ya)
+
+    def update_motion_depth(self, rect, index, x):
+        amount = max(0.0, min(1.0, (x - rect.x) / rect.width))
+        self.motion.set_route_depth(index, amount * 2.0 - 1.0)
+
+    def update_scene_morph(self, rect, x):
+        self.motion.morph = max(0.0, min(1.0, (x - rect.x) / rect.width))
+
+    def update_gesture_pad(self, rect, pos):
+        xa = max(0.0, min(1.0, (pos[0] - rect.x) / rect.width))
+        ya = max(0.0, min(1.0, 1.0 - (pos[1] - rect.y) / rect.height))
+        if self.motion.gesture_recording:
+            self.motion.append_gesture(time.monotonic(), xa, ya)
+        self.apply_xy_amounts(xa, ya)
 
     def pointer_down(self, pos):
         now = time.monotonic()
@@ -1395,6 +1619,10 @@ class PocketcosmUI:
                     self.select_variation(i)
                     return
             if L["pad"].collidepoint(pos):
+                if self.motion.gesture_armed:
+                    xa = max(0.0, min(1.0, (pos[0] - L["pad"].x) / L["pad"].width))
+                    ya = max(0.0, min(1.0, 1 - (pos[1] - L["pad"].y) / L["pad"].height))
+                    self.motion.start_gesture(now, xa, ya)
                 self.drag = ("xy", None, None)
                 self.update_xy(pos)
                 return
@@ -1458,10 +1686,13 @@ class PocketcosmUI:
                 elif 1 <= i <= 8:
                     self.set_value("preset_slot", self.preset_bank * 8 + (i - 1))
                     self.action("preset_recall"); self.flash("preset_recall")
+                    self.pending_motion_recall = (int(self.state["preset_slot"]), now + 0.12)
                 elif i == 9:
                     self.action("preset_recall"); self.flash("preset_recall")
+                    self.pending_motion_recall = (int(self.state["preset_slot"]), now + 0.12)
                 else:
                     self.action("preset_save"); self.flash("preset_save")
+                    self.save_motion_preset()
                 return
             for r, spec in zip(L["params"], EDIT_SLIDERS):
                 if r.collidepoint(pos):
@@ -1482,22 +1713,69 @@ class PocketcosmUI:
 
         elif self.page == 3:
             L = self.mod_layout()
-            for r, spec in zip(L["faders"], MOD_SLIDERS):
-                if r.collidepoint(pos):
-                    self.drag = ("fader", r, spec)
-                    self._fader_value(r, spec, pos[0])
+            for index, rect in enumerate(L["tabs"]):
+                if rect.collidepoint(pos):
+                    self.motion_view = index
                     return
-            if L["off"].collidepoint(pos):
-                self.set_value("pitchmix", 0)
-                self.set_value("mod_depth", 0)
-            elif L["subtle"].collidepoint(pos):
-                for key, value in (("pitchmix", 0.28), ("mod_depth", 0.45),
-                                   ("mod_rate", 0.65)):
-                    self.set_value(key, value)
-            elif L["wide"].collidepoint(pos):
-                for key, value in (("pitchmix", 0.55), ("mod_depth", 5.0),
-                                   ("mod_rate", 0.18)):
-                    self.set_value(key, value)
+            if self.motion_view == 0:
+                for index, rect in enumerate(L["sources"]):
+                    if rect.collidepoint(pos):
+                        self.motion.cycle_route_source(index)
+                        return
+                for index, rect in enumerate(L["targets"]):
+                    if rect.collidepoint(pos):
+                        self.motion.cycle_route_target(index)
+                        return
+                for index, rect in enumerate(L["depths"]):
+                    if rect.collidepoint(pos):
+                        self.drag = ("motion_depth", rect, index)
+                        self.update_motion_depth(rect, index, pos[0])
+                        return
+                for index, rect in enumerate(L["clocks"]):
+                    if rect.collidepoint(pos):
+                        if index < 2:
+                            self.motion.cycle_lfo_division(index)
+                        else:
+                            self.motion.cycle_random_division()
+                        return
+            elif self.motion_view == 1:
+                if L["gesture_pad"].collidepoint(pos):
+                    pad = L["gesture_pad"]
+                    xa = max(0.0, min(1.0, (pos[0] - pad.x) / pad.width))
+                    ya = max(0.0, min(1.0, 1 - (pos[1] - pad.y) / pad.height))
+                    if self.motion.gesture_armed:
+                        self.motion.start_gesture(now, xa, ya)
+                    self.drag = ("gesture", pad, None)
+                    self.update_gesture_pad(pad, pos)
+                    return
+                buttons = L["gesture_buttons"]
+                if buttons[0].collidepoint(pos):
+                    self.motion.arm_gesture()
+                elif buttons[1].collidepoint(pos) and self.motion.gesture:
+                    self.motion.gesture_playing = not self.motion.gesture_playing
+                    self.motion._phase_origin = now
+                elif buttons[2].collidepoint(pos):
+                    self.motion.clear_gesture()
+                elif buttons[3].collidepoint(pos):
+                    self.motion._phase_origin = now
+            else:
+                if L["capture_a"].collidepoint(pos):
+                    self.capture_motion_scene("A")
+                elif L["capture_b"].collidepoint(pos):
+                    self.capture_motion_scene("B")
+                elif L["endpoint_a"].collidepoint(pos):
+                    self.motion.morph = 0.0
+                elif L["endpoint_b"].collidepoint(pos):
+                    self.motion.morph = 1.0
+                elif L["morph"].collidepoint(pos):
+                    self.drag = ("scene_morph", L["morph"], None)
+                    self.update_scene_morph(L["morph"], pos[0])
+                elif L["expression"].collidepoint(pos):
+                    self.motion.cycle_expression_target()
+                elif L["clear_scenes"].collidepoint(pos):
+                    self.motion.scenes = {"A": None, "B": None}
+                    self.motion.morph = 0.0
+                    self.motion_discrete = None
 
         else:
             L = self.levels_layout()
@@ -1534,8 +1812,18 @@ class PocketcosmUI:
             self.update_xy(pos)
         elif kind == "fader":
             self._fader_value(rect, spec, pos[0])
+        elif kind == "motion_depth":
+            self.update_motion_depth(rect, spec, pos[0])
+        elif kind == "scene_morph":
+            self.update_scene_morph(rect, pos[0])
+        elif kind == "gesture":
+            self.update_gesture_pad(rect, pos)
 
     def pointer_up(self):
+        if self.drag and self.drag[0] == "gesture" and self.motion.gesture_recording:
+            self.motion.stop_gesture(time.monotonic())
+        elif self.drag and self.drag[0] == "xy" and self.motion.gesture_recording:
+            self.motion.stop_gesture(time.monotonic())
         self.drag = None
         self.press_target = None
         self.clear_progress = 0.0
@@ -1574,8 +1862,10 @@ class PocketcosmUI:
         elif key in (pygame.K_6, pygame.K_7, pygame.K_8, pygame.K_9):
             self.set_value("preset_slot", key - pygame.K_6)
             self.action("preset_recall")
+            self.pending_motion_recall = (int(self.state["preset_slot"]), time.monotonic() + 0.12)
         elif key == pygame.K_0:
             self.action("preset_save")
+            self.save_motion_preset()
         elif key in (pygame.K_q, pygame.K_w):
             self.set_value("grain", 100 if key == pygame.K_q else 420)
         elif key in (pygame.K_a, pygame.K_s):
@@ -1618,6 +1908,7 @@ class PocketcosmUI:
 
     def update(self):
         now = time.monotonic()
+        self.update_motion(now)
         if self.press_target == "clear":
             self.clear_progress = min(1.0, (now - self.press_started) / 1.2)
             if self.clear_progress >= 1.0:

@@ -118,7 +118,7 @@ def main():
 
     preset_rows = [
         [float(value.rstrip(";")) for value in line.split()]
-        for line in (ROOT / "presets.txt").read_text().splitlines()
+        for line in (ROOT / "tests" / "factory-presets.txt").read_text().splitlines()
     ]
     canonical = sum(
         ui.bank_effect_for_engine(row[0], row[1]) is not None

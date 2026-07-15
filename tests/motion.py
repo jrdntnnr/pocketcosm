@@ -1,0 +1,118 @@
+#!/usr/bin/env python3
+"""Validate Phase 11 routes, gestures, scenes, and companion persistence."""
+
+import importlib.util
+import pathlib
+import tempfile
+
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+
+
+def load_ui():
+    spec = importlib.util.spec_from_file_location("pocketcosm_ui_motion", ROOT / "pocketcosm-ui.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def base_state():
+    return {
+        "grain": 220.0, "delay": 480.0, "bpm": 100.0, "pitch": 0.0,
+        "pitchmix": 0.0, "texture": 0.55, "density": 0.5, "onset": 0.5,
+        "tone": 110.0, "feedback": 0.45, "space": 0.3, "mix": 0.82,
+    }
+
+
+def main():
+    import sys
+    sys.path.insert(0, str(ROOT))
+    import pocketcosm_motion as motion
+
+    engine = motion.MotionEngine()
+    if engine.active:
+        raise SystemExit("motion must default to an inactive, sound-preserving state")
+
+    # A tempo-synced LFO routed to Shape must alter the entire macro while
+    # retaining valid parameter ranges.
+    engine.routes[0] = {"source": 1, "target": 0, "depth": 0.8}
+    values_a = engine.tick(10.0, base_state(), 120, -30, load_ui().XY_SPECS[0])
+    values_b = engine.tick(10.5, base_state(), 120, -30, load_ui().XY_SPECS[0])
+    if abs(values_b["texture"] - values_a["texture"]) < 0.01:
+        raise SystemExit("tempo LFO did not move the Shape macro")
+    for key, value in values_b.items():
+        low, high, _ = motion.PARAM_SPECS[key]
+        if not low <= value <= high:
+            raise SystemExit(f"motion pushed {key} outside its safe range: {value}")
+
+    # Gesture capture is bounded, automatically loops, and interpolates rather
+    # than stepping between sparse touch events.
+    engine = motion.MotionEngine()
+    engine.start_gesture(20.0, 0.1, 0.2)
+    engine.append_gesture(20.5, 0.9, 0.8)
+    engine.stop_gesture(21.0)
+    if not engine.gesture_playing or not 0.9 <= engine.gesture_duration <= 1.1:
+        raise SystemExit("gesture did not enter looping playback")
+    midpoint = engine.gesture_value(21.25)
+    if midpoint is None or not (0.1 < midpoint[0] < 0.9 and 0.2 < midpoint[1] < 0.8):
+        raise SystemExit(f"gesture interpolation failed: {midpoint}")
+
+    # Scene interpolation uses normalized/log domains and changes algorithms at
+    # the center without losing the continuously morphed controls.
+    left = dict(base_state(), mode=0, variant=0, effect_variation=0,
+                subdivision=0.5, reverb_style=0)
+    right = dict(base_state(), grain=880, feedback=0.85, mix=0.95,
+                 mode=4, variant=2, effect_variation=3,
+                 subdivision=0.25, reverb_style=2)
+    engine.capture_scene("A", left)
+    engine.capture_scene("B", right)
+    engine.morph = 0.25
+    quarter = engine.scene_base(base_state())
+    if not left["grain"] < quarter["grain"] < right["grain"]:
+        raise SystemExit("scene controls did not interpolate")
+    if round(engine.discrete_scene()["mode"]) != 0:
+        raise SystemExit("scene algorithm switched before midpoint")
+    engine.morph = 0.75
+    if round(engine.discrete_scene()["mode"]) != 4:
+        raise SystemExit("scene algorithm did not switch after midpoint")
+    engine.expression_target = motion.EXPRESSION_TARGETS.index("MORPH")
+    engine.set_expression(0.1)
+    if round(engine.discrete_scene()["mode"]) != 0:
+        raise SystemExit("expression pedal did not take control of scene morph")
+
+    with tempfile.TemporaryDirectory(prefix="pocketcosm-motion-") as temp:
+        path = pathlib.Path(temp) / "motion-presets.json"
+        store = motion.MotionPresetStore(path)
+        store.save_slot(7, engine)
+        restored = motion.MotionEngine()
+        if not store.load_slot(7, restored):
+            raise SystemExit("motion companion preset did not reload")
+        if restored.expression_target != engine.expression_target:
+            raise SystemExit("motion expression assignment was not preserved")
+        if len(restored.gesture) != len(engine.gesture):
+            raise SystemExit("motion gesture was not preserved")
+        if not path.exists() or path.with_suffix(".json.tmp").exists():
+            raise SystemExit("motion companion preset was not written atomically")
+
+    ui = load_ui()
+    class LayoutHarness:
+        mod_layout = ui.PocketcosmUI.mod_layout
+
+        def __init__(self):
+            self.motion_view = 0
+
+    layout_harness = LayoutHarness()
+    for view in range(3):
+        layout_harness.motion_view = view
+        layout = layout_harness.mod_layout()
+        if any(rect.height < 38 for rect in layout["tabs"]):
+            raise SystemExit("motion tabs are not touch-safe")
+        all_rects = [rect for group in layout.values() for rect in (group if isinstance(group, list) else [group])]
+        if any(rect.left < 18 or rect.right > 622 or rect.top < 65 or rect.bottom > 417 for rect in all_rects):
+            raise SystemExit(f"motion layout escaped safe bounds in view {view}")
+
+    print("Performance motion test passed")
+
+
+if __name__ == "__main__":
+    main()

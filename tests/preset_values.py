@@ -9,7 +9,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 def main():
     rows = []
-    for line in (ROOT / "presets.txt").read_text().splitlines():
+    for line in (ROOT / "tests" / "factory-presets.txt").read_text().splitlines():
         rows.append([float(value.rstrip(";")) for value in line.split()])
     if len(rows) != 16 or any(len(row) != 30 for row in rows):
         raise SystemExit("expected sixteen 30-value presets")

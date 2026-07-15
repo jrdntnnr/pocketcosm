@@ -20,9 +20,13 @@ python3 -m py_compile tests/preset_loudness.py
 python3 -m py_compile tests/preset_values.py
 python3 -m py_compile tests/bank_mapping.py
 python3 -m py_compile tests/output-recording-ui.py
+python3 -m py_compile pocketcosm_motion.py
+python3 -m py_compile tests/motion.py
 git diff --check
 test "$(wc -l < presets.txt)" -eq 16
 awk 'NF != 30 { exit 1 }' presets.txt
+test "$(wc -l < tests/factory-presets.txt)" -eq 16
+awk 'NF != 30 { exit 1 }' tests/factory-presets.txt
 tests/pd-load.sh
 tests/event-engine.sh
 tests/output-recording.sh
@@ -32,6 +36,7 @@ tests/preset-loop-isolation.sh
 tests/loop-motion.sh
 tests/preset_values.py
 tests/bank_mapping.py
+tests/motion.py
 tests/cloud-events.sh
 tests/transitions.sh
 tests/rendered-ambience.sh
