@@ -286,6 +286,22 @@ Projects:
   storage. Missing active-layer audio is treated as an empty layer; corrupt
   projects are excluded from the browser instead of partially loading.
 
+Autosave and recovery:
+
+- Control, tempo, gain, layer-routing, active-project, and performance-motion
+  state is checksummed and atomically journaled after one idle second, with a
+  minimum five-second write interval.
+- Current A/B loop audio is checkpointed separately and rate-limited; stopping
+  a recording or overdub requests an urgent checkpoint without allowing writes
+  more often than every two seconds.
+- `recovery/autosave.json` and `autosave.previous.json` retain two validated
+  generations. Loop WAVs likewise retain a previous known-good generation
+  before Pure Data rewrites them.
+- Pocketcosm automatically resumes the latest valid session after a clean exit
+  and identifies an interrupted-session recovery after a crash or power loss.
+  Corrupt/truncated current files fall back to the previous checksum-valid
+  state and WAV generation.
+
 MIDI:
 
 - MIDI clock sets tempo

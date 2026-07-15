@@ -20,6 +20,7 @@ def main():
         os.environ["POCKETCOSM_MOTION_PRESETS"] = str(root / "motion.json")
         os.environ["POCKETCOSM_LAYER_PRESETS"] = str(root / "layers.json")
         os.environ["POCKETCOSM_MIDI_MAPPINGS"] = str(root / "midi.json")
+        os.environ["POCKETCOSM_RECOVERY_ROOT"] = str(root / "recovery")
         spec = importlib.util.spec_from_file_location("pocketcosm_ui_projects", ROOT / "pocketcosm-ui.py")
         ui = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(ui)

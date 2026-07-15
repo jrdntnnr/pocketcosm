@@ -44,7 +44,8 @@ from pocketcosm_layers import (
     LayerPresetStore,
     layer_snapshot,
 )
-from pocketcosm_projects import ProjectError, ProjectManager
+from pocketcosm_projects import PROJECT_STATE_KEYS, ProjectError, ProjectManager
+from pocketcosm_recovery import AutosaveScheduler, RecoveryJournal
 
 
 WIDTH, HEIGHT = 640, 480
@@ -55,6 +56,7 @@ DEFAULT_RECORDING_DIR = pathlib.Path.home() / "Music" / "Pocketcosm"
 DEFAULT_MOTION_PRESET_PATH = pathlib.Path(__file__).with_name("motion-presets.json")
 DEFAULT_PROJECT_ROOT = pathlib.Path(__file__).with_name("projects")
 DEFAULT_MIDI_MAPPING_PATH = pathlib.Path(__file__).with_name("midi-mappings.json")
+DEFAULT_RECOVERY_ROOT = pathlib.Path(__file__).with_name("recovery")
 MIN_RECORD_START_FREE = 64 * 1024 * 1024
 MIN_RECORD_CONTINUE_FREE = 32 * 1024 * 1024
 
@@ -549,12 +551,23 @@ class PocketcosmUI:
             live_loops=pathlib.Path(PROJECT_DIR) / "loops",
         )
         self.projects = self.project_manager.list_projects()
+        self.recovery_journal = RecoveryJournal(
+            os.environ.get("POCKETCOSM_RECOVERY_ROOT", DEFAULT_RECOVERY_ROOT)
+        )
+        self.autosave = AutosaveScheduler()
+        self.pending_recovery = self.recovery_journal.load()
 
         self.tx = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.rx = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.rx.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self.rx.bind(("127.0.0.1", UI_PORT))
         self.rx.setblocking(False)
+
+        if self.pending_recovery is not None:
+            self.restore_recovery(self.pending_recovery)
+        self.recovery_journal.checkpoint(
+            self.state, self.motion.to_dict(), self.current_project_id, clean=False
+        )
 
         self.faceplate = self._build_faceplate()
         self.overlay = self._build_overlay()
@@ -665,9 +678,17 @@ class PocketcosmUI:
         self.state[key] = value
         self.send(f"set {key} {value:.6g}")
         self.previous[key] = value
+        if hasattr(self, "autosave") and key in PROJECT_STATE_KEYS:
+            self.autosave.mark_dirty(time.monotonic())
 
     def action(self, key):
         self.send(f"action {key}")
+        if hasattr(self, "autosave"):
+            if key in ("record_request", "overdub_request", "layer2_record_request",
+                       "layer2_overdub_request", "clear", "layer2_clear"):
+                self.autosave.mark_audio_dirty(time.monotonic())
+            else:
+                self.autosave.mark_dirty(time.monotonic())
 
     def _recording_error(self, message):
         self.record_error_text = message
@@ -722,6 +743,12 @@ class PocketcosmUI:
         self.set_value("event_direction", direction)
 
     def motion_snapshot(self):
+        snapshot = dict(self.state)
+        snapshot.update(self.motion_base)
+        return snapshot
+
+    def session_snapshot(self):
+        """Persist user-set bases rather than instantaneous modulation output."""
         snapshot = dict(self.state)
         snapshot.update(self.motion_base)
         return snapshot
@@ -787,7 +814,7 @@ class PocketcosmUI:
     def create_project(self, name):
         try:
             project = self.project_manager.create(
-                name, self.state, motion=self.motion.to_dict()
+                name, self.session_snapshot(), motion=self.motion.to_dict()
             )
             self.current_project_id = project["id"]
             self.refresh_projects(project["id"])
@@ -804,7 +831,7 @@ class PocketcosmUI:
             return
         try:
             self.project_manager.save(
-                project["id"], self.state, motion=self.motion.to_dict()
+                project["id"], self.session_snapshot(), motion=self.motion.to_dict()
             )
             self.current_project_id = project["id"]
             self.queue_project_audio("project_save", self.project_manager._path(project["id"]))
@@ -918,6 +945,44 @@ class PocketcosmUI:
         elif mode == "rename":
             self.rename_project(name)
 
+    def restore_recovery(self, payload):
+        """Restore the newest checksummed journal before normal interaction."""
+        for key, value in payload.get("controls", {}).items():
+            if key in ("loop_valid", "layer2_valid"):
+                self.state[key] = value
+            else:
+                self.set_value(key, value)
+        replacement = MotionEngine()
+        replacement.load_dict(payload.get("motion", {}))
+        self.motion = replacement
+        self.motion_sent = {}
+        self.motion_discrete = None
+        self.motion_was_active = False
+        self.motion_base = {key: self.state[key] for key in PARAM_KEYS}
+        project_id = payload.get("project_id")
+        if project_id and any(project["id"] == project_id for project in self.projects):
+            self.current_project_id = project_id
+            self.refresh_projects(project_id)
+        a_valid = (self.state.get("loop_valid", 0.0) >= 0.5
+                   and self.recovery_journal.audio_available("a"))
+        b_valid = (self.state.get("layer2_valid", 0.0) >= 0.5
+                   and self.recovery_journal.audio_available("b"))
+        if not a_valid:
+            self.state["loop_valid"] = 0.0
+            self.action("clear")
+        if not b_valid:
+            self.state["layer2_valid"] = 0.0
+            self.action("layer2_clear")
+        if a_valid or b_valid:
+            self.pending_project_audio = (
+                time.monotonic() + 0.15, "project_load", self.recovery_journal.root
+            )
+        self.project_message = (
+            "RECOVERED AFTER INTERRUPTED SESSION"
+            if not payload.get("clean", False) else "RESUMED LAST SESSION"
+        )
+        self.pending_recovery = None
+
     def recall_motion_preset(self, slot):
         replacement = MotionEngine()
         self.motion_store.load_slot(slot, replacement)
@@ -1024,6 +1089,8 @@ class PocketcosmUI:
                 if key in ("hit", "granule_hit"):
                     self.flash(key)
                 else:
+                    old_value = self.state.get(key)
+                    is_motion_echo = False
                     if key in PARAM_KEYS:
                         sent = self.motion_sent.get(key)
                         is_motion_echo = (
@@ -1034,6 +1101,13 @@ class PocketcosmUI:
                             self.motion_base[key] = value
                     self.state[key] = value
                     self.previous[key] = value
+                    if (key in PROJECT_STATE_KEYS and not is_motion_echo
+                            and (old_value is None or abs(float(old_value) - value) > 1e-7)):
+                        self.autosave.mark_dirty(time.monotonic())
+                    if (key in ("loop_record", "layer2_record", "overdub_active",
+                                "layer2_overdub_active") and old_value is not None
+                            and float(old_value) >= 0.5 and value < 0.5):
+                        self.autosave.mark_audio_dirty(time.monotonic(), urgent=True)
                     if key in ("inmeter_l", "inmeter_r"):
                         self.peak_hold["in"] = max(self.peak_hold["in"], value)
                     elif key in ("outmeter_l", "outmeter_r"):
@@ -2427,6 +2501,23 @@ class PocketcosmUI:
                     self.project_message = "PROJECT PATH CANNOT CONTAIN SPACES"
         if now - self.last_sync > 2.0:
             self.sync()
+        if self.autosave.control_due(now):
+            try:
+                self.recovery_journal.checkpoint(
+                    self.session_snapshot(), self.motion.to_dict(),
+                    self.current_project_id, clean=False,
+                )
+            except OSError:
+                self.flash("recovery_error")
+            else:
+                self.autosave.controls_saved(now)
+        if self.autosave.audio_due(now) and self.pending_project_audio is None:
+            self.recovery_journal.prepare_audio_checkpoint()
+            self.send("action transition")
+            self.pending_project_audio = (
+                now + 0.07, "project_save", self.recovery_journal.root
+            )
+            self.autosave.audio_saved(now)
         if self.state.get("output_recording", 0) >= 0.5:
             if self.output_record_started is not None:
                 elapsed = int(now - self.output_record_started)
@@ -2462,6 +2553,20 @@ class PocketcosmUI:
             if self.state.get("output_recording", 0) >= 0.5:
                 self.stop_output_recording()
                 time.sleep(0.12)
+            recovery_path = str(self.recovery_journal.root)
+            if (recovery_path.isascii() and not any(ch.isspace() for ch in recovery_path)
+                    and ";" not in recovery_path and "," not in recovery_path):
+                self.recovery_journal.prepare_audio_checkpoint()
+                self.send("action transition")
+                self.send(f"action project_save symbol {recovery_path}")
+                time.sleep(0.16)
+            try:
+                self.recovery_journal.checkpoint(
+                    self.session_snapshot(), self.motion.to_dict(),
+                    self.current_project_id, clean=True,
+                )
+            except OSError:
+                pass
             self.rx.close()
             self.tx.close()
             pygame.quit()

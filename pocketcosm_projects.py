@@ -86,8 +86,25 @@ def _atomic_json(path, payload):
 
 def _atomic_copy(source, destination):
     source = pathlib.Path(source)
-    if source.is_file():
-        _atomic_bytes(destination, source.read_bytes())
+    destination = pathlib.Path(destination)
+    if not source.is_file():
+        return
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    fd, temporary = tempfile.mkstemp(
+        prefix=f".{destination.name}.", suffix=".tmp", dir=destination.parent
+    )
+    try:
+        with source.open("rb") as reader, os.fdopen(fd, "wb") as writer:
+            shutil.copyfileobj(reader, writer, length=1024 * 1024)
+            writer.flush()
+            os.fsync(writer.fileno())
+        os.replace(temporary, destination)
+    except BaseException:
+        try:
+            os.unlink(temporary)
+        except OSError:
+            pass
+        raise
 
 
 class ProjectManager:

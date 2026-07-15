@@ -10,6 +10,7 @@ loops/*.wav
 motion-presets.json
 layer-presets.json
 projects/
+recovery/
 motion-presets.json.tmp
 *~
 .DS_Store

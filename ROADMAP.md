@@ -281,12 +281,12 @@ direct-loop, and true-bypass controls.
 - [x] Keep paths portable and validate missing, partial, and corrupt projects
 - [x] Provide safe import/export archives without rewriting live factory presets
 
-### Phase 14: autosave and crash recovery
+### Phase 14: autosave and crash recovery (complete)
 
-- [ ] Atomically journal changed control state and loop references
-- [ ] Recover the most recent consistent session after power loss or process exit
-- [ ] Preserve a last-known-good checkpoint when a write is interrupted
-- [ ] Bound autosave frequency so disk I/O cannot interrupt audio performance
+- [x] Atomically journal changed control state and loop references
+- [x] Recover the most recent consistent session after power loss or process exit
+- [x] Preserve a last-known-good checkpoint when a write is interrupted
+- [x] Bound autosave frequency so disk I/O cannot interrupt audio performance
 
 ### Phase 15: touchscreen recording library
 

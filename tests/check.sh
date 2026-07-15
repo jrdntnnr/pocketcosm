@@ -28,6 +28,9 @@ python3 -m py_compile tests/layers.py
 python3 -m py_compile pocketcosm_projects.py
 python3 -m py_compile tests/projects.py
 python3 -m py_compile tests/project-ui.py
+python3 -m py_compile pocketcosm_recovery.py
+python3 -m py_compile tests/recovery.py
+python3 -m py_compile tests/recovery-ui.py
 git diff --check
 test "$(wc -l < presets.txt)" -eq 16
 awk 'NF != 30 { exit 1 }' presets.txt
@@ -51,6 +54,8 @@ tests/layers.py
 tests/projects.py
 tests/project-persistence.sh
 tests/project-ui.py
+tests/recovery.py
+tests/recovery-ui.py
 tests/cloud-events.sh
 tests/transitions.sh
 tests/rendered-ambience.sh
