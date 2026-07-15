@@ -305,3 +305,83 @@ direct-loop, and true-bypass controls.
 - [x] Display incoming MIDI activity and provide conflict/reset controls
 
 No parity percentage should be published without controlled listening tests.
+
+## Ambient master-processor rebuild
+
+Feature breadth is frozen while the sound engine is rebuilt around continuous,
+cinematic transformation. Existing looping, projects, recovery, recording, and
+MIDI remain available, but do not define completion for these phases.
+
+### Phase 17: multi-voice Ambient Core
+
+- [x] Add a 30–60 second true-stereo rolling reservoir
+- [x] Layer six to eight independently enveloped foreground, drifting, and
+  sustained voices with 80 ms–6 second fragment times
+- [x] Use onset- and energy-aware input capture instead of unconditional replacement
+- [x] Route HAZE through the new core while retaining the current WARP processor
+- [x] Render a reference chord followed by at least 60 seconds of autonomous tail
+
+Evidence: `tests/rendered-ambient-core.sh` records 64.85 seconds from a
+three-second source. Its 50–60 second wet-only window measures -49.53 dBFS,
+0.29 stereo correlation, and 0.22 similarity to the preceding analysis window,
+with no clipping. The protected writer stops silence from erasing captured audio.
+
+### Phase 18: protected stereo regeneration and infinite Hold
+
+- [ ] Replace the mono global feedback return with cross-coupled stereo regeneration
+- [ ] Separate processor feedback from ambient REGENERATE
+- [ ] Put high-pass damping, tone shaping, saturation, and energy control inside the loop
+- [ ] Make 100% regeneration and latched Hold stable operating states with a panic clear
+- [ ] Sustain a ten-minute wet-only render without runaway level or stereo collapse
+
+### Phase 19: perceptual evolution
+
+- [ ] Add correlated, seeded random walks for scan, duration, pan, diffusion, and pitch
+- [ ] Give voices independent birth, development, and decay trajectories
+- [ ] Prefer configurable musical pitch sets over unrestricted random transposition
+- [ ] Keep evolving after source silence without exposing a short periodic cycle
+- [ ] Add EVOLUTION as a semantic macro and persist its deterministic seed
+
+### Phase 20: cinematic regenerative space
+
+- [ ] Place stereo diffusion before and inside the regeneration path
+- [ ] Integrate a long modulated FDN/plate space with frequency-dependent decay
+- [ ] Add sparse shimmer/downshift injection and attack ducking
+- [ ] Preserve tails through processor changes and buffered bypass
+- [ ] Validate mono compatibility, moving stereo energy, and bounded low-frequency buildup
+
+### Phase 21: five hero processors
+
+- [ ] BLOOM: attacks dissolve into swelling harmonic clouds
+- [ ] TUNNEL: dark cyclical material becomes an indefinitely evolving drone
+- [ ] MOSAIC: recognizable material overlaps at multiple speeds
+- [ ] CONSTELLATION: sparse onset fragments drift through a large stereo field
+- [ ] WARP: retain and improve the strongest existing pitch/filter delay behavior
+- [ ] Give each processor a distinct memory/regeneration topology rather than macro-only variants
+
+### Phase 22: ambient performance controls
+
+- [ ] Center the primary workflow on CAPTURE, TIME, EVOLUTION, REGENERATE,
+  SPACE, TONE, and MIX
+- [ ] Map the XY pad to a dramatic EVOLUTION × REGENERATE performance surface
+- [ ] Keep advanced routing, motion, and MIDI on secondary pages
+- [ ] Make wet-only performance, latched Hold, and panic clear immediately accessible
+- [ ] Keep every primary touchscreen target within the established safe bounds
+
+### Phase 23: listening-led factory preset replacement
+
+- [ ] Approve Infinite Glass, Dark Cathedral, Tape Nebula, and Slow Constellation first
+- [ ] Expand to 16 presets only after the four reference sounds pass listening
+- [ ] Give each preset a documented source type, musical role, and 30–60 second arc
+- [ ] Retain WARP quality and keep user presets backward compatible
+- [ ] Require hardware listening approval in addition to automated safety measurements
+
+### Rebuild completion gates
+
+- [ ] A note or chord produces at least one minute of audible non-obvious evolution
+- [ ] Infinite mode remains stable and musically active for ten minutes
+- [ ] Wet-only output functions as an instrument rather than decorated dry audio
+- [ ] Stereo motion remains independent without destructive mono collapse
+- [ ] New input integrates without abruptly erasing the established atmosphere
+- [ ] Production buffering runs without dropouts and with measured CPU headroom
+- [ ] No phase is called sonically complete from waveform metrics alone

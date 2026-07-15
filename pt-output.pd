@@ -118,6 +118,10 @@
 #X obj 120 885 *~;
 #X obj 20 915 pt-soft-ceiling;
 #X obj 120 915 pt-soft-ceiling;
+#X obj 900 380 r~ pc-ambient-final-l;
+#X obj 1000 380 r~ pc-ambient-final-r;
+#X obj 20 545 +~;
+#X obj 120 545 +~;
 #X connect 46 0 48 1;
 #X connect 47 0 49 1;
 #X connect 48 0 2 0;
@@ -147,8 +151,12 @@
 #X connect 15 0 22 1;
 #X connect 14 0 50 0;
 #X connect 15 0 50 1;
-#X connect 14 0 98 0;
-#X connect 15 0 99 0;
+#X connect 14 0 121 0;
+#X connect 15 0 122 0;
+#X connect 119 0 121 1;
+#X connect 120 0 122 1;
+#X connect 121 0 98 0;
+#X connect 122 0 99 0;
 #X connect 50 0 51 0;
 #X connect 51 0 52 0;
 #X connect 16 0 18 0;
@@ -179,8 +187,8 @@
 #X connect 77 0 92 0;
 #X connect 91 0 37 0;
 #X connect 92 0 38 0;
-#X connect 14 0 39 0;
-#X connect 15 0 40 0;
+#X connect 121 0 39 0;
+#X connect 122 0 40 0;
 #X connect 37 0 41 0;
 #X connect 39 0 41 1;
 #X connect 38 0 42 0;

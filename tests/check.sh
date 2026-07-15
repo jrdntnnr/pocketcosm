@@ -13,10 +13,12 @@ bash -n build-dsp.sh launch-pocketcosm.sh restore-desktop-audio.sh \
   tests/rendered-ambience.sh tests/rendered-output-stage.sh \
   tests/rendered-micro-variations.sh tests/rendered-granule-variations.sh \
   tests/rendered-glitch-variations.sh tests/rendered-multidelay-variations.sh \
+  tests/rendered-ambient-core.sh \
   tests/output-recording.sh tests/event-engine.sh tests/rendered-layers.sh \
   tests/layer2-undo.sh tests/project-persistence.sh tests/recording-preview.sh
 python3 -m py_compile pocketcosm-ui.py
 python3 -m py_compile tests/audio_metrics.py
+python3 -m py_compile tests/ambient_evolution.py
 python3 -m py_compile tests/preset_loudness.py
 python3 -m py_compile tests/preset_values.py
 python3 -m py_compile tests/bank_mapping.py
@@ -80,3 +82,4 @@ tests/rendered-multidelay-variations.sh
 tests/rendered-loop-routes.sh
 tests/rendered-presets.sh
 tests/rendered-stability.sh
+tests/rendered-ambient-core.sh
