@@ -30,6 +30,8 @@ python3 -m py_compile tests/bank_mapping.py
 python3 -m py_compile tests/ambient-ui.py
 python3 -m py_compile tests/pd_structure.py
 python3 -m py_compile tests/reference-audition.py
+python3 -m py_compile tests/ambient_space.py
+python3 -m py_compile tests/hero_distinction.py
 python3 -m py_compile tests/output-recording-ui.py
 python3 -m py_compile pocketcosm_motion.py
 python3 -m py_compile tests/motion.py
