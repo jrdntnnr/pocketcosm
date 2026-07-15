@@ -402,6 +402,11 @@ threshold. Infinite/Hold remains alive while the hero is selected; changing
 away preserves all already-audible voice and space decay without secretly
 scheduling the old processor forever. `tests/ambient_tail_gate.py` prevents
 regression to either an immediate mute or the former fixed 16-second cutoff.
+All level decisions now use linked left/right envelopes rather than a pre-
+detection mono sum. Anti-phase or very wide material therefore cannot evade
+regeneration limiting, suppress onset/capture, bypass attack ducking, or make an
+audible tail appear silent. `tests/stereo_detection.py` guards the wiring and
+anti-phase invariant; rendered mono compatibility remains open.
 
 ### Phase 21: five hero processors
 

@@ -94,6 +94,9 @@ Interface:
   Core remains active while its measured field is audible and sleeps only
   after eight continuous seconds of silence; PANIC remains the explicit way to
   clear an infinite field.
+- Capture, onset, ducking, regeneration limiting, and tail activity use linked
+  per-channel envelopes, so wide or anti-phase input cannot disappear inside a
+  mono control detector.
 - BLOOM favors harmonic swells, TUNNEL uses a dark long-cycle return, MOSAIC
   overlaps recognizable material at several speeds, and CONSTELLATION leaves
   sparse attacks in a large field. WARP retains the established pitch/filter

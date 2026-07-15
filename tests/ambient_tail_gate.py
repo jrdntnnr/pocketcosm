@@ -13,8 +13,8 @@ def main():
 
     if "s pc-ambient-tail-active;" not in core:
         raise AssertionError("Ambient Core does not publish measured tail activity")
-    if "#X connect 30 0 107 0;" not in core:
-        raise AssertionError("tail activity is not derived from the wet-field envelope")
+    if "#X connect 111 0 107 0;" not in core:
+        raise AssertionError("tail activity is not derived from linked stereo envelopes")
     if "#X connect 95 0 68 0;" not in core:
         raise AssertionError("energy-aware lifecycle does not control the audible tail gate")
     if "#X connect 66 1 68 0;" in core:

@@ -43,6 +43,7 @@ python3 -m py_compile tests/hardware_session.py
 python3 -m py_compile tests/ambient_tail_gate.py
 python3 -m py_compile tests/ambient_capture.py
 python3 -m py_compile tests/ambient_energy.py
+python3 -m py_compile tests/stereo_detection.py
 python3 -m py_compile tests/output-recording-ui.py
 python3 -m py_compile pocketcosm_motion.py
 python3 -m py_compile tests/motion.py
@@ -89,6 +90,7 @@ tests/hardware_session.py
 tests/ambient_tail_gate.py
 tests/ambient_capture.py
 tests/ambient_energy.py
+tests/stereo_detection.py
 tests/reference-audition.py
 tests/motion.py
 tests/layers.py
