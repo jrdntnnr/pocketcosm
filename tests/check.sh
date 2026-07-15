@@ -19,6 +19,8 @@ bash -n build-dsp.sh launch-pocketcosm.sh restore-desktop-audio.sh \
   tests/rendered-micro-variations.sh tests/rendered-granule-variations.sh \
   tests/rendered-glitch-variations.sh tests/rendered-multidelay-variations.sh \
   tests/rendered-ambient-core.sh \
+  tests/ambient-hardware-preflight.sh tests/ambient-hardware-session.sh \
+  tests/hardware-listening-monitor.sh \
   tests/output-recording.sh tests/event-engine.sh tests/rendered-layers.sh \
   tests/layer2-undo.sh tests/project-persistence.sh tests/recording-preview.sh
 python3 -m py_compile pocketcosm-ui.py
@@ -37,6 +39,7 @@ python3 -m py_compile tests/ambient_scheduler.py
 python3 -m py_compile tests/ambient_topology.py
 python3 -m py_compile tests/ambient_shimmer.py
 python3 -m py_compile tests/ambient_controls.py
+python3 -m py_compile tests/hardware_session.py
 python3 -m py_compile tests/output-recording-ui.py
 python3 -m py_compile pocketcosm_motion.py
 python3 -m py_compile tests/motion.py
@@ -79,6 +82,7 @@ tests/ambient_scheduler.py
 tests/ambient_topology.py
 tests/ambient_shimmer.py
 tests/ambient_controls.py
+tests/hardware_session.py
 tests/reference-audition.py
 tests/motion.py
 tests/layers.py

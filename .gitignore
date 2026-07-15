@@ -13,6 +13,7 @@ midi-mappings.json
 midi-mappings.global.json
 projects/
 recovery/
+test-results/
 motion-presets.json.tmp
 *~
 .DS_Store

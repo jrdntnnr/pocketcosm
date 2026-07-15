@@ -428,3 +428,10 @@ Capture, Wet Only, Panic, legacy WARP mirroring, and all established safe bounds
 - [ ] New input integrates without abruptly erasing the established atmosphere
 - [ ] Production buffering runs without dropouts and with measured CPU headroom
 - [ ] No phase is called sonically complete from waveform metrics alone
+
+Hardware evidence is gathered with `tests/ambient-hardware-session.sh`. The
+wrapper uses the production launcher and shared engine lock, rejects current
+USB power/undervoltage events, records persistent application/kernel/resource
+logs, enforces exactly one Pd process, and stops early on active throttling,
+80 C CPU temperature, or critically low available memory. It is a safety
+harness, not evidence that the listening gates have passed.

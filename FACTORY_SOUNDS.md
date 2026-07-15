@@ -24,10 +24,12 @@ evolution, stereo movement, tonal balance, and whether level changes remain
 musical. Infinite/Hold must also be checked after ten minutes. Automated
 render metrics are safety evidence only and cannot approve a sound.
 
-Run `tests/hardware-listening-monitor.sh` alongside the normal app during the
-ten-minute pass. It attaches to exactly one existing Pd process and records CPU,
-resident memory, load, temperature, and firmware throttle flags without
-starting another engine.
+Run `tests/ambient-hardware-session.sh 600` for the ten-minute pass. It checks
+for current-boot USB power events, active firmware throttle flags, temperature,
+memory, the engine lock, and an already-running Pd before starting the normal
+app. It then enforces exactly one engine, stops on unsafe resource conditions,
+and preserves application, kernel, preflight, and resource logs under
+`test-results/hardware/` even if the next session begins after a reboot.
 
 The remaining 12 factory slots stay unchanged until all four candidates pass
 that protocol on the PocketTerm hardware.
