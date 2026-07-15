@@ -7,5 +7,12 @@ backups/
 config.env
 build/
 loops/*.wav
+motion-presets.json
+layer-presets.json
+midi-mappings.json
+midi-mappings.global.json
+projects/
+recovery/
+motion-presets.json.tmp
 *~
 .DS_Store

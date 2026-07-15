@@ -1,0 +1,12 @@
+#N canvas 80 80 300 210 10;
+#X obj 20 20 pt-midi-legacy-cc 11;
+#X obj 20 50 / 127;
+#X obj 20 80 clip 0 1;
+#X obj 20 110 t f f;
+#X obj 20 145 s pc-expression;
+#X obj 130 145 s pc-expression-r;
+#X connect 0 0 1 0;
+#X connect 1 0 2 0;
+#X connect 2 0 3 0;
+#X connect 3 0 4 0;
+#X connect 3 1 5 0;

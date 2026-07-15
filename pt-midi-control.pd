@@ -1,0 +1,7 @@
+#N canvas 80 80 420 260 10;
+#X obj 20 20 r pc-midi-ui-set;
+#X obj 20 55 route midi_custom;
+#X obj 20 90 s pc-midi-custom;
+#X obj 180 20 pt-ui-send midi_custom pc-midi-custom;
+#X connect 0 0 1 0;
+#X connect 1 0 2 0;

@@ -43,8 +43,8 @@
 #X obj 140 450 expr~ tanh($v1*0.85);
 #X obj 20 485 delwrite~ pc-memory-l 8000;
 #X obj 140 485 delwrite~ pc-memory-r 8000;
-#X obj 20 140 r~ pc-loop-pre-l;
-#X obj 140 140 r~ pc-loop-pre-r;
+#X obj 20 140 r~ pc-layers-pre-l;
+#X obj 140 140 r~ pc-layers-pre-r;
 #X obj 20 175 +~;
 #X obj 140 175 +~;
 #X obj 300 140 +~;

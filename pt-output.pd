@@ -52,8 +52,8 @@
 #X obj 420 530 +~;
 #X obj 420 560 *~ 0.5;
 #X obj 420 590 s~ pc-fxmono;
-#X obj 220 620 r~ pc-loop-monitor-l;
-#X obj 320 620 r~ pc-loop-monitor-r;
+#X obj 220 620 r~ pc-layers-monitor-l;
+#X obj 320 620 r~ pc-layers-monitor-r;
 #X obj 20 635 +~;
 #X obj 120 635 +~;
 #X obj 760 620 s~ pc-out-l;
@@ -99,8 +99,8 @@
 #X obj 320 635 *~;
 #X obj 700 560 s~ pc-fx-print-l;
 #X obj 800 560 s~ pc-fx-print-r;
-#X obj 680 705 r pc-loop-route;
-#X obj 680 735 pack f 40;
+#X obj 680 705 loadbang;
+#X msg 680 735 1 0;
 #X obj 680 765 line~;
 #X obj 790 735 sig~ 1;
 #X obj 790 765 -~;

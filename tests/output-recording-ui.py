@@ -68,9 +68,10 @@ def main():
 
         layout = controller.loop_layout()
         record = layout["output_record"]
-        if record.width < 280 or record.height < 50:
+        if record.width < 180 or record.height < 50:
             raise SystemExit("output recorder touch target is too small")
-        if record.colliderect(layout["quant"]) or record.colliderect(layout["bars"]):
+        if (record.colliderect(layout["quant"]) or record.colliderect(layout["bars"])
+                or record.colliderect(layout["source"])):
             raise SystemExit("output recorder touch target overlaps loop controls")
 
         controller.recording_dir = directory / "path with spaces"

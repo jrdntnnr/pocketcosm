@@ -59,6 +59,8 @@ tests over feature-count comparisons.
   effects while retaining compatibility with all existing engine presets
 - Validated 60, 40, and 20 ms hardware starts with the USB interface and
   retained 40 ms as the production buffer for additional long-session margin
+- Added four-route performance modulation, looping XY gestures, A/B scene
+  morphing, CC11 expression assignment, and companion preset persistence
 
 ## Next hardware session
 
@@ -233,7 +235,7 @@ direct-loop, and true-bypass controls.
 - [x] Use Pure Data's buffered WAV writer and report creation/free-space errors
 - [x] Add exact-bus, 24-bit format, channel separation, and sustained-write tests
 
-### Phase 10: hardware listening and validation (next)
+### Phase 10: hardware listening and validation (deferred)
 
 - [ ] Confirm stable stereo USB capture and PocketTerm speaker/headphone playback
 - [ ] Calibrate input trim, output trim, and system volume from representative sources
@@ -243,5 +245,63 @@ direct-loop, and true-bypass controls.
 - [ ] Measure physical round-trip latency at the production 40 ms buffer
 - [ ] Perform an hours-long USB-input/output clock-drift and recording soak
 - [ ] Document the validated interface, sample rate, levels, latency, and known limits
+
+### Phase 11: performance automation and modulation (complete)
+
+- [x] Add four assignable modulation routes with positive or inverted depth
+- [x] Add two tempo-synced LFOs, envelope following, and synced random hold
+- [x] Target Shape, Activity, Repeats, pitch, feedback, mix, space, tone, grain,
+  and memory while retaining bounded parameter ranges
+- [x] Record, interpolate, and loop up to 16 seconds of XY-pad movement
+- [x] Add A/B capture and continuous scene morphing with click-safe algorithm handoff
+- [x] Route MIDI CC11 expression to morph or any available motion destination
+- [x] Store routes, clocks, scenes, gestures, and expression assignments with
+  each preset in a backward-compatible companion file
+- [x] Add headless route, gesture, scene, persistence, and touch-layout tests
+
+### Phase 12: two-layer resampling looper (complete)
+
+- [x] Add a second independent 60-second true-stereo, two-bank phrase looper
+- [x] Give each layer record, play, overdub, undo, clear, reverse, half-speed,
+  routing, quantization, and automatic bar length
+- [x] Add dry-input, processed-return, protected-final-bus, and Layer A record
+  sources for Layer B
+- [x] Add equal-power A/B crossfade plus independent gain, pan, and mute
+- [x] Add one-cycle A-through-effects resampling and A+B-to-B bounce workflows
+- [x] Store Layer B audio and controls alongside preset slots in backward-
+  compatible companion files
+- [x] Render and assert source selection, layer isolation, crossfade, stereo,
+  undo, persistence, and bounded print duration
+
+### Phase 13: named sessions and projects (complete)
+
+- [x] Create, rename, duplicate, load, and delete named projects by touch
+- [x] Store preset companions, both loop layers, tempo, performance motion,
+  gain staging, and MIDI assignments within each project
+- [x] Keep paths portable and validate missing, partial, and corrupt projects
+- [x] Provide safe import/export archives without rewriting live factory presets
+
+### Phase 14: autosave and crash recovery (complete)
+
+- [x] Atomically journal changed control state and loop references
+- [x] Recover the most recent consistent session after power loss or process exit
+- [x] Preserve a last-known-good checkpoint when a write is interrupted
+- [x] Bound autosave frequency so disk I/O cannot interrupt audio performance
+
+### Phase 15: touchscreen recording library (complete)
+
+- [x] Browse completed output recordings without leaving Pocketcosm
+- [x] Preview, stop, rename, and delete recordings with confirmation
+- [x] Display duration, date, format, and free storage
+- [x] Keep recording and library file operations safe during shutdown
+
+### Phase 16: MIDI learn and expanded mapping (complete)
+
+- [x] Learn CC, note, and pedal assignments from the touchscreen
+- [x] Map continuous and momentary controls across effects, motion, layers,
+  transport, scenes, output recording, and project actions
+- [x] Support polarity, range, pickup, toggle, and momentary behavior
+- [x] Persist mappings per project with a recoverable global fallback
+- [x] Display incoming MIDI activity and provide conflict/reset controls
 
 No parity percentage should be published without controlled listening tests.

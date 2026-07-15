@@ -82,9 +82,13 @@ Interface:
 - SHAPE controls event age/length and bank character; ACTIVITY controls event
   frequency and onset response; FEEDBACK remains repeat depth and the selected
   subdivision supplies the shared rhythmic grid.
-- Loop: phrase record, play, overdub, undo, reverse, pre/post routing,
-  half-speed, fade, loop progress, hold-to-clear, and a separate REC OUTPUT
-  control for capturing the complete performance to disk
+- Loop: two independent true-stereo phrase layers with record, play, overdub,
+  undo, reverse, pre/post routing, half-speed, fade, quantization, and
+  hold-to-clear. The MIX / PRINT view adds equal-power A/B crossfade,
+  independent gain/pan/mute, A-through-effects resampling, A+B bounce, and a
+  separate REC OUTPUT control for capturing the complete performance to disk.
+  RECORDINGS opens the completed-WAV browser with metadata, protected preview,
+  touch rename, paging, free-space status, and confirmed delete-to-trash.
 - Edit: 16 presets (A/B banks) and detailed sound controls. Tapping a preset
   number recalls it immediately; LOAD reloads the selected slot and SAVE
   overwrites it. If a phrase loop exists, SAVE also writes its true-stereo
@@ -94,8 +98,18 @@ Interface:
   bar length, and direct-monitor choices. The selected slot's performance name
   is shown above the bank so its intended character is visible rather than
   represented by a number alone.
-- Mod: independent base pitch, shifted-voice blend, LFO depth, and LFO rate,
-  with OFF, SUBTLE, and WIDE shortcuts
+- Edit / Projects: named sessions capture the current control state, tempo,
+  motion, preset companion files, all preset-loop assets, and both active loop
+  layers. The touchscreen browser supports New, Load, Save, Rename, Duplicate,
+  Export, Import, and two-tap Delete-to-trash without rewriting `presets.txt`.
+- Motion: four touch views for assignable modulation ROUTES, recorded XY
+  GESTURES, A/B SCENES, and MIDI learn. Four routes can use either tempo-synced LFO,
+  input-envelope following, or random sample-and-hold to move Shape, Activity,
+  Repeats, pitch, feedback, mix, space, tone, grain, or memory. Gesture paths
+  loop automatically, while scenes continuously morph controls and use the
+  click-safe transition envelope when their effect algorithms differ. MIDI
+  learns CCs, notes, and pedals directly from the touchscreen, with pickup,
+  range, inversion, toggle/momentary modes, activity display, and conflicts.
 - Levels: true-stereo H1n input/output meters with peak hold, H1n input gain,
   post-effect output trim, final system volume, independent SOURCE/LOOP
   monitor mutes, master mute, and unity reset. Tap the meter panel to reset
@@ -209,9 +223,13 @@ are matched to a six-LU window while retaining headroom for sparse textures.
 
 Phrase looper:
 
-- Up to 60 seconds
-- True-stereo PRE/POST-FX recording and playback with two stereo undo banks
-- Record, overdub, play, undo, reverse, half-speed, fade, and clear
+- Two independent layers of up to 60 seconds each
+- True-stereo PRE/POST-FX recording and playback with two undo banks per layer
+- Independent record, overdub, play, undo, reverse, half-speed, fade,
+  quantization, automatic bar length, and clear
+- Layer B can record INPUT, FX RETURN, the protected FINAL BUS, or raw LAYER A
+- MIX / PRINT provides equal-power A/B crossfade, per-layer gain/pan/mute,
+  one-cycle A-through-FX resampling, and A+B-to-B bounce
 - PRE FX records the input and feeds loop playback through the active engine;
   POST FX records the effected signal and plays that printed result directly
 - Preset SAVE stores the active loop as a stereo WAV in `loops/`; recall
@@ -219,6 +237,9 @@ Phrase looper:
   quantization, monitor routing, and output trim. Empty slots preserve the
   active phrase, and a saved phrase replaces it only after its WAV loads
   successfully
+- Layer B uses `loops/slot-N-layer2.wav`; its controls are stored in the
+  backward-compatible `layer-presets.json` companion without changing the
+  established factory preset format
 - PRE-FX direct loop monitoring follows EFFECT FOCUS, so the processed loop is
   dominant by default; POST-FX loops remain full-level because they are
   already printed effects
@@ -235,15 +256,79 @@ Output recording:
   the WAV header is closed before normal app exit or service restart
 - Recording refuses to start below 64 MiB free and stops below 32 MiB, if the
   storage disappears, or if Pure Data fails to create the file
+- The RECORDINGS Loop tab lists valid WAVs newest-first with duration, date,
+  bit depth, channel count, and free storage. PREVIEW passes stereo audio
+  through Pocketcosm's normal output trim, system volume, and protection path.
+- RENAME uses the on-screen keyboard. DELETE requires a second tap and moves
+  the file into `.trash`; rename/delete remain locked while REC OUTPUT is
+  writing, and previews stop safely before app shutdown or file operations.
+
+Performance motion:
+
+- ROUTES provides four independent source/destination/depth assignments. Tap a
+  source or destination to cycle it, drag DEPTH left for inverted movement or
+  right for positive movement, and tap the three clock buttons to change LFO
+  and random divisions.
+- On GESTURE, tap ARM RECORD and draw either on its large pad or return to the
+  Perform XY pad. Lifting the finger closes and immediately loops up to 16
+  seconds of interpolated Shape/Activity movement. PLAY pauses or resumes it;
+  RESTART resets its phase.
+- On SCENES, set up a sound and CAPTURE A, set up a second sound and CAPTURE B,
+  then drag SCENE MORPH. Parameters interpolate continuously; differing effect
+  algorithms switch at the center through the existing safety transition.
+- Tap EXPRESSION to cycle CC11 assignment between OFF, scene MORPH, and every
+  modulation destination.
+- SAVE stores routes, clocks, scenes, gesture data, expression assignment, and
+  playback state beside the selected preset in `motion-presets.json`. LOAD and
+  preset recall restore the companion state without changing the established
+  30-value `presets.txt` format.
+
+Projects:
+
+- Open EDIT and tap PROJECTS. NEW and RENAME use the built-in touch keyboard;
+  LOAD restores the selected session and SAVE updates it.
+- Each project is a portable directory under `/home/pi/pocketcosm/projects/`
+  with versioned JSON, relative asset paths, companion files, preset loops,
+  and `audio/layer-a.wav` plus `audio/layer-b.wav` for the current live layers.
+- EXPORT writes a `.pcosm` archive to `~/Music/Pocketcosm/Projects/`; IMPORT
+  safely loads the newest archive in that directory and rejects path traversal.
+- DELETE requires a second tap and moves the project into recoverable `.trash`
+  storage. Missing active-layer audio is treated as an empty layer; corrupt
+  projects are excluded from the browser instead of partially loading.
+
+Autosave and recovery:
+
+- Control, tempo, gain, layer-routing, active-project, and performance-motion
+  state is checksummed and atomically journaled after one idle second, with a
+  minimum five-second write interval.
+- Current A/B loop audio is checkpointed separately and rate-limited; stopping
+  a recording or overdub requests an urgent checkpoint without allowing writes
+  more often than every two seconds.
+- `recovery/autosave.json` and `autosave.previous.json` retain two validated
+  generations. Loop WAVs likewise retain a previous known-good generation
+  before Pure Data rewrites them.
+- Pocketcosm automatically resumes the latest valid session after a clean exit
+  and identifies an interrupted-session recovery after a crash or power loss.
+  Corrupt/truncated current files fall back to the previous checksum-valid
+  state and WAV generation.
 
 MIDI:
 
-- MIDI clock sets tempo
-- Program changes 0-3 select modes
-- Program changes 4-7 recall presets
-- CC 1 mix, 2 feedback, 3 grain, 4 space, 5 tone, 6 density,
-  7 pitch, 8 pitch mix
-- Notes 36-40 control record, play, freeze, overdub, and undo
+- Open MOTION / MIDI, select a destination, tap LEARN, then move a CC/pedal or
+  press a note. Continuous destinations support absolute or jump-free pickup,
+  three ranges, and inversion; switches support toggle or momentary behavior.
+- Destinations cover effect controls, gains, layer mixer/transport, scene
+  morph/capture, final output recording, and project save/load.
+- Tap the status strip to advance through destination pages. CLEAR removes the
+  selected assignment; RESOLVE appears when controls share the same event and
+  keeps the currently selected assignment.
+- Mappings follow named projects. Sessions without a MIDI companion use the
+  recoverable global mapping file instead.
+- With no custom mappings, the original controls remain active: CC 1 mix,
+  2 feedback, 3 grain, 4 space, 5 tone, 6 density, 7 pitch, 8 pitch mix; CC 11
+  expression; notes 36-40 record, play, freeze, overdub, and undo; program
+  changes 0-3 select modes and 4-7 recall presets.
+- MIDI clock continues to set tempo.
 - Incoming MIDI is echoed to the MIDI output (Thru)
 
 Launch or stop the app with the `Pocketcosm` desktop icon, or run:

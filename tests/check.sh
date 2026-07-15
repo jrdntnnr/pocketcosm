@@ -5,33 +5,68 @@ project_dir="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$project_dir"
 
 bash -n build-dsp.sh launch-pocketcosm.sh restore-desktop-audio.sh \
-  toggle-pocketcosm.sh tests/pd-load.sh tests/loop-quantize.sh \
-  tests/loop-persistence.sh tests/preset-loop-isolation.sh \
+  toggle-pocketcosm.sh tests/pd-load.sh tests/loop-quantize.sh tests/layer2-quantize.sh \
+  tests/loop-persistence.sh tests/layer2-persistence.sh tests/preset-loop-isolation.sh \
   tests/cloud-events.sh tests/rendered-audio.sh \
   tests/rendered-variants.sh tests/rendered-loop-routes.sh tests/transitions.sh \
   tests/rendered-presets.sh tests/rendered-stability.sh tests/loop-motion.sh \
   tests/rendered-ambience.sh tests/rendered-output-stage.sh \
   tests/rendered-micro-variations.sh tests/rendered-granule-variations.sh \
   tests/rendered-glitch-variations.sh tests/rendered-multidelay-variations.sh \
-  tests/output-recording.sh tests/event-engine.sh
+  tests/output-recording.sh tests/event-engine.sh tests/rendered-layers.sh \
+  tests/layer2-undo.sh tests/project-persistence.sh tests/recording-preview.sh
 python3 -m py_compile pocketcosm-ui.py
 python3 -m py_compile tests/audio_metrics.py
 python3 -m py_compile tests/preset_loudness.py
 python3 -m py_compile tests/preset_values.py
 python3 -m py_compile tests/bank_mapping.py
 python3 -m py_compile tests/output-recording-ui.py
+python3 -m py_compile pocketcosm_motion.py
+python3 -m py_compile tests/motion.py
+python3 -m py_compile pocketcosm_layers.py
+python3 -m py_compile tests/layers.py
+python3 -m py_compile pocketcosm_projects.py
+python3 -m py_compile tests/projects.py
+python3 -m py_compile tests/project-ui.py
+python3 -m py_compile pocketcosm_recovery.py
+python3 -m py_compile tests/recovery.py
+python3 -m py_compile tests/recovery-ui.py
+python3 -m py_compile pocketcosm_recordings.py
+python3 -m py_compile tests/recordings.py
+python3 -m py_compile tests/recording-library-ui.py
+python3 -m py_compile pocketcosm_midi.py
+python3 -m py_compile tests/midi.py
+python3 -m py_compile tests/midi-ui.py
 git diff --check
 test "$(wc -l < presets.txt)" -eq 16
 awk 'NF != 30 { exit 1 }' presets.txt
+test "$(wc -l < tests/factory-presets.txt)" -eq 16
+awk 'NF != 30 { exit 1 }' tests/factory-presets.txt
 tests/pd-load.sh
 tests/event-engine.sh
 tests/output-recording.sh
 tests/loop-quantize.sh
+tests/layer2-quantize.sh
 tests/loop-persistence.sh
+tests/layer2-persistence.sh
+tests/rendered-layers.sh
+tests/layer2-undo.sh
 tests/preset-loop-isolation.sh
 tests/loop-motion.sh
 tests/preset_values.py
 tests/bank_mapping.py
+tests/motion.py
+tests/layers.py
+tests/projects.py
+tests/project-persistence.sh
+tests/project-ui.py
+tests/recovery.py
+tests/recovery-ui.py
+tests/recordings.py
+tests/recording-library-ui.py
+tests/recording-preview.sh
+tests/midi.py
+tests/midi-ui.py
 tests/cloud-events.sh
 tests/transitions.sh
 tests/rendered-ambience.sh
