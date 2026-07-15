@@ -109,7 +109,7 @@ BANK_NAMES = ("MICRO LOOP", "GRANULES", "GLITCH", "MULTI DELAY")
 BANK_COLORS = (GREEN, TEAL, PURPLE, BLUE)
 BANK_EFFECTS = (
     (("MOSAIC", 5, 0), ("SEQ", 5, 1), ("GLIDE", 5, 2)),
-    (("HAZE", 0, 0), ("TUNNEL", 0, 1), ("STRUM", 0, 2)),
+    (("BLOOM", 0, 0), ("TUNNEL", 0, 1), ("CONSTELLATION", 0, 2)),
     (("BLOCKS", 1, 0), ("INTERRUPT", 1, 1), ("ARP", 2, 0)),
     (("PATTERN", 4, 0), ("WARP", 4, 2)),
 )
@@ -277,7 +277,7 @@ def bank_effect_target(bank, effect):
 
 
 PRESET_NAMES = (
-    "DUST HAZE", "DEEP TUNNEL", "GLASS STRUM", "CLOUD BLOOM",
+    "INFINITE GLASS", "DARK CATHEDRAL", "TAPE NEBULA", "SLOW CONSTELLATION",
     "HARD BLOCKS", "INTERRUPT", "CHOP SHOP", "ARP RISE",
     "ARP SCATTER", "TAPE RETURN", "REVERSE WARP", "DELAY FIELD",
     "RESONANT WARP", "MOSAIC", "MICRO SEQ", "GLIDE DOWN",
@@ -286,7 +286,7 @@ PRESET_NAMES = (
 # Per-engine variants (sub-modes). Selecting a variant applies a parameter
 # macro for that engine. Names match the design handoff.
 VARIANT_NAMES = (
-    ("HAZE", "TUNNEL", "STRUM"),
+    ("BLOOM", "TUNNEL", "CONSTELLATION"),
     ("BLOCKS", "INTERRUPT", "CHOP"),
     ("UP", "DOWN", "RANDOM"),
     ("TAPE", "SWELL", "WARP"),
@@ -373,12 +373,17 @@ XY_SPECS = (
     ),
 )
 
+AMBIENT_XY_SPEC = (
+    ("EVOLUTION →", ("ambient_evolution", 0, 1, "lin")),
+    ("REGENERATE", ("ambient_regenerate", 0, 1, "lin")),
+)
+
 # Fader specs: (key, label, low, high, color, unit, curve)
 PERFORM_SLIDERS = (
-    ("delay", "MEMORY", 20, 1000, BLUE, "ms", "log"),
-    ("feedback", "FEEDBACK", 0, 0.97, ORANGE, "%", "lin"),
+    ("ambient_time", "TIME", 0, 1, BLUE, "%", "lin"),
     ("space", "SPACE", 0, 1, PURPLE, "%", "lin"),
-    ("mix", "EFFECT FOCUS", 0, 1, GREEN, "%", "lin"),
+    ("tone", "TONE", 50, 120, GREEN, "midi", "lin"),
+    ("mix", "MIX", 0, 1, TEAL, "%", "lin"),
 )
 EDIT_SLIDERS = (
     ("grain", "GRAIN", 40, 1000, TEAL, "ms", "log"),
@@ -414,7 +419,8 @@ LAYER_SOURCES = ("INPUT", "FX RETURN", "FINAL BUS", "LAYER A")
 EVENT_DIRECTIONS = ("FORWARD", "REVERSE", "ALTERNATE", "RANDOM")
 # Sound params remembered per engine (Phase 16 per-effect memory).
 PARAM_KEYS = ("grain", "delay", "bpm", "pitch", "pitchmix", "texture",
-              "density", "onset", "tone", "feedback", "space", "mix")
+              "density", "onset", "tone", "feedback", "space", "mix",
+              "ambient_time", "ambient_evolution", "ambient_regenerate")
 
 
 DEFAULTS = {
@@ -428,6 +434,9 @@ DEFAULTS = {
     "grain": 220.0, "delay": 480.0, "bpm": 100.0, "pitch": 0.0, "pitchmix": 0.0,
     "texture": 0.55, "density": 0.5, "onset": 0.5, "tone": 110.0,
     "feedback": 0.45, "space": 0.3, "mix": 0.82,
+    "ambient_capture": 0.82, "ambient_time": 0.1875,
+    "ambient_evolution": 0.5, "ambient_regenerate": 0.45,
+    "ambient_seed": 1701.0,
     "loop_record": 0.0, "loop_play": 0.0, "loop_reverse": 0.0, "loop_route": 0.0,
     "loop_halfspeed": 0.0, "loop_ms": 1000.0, "loop_phase": 0.0,
     "loop_quantize": 0.0, "loop_bars": 0.0, "loop_armed": 0.0,
@@ -782,7 +791,10 @@ class PocketcosmUI:
                     self.motion.reset_smoothing()
                     self.autosave.mark_dirty(time.monotonic())
                 else:
-                    self.set_value(target, mapped)
+                    if target.startswith("ambient_") and target != "ambient_capture":
+                        self.set_performance_value(target, mapped)
+                    else:
+                        self.set_value(target, mapped)
             elif output_type == "action":
                 self.action(target)
             elif output_type == "ui_action":
@@ -947,6 +959,38 @@ class PocketcosmUI:
     def toggle(self, key):
         self.set_value(key, 0 if self.state.get(key, 0) >= 0.5 else 1)
 
+    def toggle_ambient_capture(self):
+        enabled = self.state.get("ambient_capture", 0.82) >= 0.01
+        self.set_performance_value("ambient_capture", 0.0 if enabled else 1.0)
+
+    def toggle_wet_only(self):
+        wet_only = (self.state.get("source_monitor", 1) < 0.5
+                    and self.state.get("loop_monitor", 1) < 0.5)
+        value = 1.0 if wet_only else 0.0
+        self.set_value("source_monitor", value)
+        self.set_value("loop_monitor", value)
+
+    def performance_xy_spec(self):
+        mode = int(self.state["mode"]) % len(XY_SPECS)
+        variant = round(self.state.get("variant", 0))
+        if mode == 0 or (mode == 5 and variant == 0) or (mode == 4 and variant == 2):
+            return AMBIENT_XY_SPEC
+        return XY_SPECS[mode]
+
+    def set_performance_value(self, key, value):
+        """Send semantic ambient controls and mirror them to legacy processors."""
+        value = float(value)
+        self.set_value(key, value)
+        amount = max(0.0, min(1.0, value))
+        if key == "ambient_time":
+            self.set_value("grain", 40.0 + amount * 960.0)
+            self.set_value("delay", 20.0 + amount * 1780.0)
+        elif key == "ambient_evolution":
+            self.set_value("density", amount)
+            self.set_value("texture", 0.12 + amount * 0.83)
+        elif key == "ambient_regenerate":
+            self.set_value("feedback", min(0.97, amount))
+
     def cycle_event_direction(self):
         direction = (round(self.state.get("event_direction", 0)) + 1) % len(EVENT_DIRECTIONS)
         self.set_value("event_direction", direction)
@@ -964,7 +1008,9 @@ class PocketcosmUI:
 
     def save_motion_preset(self):
         try:
-            self.motion_store.save_slot(int(self.state["preset_slot"]), self.motion)
+            self.motion_store.save_slot(
+                int(self.state["preset_slot"]), self.motion, self.session_snapshot()
+            )
         except OSError:
             self.flash("motion_error")
 
@@ -1196,6 +1242,11 @@ class PocketcosmUI:
     def recall_motion_preset(self, slot):
         replacement = MotionEngine()
         self.motion_store.load_slot(slot, replacement)
+        for key, value in self.motion_store.load_ambient_slot(slot).items():
+            if key in ("ambient_time", "ambient_evolution", "ambient_regenerate"):
+                self.set_performance_value(key, value)
+            else:
+                self.set_value(key, value)
         self.motion = replacement
         self.motion_sent = {}
         self.motion_discrete = None
@@ -1208,14 +1259,13 @@ class PocketcosmUI:
         self.flash(f"scene_{name.lower()}")
 
     def apply_xy_amounts(self, xa, ya):
-        mode = int(self.state["mode"]) % len(XY_SPECS)
-        xs, ys = XY_SPECS[mode]
+        xs, ys = self.performance_xy_spec()
         for axis, amount in ((xs, xa), (ys, ya)):
             for key, low, high, curve in axis[1:]:
                 value = self.denormalized(low, high, amount, curve)
                 if key in ("bpm", "pitch", "tone"):
                     value = round(value)
-                self.set_value(key, value)
+                self.set_performance_value(key, value)
 
     def update_motion(self, now):
         if self.pending_motion_recall is not None:
@@ -1251,12 +1301,13 @@ class PocketcosmUI:
             self.motion_discrete = signature
 
         mode = int(self.state["mode"]) % len(XY_SPECS)
+        xy_spec = self.performance_xy_spec()
         effective = self.motion.tick(
             now,
             self.motion_base,
             self.motion_base.get("bpm", self.state["bpm"]),
             max(self.state.get("inmeter_l", -100), self.state.get("inmeter_r", -100)),
-            XY_SPECS[mode],
+            xy_spec,
         )
         for key, value in effective.items():
             previous = self.motion_sent.get(key)
@@ -1866,7 +1917,7 @@ class PocketcosmUI:
                 pygame.draw.circle(self.screen, color if i == step else (173, 158, 122),
                                    (x, indicator_y), 3 if i == step else 2)
         # XY pad
-        xs, ys = XY_SPECS[mode]
+        xs, ys = self.performance_xy_spec()
         xprimary, yprimary = xs[1], ys[1]
         fx = self.normalized(xprimary[1], xprimary[2],
                              self.state[xprimary[0]], xprimary[3])
@@ -1876,14 +1927,17 @@ class PocketcosmUI:
         for r, (k, label, lo, hi, c, unit, curve) in zip(L["faders"], PERFORM_SLIDERS):
             self.fader(r, c, self.state[k], lo, hi, label, unit, curve)
         # actions
-        rec = self.state["loop_record"] >= 0.5
-        armed = self.state["loop_armed"] >= 0.5
         self.lamp(L["actions"][0], TEAL, "on" if self.state["freeze"] >= 0.5 else "off", "HOLD", 16, radius=7)
-        self.lamp(L["actions"][1], RED, "on" if (rec or armed or self.is_flash("capture")) else "off", "CAPTURE", 16, radius=7)
-        direction = round(self.state.get("event_direction", 0)) % len(EVENT_DIRECTIONS)
-        self.lamp(L["actions"][2], BLUE, "on" if direction else "off",
-                  EVENT_DIRECTIONS[direction], 11, radius=7, sublabel="EVENT DIRECTION")
-        self.lamp(L["actions"][3], GOLD, "on" if self.state["bypass"] >= 0.5 else "off", "BYPASS", 16, radius=7)
+        capture = self.state.get("ambient_capture", 0.82) >= 0.01
+        self.lamp(L["actions"][1], RED, "on" if capture else "off", "CAPTURE", 15,
+                  radius=7, sublabel="LISTENING" if capture else "MEMORY LOCKED")
+        wet_only = (self.state.get("source_monitor", 1) < 0.5
+                    and self.state.get("loop_monitor", 1) < 0.5)
+        self.lamp(L["actions"][2], BLUE, "on" if wet_only else "off", "WET ONLY", 13,
+                  radius=7, sublabel="AMBIENT BUS")
+        self.lamp(L["actions"][3], ORANGE,
+                  "on" if self.is_flash("ambient_panic") else "off", "PANIC", 15,
+                  radius=7, sublabel="CLEAR REGEN")
 
     def loop_keys(self):
         if self.loop_view == 1:
@@ -2206,7 +2260,8 @@ class PocketcosmUI:
                   radius=7, sublabel="MUTED" if source_muted else "MONITOR")
         self.lamp(L["loop"], RED, "on" if loop_muted else "off", "DIRECT LOOP", 11,
                   radius=7, sublabel="MUTED" if loop_muted else "MONITOR")
-        self.lamp(L["unity"], BLUE, "off", "UNITY", 14, radius=7)
+        self.lamp(L["unity"], GOLD, "on" if self.state["bypass"] >= 0.5 else "off",
+                  "BYPASS", 14, radius=7, sublabel="BUFFERED TAIL")
         muted = self.state["master_volume"] <= 0.001
         self.lamp(L["mute"], RED, "on" if muted else "off",
                   "UNMUTE" if muted else "MASTER MUTE", 13, radius=7)
@@ -2375,7 +2430,10 @@ class PocketcosmUI:
         value = self.denormalized(lo, hi, amount, curve)
         if k in ("bpm", "pitch", "tone"):
             value = round(value)
-        self.set_value(k, value)
+        if k.startswith("ambient_"):
+            self.set_performance_value(k, value)
+        else:
+            self.set_value(k, value)
 
     def update_xy(self, pos):
         L = self.perform_layout()
@@ -2443,11 +2501,11 @@ class PocketcosmUI:
             if L["actions"][0].collidepoint(pos):
                 self.toggle("freeze")
             elif L["actions"][1].collidepoint(pos):
-                self.action("record_request"); self.flash("capture")
+                self.toggle_ambient_capture()
             elif L["actions"][2].collidepoint(pos):
-                self.cycle_event_direction()
+                self.toggle_wet_only()
             elif L["actions"][3].collidepoint(pos):
-                self.toggle("bypass")
+                self.action("ambient_panic"); self.flash("ambient_panic")
 
         elif self.page == 1:
             if self.recording_name_mode:
@@ -2812,11 +2870,7 @@ class PocketcosmUI:
             elif L["loop"].collidepoint(pos):
                 self.toggle("loop_monitor")
             elif L["unity"].collidepoint(pos):
-                for key, value in (("input_gain", 1.0), ("output_gain", 1.0),
-                                   ("master_volume", 1.0), ("source_monitor", 1.0),
-                                   ("loop_monitor", 1.0)):
-                    self.set_value(key, value)
-                self.unmuted_master = 1.0
+                self.toggle("bypass")
             elif L["mute"].collidepoint(pos):
                 if self.state["master_volume"] <= 0.001:
                     self.set_value("master_volume", max(0.05, self.unmuted_master))

@@ -25,7 +25,7 @@
 #X obj 570 660 s pc-ambient-voice-5;
 #X obj 680 660 s pc-ambient-voice-6;
 #X obj 790 660 s pc-ambient-voice-7;
-#X obj 180 150 t b b b b b b;
+#X obj 180 150 t b b b b b b b;
 #X obj 720 180 pt-random-walk 0.18 0.55 11;
 #X obj 720 210 + 0;
 #X obj 560 180 pt-random-walk 0.14 0.5 23;
@@ -44,6 +44,8 @@
 #X obj 820 300 pt-random-walk 0.16 0.5 67;
 #X obj 820 340 pt-random-walk 0.22 0.35 83;
 #X obj 700 340 r pc-ambient-profile;
+#X obj 700 380 pt-random-walk 0.08 0.5 97;
+#X obj 700 410 s pc-ambient-diffusion;
 #X connect 0 0 1 0;
 #X connect 2 0 3 0;
 #X connect 3 0 4 0;
@@ -62,6 +64,7 @@
 #X connect 26 3 27 0;
 #X connect 26 4 42 0;
 #X connect 26 5 43 0;
+#X connect 26 6 45 0;
 #X connect 27 0 28 0;
 #X connect 28 0 39 4;
 #X connect 26 2 29 0;
@@ -86,6 +89,7 @@
 #X connect 44 0 31 2;
 #X connect 44 0 34 3;
 #X connect 44 0 37 3;
+#X connect 45 0 46 0;
 #X connect 37 0 38 0;
 #X connect 38 1 39 1;
 #X connect 38 0 39 0;

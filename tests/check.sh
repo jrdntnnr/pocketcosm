@@ -22,6 +22,8 @@ python3 -m py_compile tests/ambient_evolution.py
 python3 -m py_compile tests/preset_loudness.py
 python3 -m py_compile tests/preset_values.py
 python3 -m py_compile tests/bank_mapping.py
+python3 -m py_compile tests/ambient-ui.py
+python3 -m py_compile tests/pd_structure.py
 python3 -m py_compile tests/output-recording-ui.py
 python3 -m py_compile pocketcosm_motion.py
 python3 -m py_compile tests/motion.py
@@ -57,6 +59,8 @@ tests/preset-loop-isolation.sh
 tests/loop-motion.sh
 tests/preset_values.py
 tests/bank_mapping.py
+tests/ambient-ui.py
+tests/pd_structure.py
 tests/motion.py
 tests/layers.py
 tests/projects.py

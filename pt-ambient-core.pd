@@ -94,6 +94,8 @@
 #X obj 1010 600 expr if($f1>0\,80\,15000);
 #X obj 1040 470 pt-ambient-profile;
 #X obj 20 445 pt-ambient-feedback-topology;
+#X obj 1040 510 pt-ambient-dsp-gate;
+#X obj 1040 540 switch~;
 #X connect 11 0 13 0;
 #X connect 12 0 14 0;
 #X connect 11 0 87 0;
@@ -133,6 +135,7 @@
 #X connect 35 0 94 1;
 #X connect 94 0 42 0;
 #X connect 94 1 43 0;
+#X connect 95 0 96 0;
 #X connect 60 0 86 0;
 #X connect 42 0 44 0;
 #X connect 43 0 45 0;

@@ -1,0 +1,24 @@
+# Pocketcosm ambient reference sounds
+
+These are listening candidates, not approved factory presets. The first four
+slots in `tests/factory-presets.txt` intentionally use wet-only routing so the
+processor must carry the performance. Existing `presets.txt` user data is not
+rewritten.
+
+| Slot | Sound | Processor | Reference source | Musical role | Expected 30–60 second arc |
+| ---: | --- | --- | --- | --- | --- |
+| 1 | Infinite Glass | BLOOM | One bright major/add9 chord | Harmonic bed and transition wash | The attack dissolves, upper partials emerge in separate stereo positions, and the field continues changing without an obvious repeat. |
+| 2 | Dark Cathedral | TUNNEL | Low fifth or sparse baritone notes | Dark drone beneath a performance | Initial pitch identity sinks into a filtered cycle; low-mid energy remains bounded while downshifted shadows slowly exchange sides. |
+| 3 | Tape Nebula | MOSAIC | Short melodic phrase or drumless sample | Recognizable but transformed accompaniment | Several speeds overlap, recognizable fragments recur at new depths, and the phrase gradually smears into tape-like space. |
+| 4 | Slow Constellation | CONSTELLATION | Sparse piano, guitar, or mallet attacks | Large negative-space texture | Only selected attacks return; fragments appear far apart, travel independently, and leave long connected tails between events. |
+
+## Approval protocol
+
+For each candidate, record the reference source dry and wet-only, listen at
+10, 30, and 60 seconds after the source stops, then assess identity retention,
+evolution, stereo movement, tonal balance, and whether level changes remain
+musical. Infinite/Hold must also be checked after ten minutes. Automated
+render metrics are safety evidence only and cannot approve a sound.
+
+The remaining 12 factory slots stay unchanged until all four candidates pass
+that protocol on the PocketTerm hardware.

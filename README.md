@@ -49,21 +49,20 @@ disabled automatically.
 Interface:
 
 - Perform: four effect banks—Micro Loop, Granules, Glitch, and Multi Delay—
-  exposing the 11 canonical MOSAIC/SEQ/GLIDE, HAZE/TUNNEL/STRUM,
-  BLOCKS/INTERRUPT/ARP, and PATTERN/WARP effect identities. The page also has
-  a per-effect XY pad, macro controls, Hold, Capture, and Bypass. The pad is a
-  two-dimensional performance macro: horizontal SHAPE changes multiple grain,
-  tone, and articulation parameters while vertical ACTIVITY changes multiple
-  event-rate, clock, repeat, and ambience parameters appropriate to the active
-  engine. EFFECT FOCUS is intentionally effect-forward through most of its
-  range. Rhythmic effects show their current position on a shared 16-step clock.
+  retain the existing 11-slot compatibility map. The ambient hero processors
+  are BLOOM, TUNNEL, MOSAIC, CONSTELLATION, and WARP. For those sounds, the
+  large XY surface is EVOLUTION × REGENERATE and the adjacent controls are
+  TIME, SPACE, TONE, and MIX. HOLD latches the evolving field, CAPTURE locks or
+  opens the reservoir, WET ONLY removes both direct monitor paths, and PANIC
+  clears protected regeneration. Bypass is on Levels so the performance page
+  remains focused on shaping the ambient output.
 - Micro Loop effects each expose four additional touch variations: SHARDS,
   OCTAVES, FIFTHS, and DRIFT for MOSAIC; GRID, SKIP, BURST, and SPARSE for SEQ;
   and RISE, FALL, PENDULUM, and SCATTER for GLIDE. Each variation changes the
   fragment trigger, duration, pitch path, and repeat topology.
 - Granules effects also expose four touch variations: MIST, BLOOM, PULSE, and
-  BACKWASH for HAZE; DRONE, DESCEND, RESONATE, and INFINITE for TUNNEL; and
-  FORWARD, REVERSE, ALTERNATE, and RANDOM for STRUM. They change onset/clock
+  BACKWASH for BLOOM; DRONE, DESCEND, RESONATE, and INFINITE for TUNNEL; and
+  FORWARD, REVERSE, ALTERNATE, and RANDOM for CONSTELLATION. They change onset/clock
   scheduling, scan direction, pitch trajectory, chain length, and Clouds
   texture while retaining the bank's live-input response.
 - Glitch effects expose four variations each: QUARTERS, SYNCOPATE, TUMBLE, and
@@ -73,15 +72,16 @@ Interface:
 - Multi Delay exposes STRAIGHT, PINGPONG, CASCADE, and POLY for PATTERN, plus
   CLASSIC, BEND, ORBIT, and MELT for WARP. PATTERN rearranges or rotates stereo
   beat divisions; WARP adds clocked delay-time bends and resonant filter motion.
-- All four banks share an always-running eight-second stereo phrase memory.
-  Onsets and subdivision events replay recent material through two overlapping
-  six-millisecond-faded voices before it enters the selected effect processor.
-- The blue EVENT DIRECTION button cycles FORWARD, REVERSE, ALTERNATE, and
-  RANDOM. It is global and independent of effect presets, so direction remains
-  stable while changing sounds.
-- SHAPE controls event age/length and bank character; ACTIVITY controls event
-  frequency and onset response; FEEDBACK remains repeat depth and the selected
-  subdivision supplies the shared rhythmic grid.
+- The ambient core uses a protected 60-second true-stereo reservoir and eight
+  independently enveloped voices. Energy-aware writing prevents silence from
+  erasing captured material. Seeded correlated walks move scan, duration, pan,
+  diffusion, pitch set, and voice life; stereo diffusion, sparse up/down pitch
+  injection, ducked plate space, and topology-specific regeneration occur
+  inside the loop.
+- BLOOM favors harmonic swells, TUNNEL uses a dark long-cycle return, MOSAIC
+  overlaps recognizable material at several speeds, and CONSTELLATION leaves
+  sparse attacks in a large field. WARP retains the established pitch/filter
+  delay processor, with semantic controls mirrored to its legacy parameters.
 - Loop: two independent true-stereo phrase layers with record, play, overdub,
   undo, reverse, pre/post routing, half-speed, fade, quantization, and
   hold-to-clear. The MIX / PRINT view adds equal-power A/B crossfade,
@@ -104,15 +104,15 @@ Interface:
   Export, Import, and two-tap Delete-to-trash without rewriting `presets.txt`.
 - Motion: four touch views for assignable modulation ROUTES, recorded XY
   GESTURES, A/B SCENES, and MIDI learn. Four routes can use either tempo-synced LFO,
-  input-envelope following, or random sample-and-hold to move Shape, Activity,
-  Repeats, pitch, feedback, mix, space, tone, grain, or memory. Gesture paths
+  input-envelope following, or random sample-and-hold to move Evolution,
+  Regenerate, Time, pitch, feedback, mix, space, tone, grain, or memory. Gesture paths
   loop automatically, while scenes continuously morph controls and use the
   click-safe transition envelope when their effect algorithms differ. MIDI
   learns CCs, notes, and pedals directly from the touchscreen, with pickup,
   range, inversion, toggle/momentary modes, activity display, and conflicts.
 - Levels: true-stereo H1n input/output meters with peak hold, H1n input gain,
   post-effect output trim, final system volume, independent SOURCE/LOOP
-  monitor mutes, master mute, and unity reset. Tap the meter panel to reset
+  monitor mutes, master mute, and buffered bypass. Tap the meter panel to reset
   held peaks; play the loudest expected source and adjust INPUT until the
   guidance reads CALIBRATION GOOD. Muting SOURCE or LOOP removes only its
   direct monitor path; it can still feed the active effect, allowing
@@ -271,15 +271,16 @@ Performance motion:
   and random divisions.
 - On GESTURE, tap ARM RECORD and draw either on its large pad or return to the
   Perform XY pad. Lifting the finger closes and immediately loops up to 16
-  seconds of interpolated Shape/Activity movement. PLAY pauses or resumes it;
+  seconds of interpolated Evolution/Regenerate movement. PLAY pauses or resumes it;
   RESTART resets its phase.
 - On SCENES, set up a sound and CAPTURE A, set up a second sound and CAPTURE B,
   then drag SCENE MORPH. Parameters interpolate continuously; differing effect
   algorithms switch at the center through the existing safety transition.
 - Tap EXPRESSION to cycle CC11 assignment between OFF, scene MORPH, and every
   modulation destination.
-- SAVE stores routes, clocks, scenes, gesture data, expression assignment, and
-  playback state beside the selected preset in `motion-presets.json`. LOAD and
+- SAVE stores routes, clocks, scenes, gesture data, expression assignment,
+  ambient controls, deterministic evolution seed, and playback state beside
+  the selected preset in `motion-presets.json`. LOAD and
   preset recall restore the companion state without changing the established
   30-value `presets.txt` format.
 

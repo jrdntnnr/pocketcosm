@@ -21,7 +21,7 @@ def main():
     ui = load_ui()
     expected = (
         ("MICRO LOOP", ("MOSAIC", "SEQ", "GLIDE")),
-        ("GRANULES", ("HAZE", "TUNNEL", "STRUM")),
+        ("GRANULES", ("BLOOM", "TUNNEL", "CONSTELLATION")),
         ("GLITCH", ("BLOCKS", "INTERRUPT", "ARP")),
         ("MULTI DELAY", ("PATTERN", "WARP")),
     )
@@ -143,6 +143,8 @@ def main():
         select_variation = ui.PocketcosmUI.select_variation
         perform_layout = ui.PocketcosmUI.perform_layout
         update_xy = ui.PocketcosmUI.update_xy
+        performance_xy_spec = ui.PocketcosmUI.performance_xy_spec
+        set_performance_value = ui.PocketcosmUI.set_performance_value
         cycle_event_direction = ui.PocketcosmUI.cycle_event_direction
         denormalized = staticmethod(ui.PocketcosmUI.denormalized)
 
@@ -245,25 +247,33 @@ def main():
     if "event_direction" not in bridge or "pc-event-direction-mode" not in bridge:
         raise SystemExit("global event direction is missing from the UI bridge")
 
-    # Every performance-pad axis must be a real multi-parameter macro. Exercise
-    # the same update method used by touch input and ensure all advertised
-    # targets move; this prevents a regression to a feedback-only pad.
-    for mode, axes in enumerate(ui.XY_SPECS):
-        if any(len(axis) < 3 for axis in axes):
-            raise SystemExit(f"mode {mode} has a single-parameter XY axis")
+    # Hero processors use the semantic EVOLUTION x REGENERATE surface and
+    # mirror those controls to legacy parameters for WARP compatibility.
+    for mode, variant in ((0, 0), (0, 1), (0, 2), (5, 0), (4, 2)):
         controller.state["mode"] = mode
+        controller.state["variant"] = variant
+        if controller.performance_xy_spec() != ui.AMBIENT_XY_SPEC:
+            raise SystemExit(f"hero {(mode, variant)} did not select the ambient XY surface")
         controller.set_keys = []
         pad = controller.perform_layout()["pad"]
         controller.update_xy((pad.x + round(pad.width * 0.8),
                               pad.y + round(pad.height * 0.2)))
-        expected_keys = [target[0] for axis in axes for target in axis[1:]]
-        if controller.set_keys != expected_keys:
-            raise SystemExit(
-                f"mode {mode} XY touch did not update every macro target: "
-                f"{controller.set_keys} != {expected_keys}"
-            )
-        if len(set(expected_keys)) != len(expected_keys):
-            raise SystemExit(f"mode {mode} XY axes fight over the same parameter")
+        for key in ("ambient_evolution", "ambient_regenerate",
+                    "density", "texture", "feedback"):
+            if key not in controller.set_keys:
+                raise SystemExit(f"ambient XY did not update {key}: {controller.set_keys}")
+
+    # Non-hero legacy processors retain their established multiparameter pad.
+    controller.state["mode"] = 1
+    controller.state["variant"] = 0
+    axes = ui.XY_SPECS[1]
+    controller.set_keys = []
+    pad = controller.perform_layout()["pad"]
+    controller.update_xy((pad.x + round(pad.width * 0.8),
+                          pad.y + round(pad.height * 0.2)))
+    expected_keys = [target[0] for axis in axes for target in axis[1:]]
+    if controller.set_keys != expected_keys:
+        raise SystemExit("legacy XY surface lost its advertised macro targets")
 
     for mode in (0, 1, 2, 4, 5):
         shape = {target[0] for target in ui.XY_SPECS[mode][0][1:]}

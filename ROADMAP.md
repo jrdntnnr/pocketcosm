@@ -328,26 +328,34 @@ with no clipping. The protected writer stops silence from erasing captured audio
 
 ### Phase 18: protected stereo regeneration and infinite Hold
 
-- [ ] Replace the mono global feedback return with cross-coupled stereo regeneration
-- [ ] Separate processor feedback from ambient REGENERATE
-- [ ] Put high-pass damping, tone shaping, saturation, and energy control inside the loop
+- [x] Replace the mono global feedback return with cross-coupled stereo regeneration
+- [x] Separate processor feedback from ambient REGENERATE
+- [x] Put high-pass damping, tone shaping, saturation, and energy control inside the loop
 - [ ] Make 100% regeneration and latched Hold stable operating states with a panic clear
 - [ ] Sustain a ten-minute wet-only render without runaway level or stereo collapse
 
+Implementation note: the soak test now records three ten-second windows instead
+of a continuous 116 MB WAV, runs without an audio device, and refuses to start
+while another Pd process exists. The hardware soak remains deliberately open
+after an abrupt Pi reboot during the earlier concurrent-process test.
+
 ### Phase 19: perceptual evolution
 
-- [ ] Add correlated, seeded random walks for scan, duration, pan, diffusion, and pitch
-- [ ] Give voices independent birth, development, and decay trajectories
-- [ ] Prefer configurable musical pitch sets over unrestricted random transposition
+- [x] Add correlated, seeded random walks for scan, duration, pan, diffusion, and pitch
+- [x] Give voices independent birth, development, and decay trajectories
+- [x] Prefer configurable musical pitch sets over unrestricted random transposition
 - [ ] Keep evolving after source silence without exposing a short periodic cycle
-- [ ] Add EVOLUTION as a semantic macro and persist its deterministic seed
+- [x] Add EVOLUTION as a semantic macro and persist its deterministic seed
+
+The optional ambient block in `motion-presets.json` preserves the semantic
+controls and seed without changing the established 30-value user preset format.
 
 ### Phase 20: cinematic regenerative space
 
-- [ ] Place stereo diffusion before and inside the regeneration path
-- [ ] Integrate a long modulated FDN/plate space with frequency-dependent decay
-- [ ] Add sparse shimmer/downshift injection and attack ducking
-- [ ] Preserve tails through processor changes and buffered bypass
+- [x] Place stereo diffusion before and inside the regeneration path
+- [x] Integrate a long modulated FDN/plate space with frequency-dependent decay
+- [x] Add sparse shimmer/downshift injection and attack ducking
+- [x] Preserve tails through processor changes and buffered bypass
 - [ ] Validate mono compatibility, moving stereo energy, and bounded low-frequency buildup
 
 ### Phase 21: five hero processors
@@ -357,16 +365,20 @@ with no clipping. The protected writer stops silence from erasing captured audio
 - [ ] MOSAIC: recognizable material overlaps at multiple speeds
 - [ ] CONSTELLATION: sparse onset fragments drift through a large stereo field
 - [ ] WARP: retain and improve the strongest existing pitch/filter delay behavior
-- [ ] Give each processor a distinct memory/regeneration topology rather than macro-only variants
+- [x] Give each processor a distinct memory/regeneration topology rather than macro-only variants
 
 ### Phase 22: ambient performance controls
 
-- [ ] Center the primary workflow on CAPTURE, TIME, EVOLUTION, REGENERATE,
+- [x] Center the primary workflow on CAPTURE, TIME, EVOLUTION, REGENERATE,
   SPACE, TONE, and MIX
-- [ ] Map the XY pad to a dramatic EVOLUTION × REGENERATE performance surface
-- [ ] Keep advanced routing, motion, and MIDI on secondary pages
-- [ ] Make wet-only performance, latched Hold, and panic clear immediately accessible
-- [ ] Keep every primary touchscreen target within the established safe bounds
+- [x] Map the XY pad to a dramatic EVOLUTION × REGENERATE performance surface
+- [x] Keep advanced routing, motion, and MIDI on secondary pages
+- [x] Make wet-only performance, latched Hold, and panic clear immediately accessible
+- [x] Keep every primary touchscreen target within the established safe bounds
+
+Evidence: `tests/ambient-ui.py` exercises the same 640×480 rectangles and touch
+handler used by the device. It verifies semantic faders, the XY surface, Hold,
+Capture, Wet Only, Panic, legacy WARP mirroring, and all established safe bounds.
 
 ### Phase 23: listening-led factory preset replacement
 
