@@ -75,14 +75,17 @@ Interface:
 - The ambient core uses a protected 60-second true-stereo reservoir and eight
   independently enveloped voices. Energy-aware writing prevents silence from
   erasing captured material. Seeded correlated walks move scan, duration, pan,
-  diffusion, pitch set, and voice life; stereo diffusion, sparse up/down pitch
-  injection, ducked plate space, and topology-specific regeneration occur
-  inside the loop.
+  diffusion, pitch set, and voice life. Three shared incommensurate multi-minute
+  trajectories create a slower deterministic arc across those walks; stereo
+  diffusion, sparse up/down pitch injection, ducked plate space, and
+  topology-specific regeneration occur inside the loop.
 - BLOOM favors harmonic swells, TUNNEL uses a dark long-cycle return, MOSAIC
   overlaps recognizable material at several speeds, and CONSTELLATION leaves
   sparse attacks in a large field. WARP retains the established pitch/filter
   delay processor, with semantic controls mirrored to its legacy parameters
-  and a filtered, saturated true-stereo regeneration return.
+  and a filtered, saturated true-stereo regeneration return. Each Ambient Core
+  hero also has independently drifting left/right long and short regeneration
+  taps rather than sharing one fixed delay layout.
 - Loop: two independent true-stereo phrase layers with record, play, overdub,
   undo, reverse, pre/post routing, half-speed, fade, quantization, and
   hold-to-clear. The MIX / PRINT view adds equal-power A/B crossfade,

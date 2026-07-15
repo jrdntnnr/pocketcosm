@@ -96,6 +96,7 @@
 #X obj 20 445 pt-ambient-feedback-topology;
 #X obj 1040 510 pt-ambient-dsp-gate;
 #X obj 1040 540 switch~;
+#X obj 1040 570 pt-ambient-arc;
 #X connect 11 0 13 0;
 #X connect 12 0 14 0;
 #X connect 11 0 87 0;

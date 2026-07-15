@@ -5,7 +5,7 @@
 #X obj 150 120 / 1000;
 #X obj 150 150 expr ($f1-0.5)*\$1;
 #X obj 20 90 f \$2;
-#X obj 20 185 expr min(max($f1+$f2\,0)\,1);
+#X obj 20 185 expr if(($f1+$f2)<0\,-($f1+$f2)\,if(($f1+$f2)>1\,2-($f1+$f2)\,$f1+$f2));
 #X obj 20 220 t f f;
 #X obj 20 255 outlet;
 #X obj 300 20 r pc-ambient-seed;
@@ -13,6 +13,7 @@
 #X msg 300 90 seed \$1;
 #X obj 390 20 loadbang;
 #X obj 390 55 f \$2;
+#X obj 300 125 t b f;
 #X connect 0 0 1 0;
 #X connect 1 1 2 0;
 #X connect 1 0 5 0;
@@ -23,7 +24,9 @@
 #X connect 6 0 7 0;
 #X connect 7 1 5 1;
 #X connect 7 0 8 0;
-#X connect 9 0 10 0;
+#X connect 9 0 14 0;
+#X connect 14 1 10 0;
+#X connect 14 0 13 0;
 #X connect 10 0 11 0;
 #X connect 11 0 2 0;
 #X connect 12 0 13 0;

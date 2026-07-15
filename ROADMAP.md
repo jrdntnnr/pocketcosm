@@ -353,6 +353,13 @@ independence without adding loop gain.
 
 The optional ambient block in `motion-presets.json` preserves the semantic
 controls and seed without changing the established 30-value user preset format.
+`pt-ambient-arc.pd` adds three shared, seeded trajectories built from
+incommensurate multi-minute periods. They continuously reshape scan age, voice
+duration, pan, and energy; reseeding now also resets reflected random-walk state
+instead of inheriting an unrelated prior trajectory. The control-level bounds,
+determinism, seed separation, and absence of a 30–180 second common repeat are
+checked by `tests/ambient_scheduler.py`; audible non-repetition remains a
+listening/render gate.
 
 ### Phase 20: cinematic regenerative space
 
@@ -370,6 +377,14 @@ controls and seed without changing the established 30-value user preset format.
 - [ ] CONSTELLATION: sparse onset fragments drift through a large stereo field
 - [ ] WARP: retain and improve the strongest existing pitch/filter delay behavior
 - [x] Give each processor a distinct memory/regeneration topology rather than macro-only variants
+
+The four Ambient Core profiles now combine distinct cadence, fragment bounds,
+memory-age ranges, musical pitch sets, feedback matrices, filter limits, and
+independently modulated left/right long and short regeneration taps. Those tap
+times drift on the shared multi-minute arc and remain below the 900 ms topology
+memory limit. `tests/ambient_topology.py` checks that the profiles cannot reduce
+to one channel-matched delay layout. The five sound-character boxes remain open
+until the profiles pass listening rather than merely structural distinction.
 
 ### Phase 22: ambient performance controls
 
