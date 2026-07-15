@@ -282,6 +282,8 @@ PRESET_NAMES = (
     "ARP SCATTER", "TAPE RETURN", "REVERSE WARP", "DELAY FIELD",
     "RESONANT WARP", "MOSAIC", "MICRO SEQ", "GLIDE DOWN",
 )
+REFERENCE_PRESET_COUNT = 4
+REFERENCE_SEEDS = (1701, 2713, 3911, 4903)
 
 # Per-engine variants (sub-modes). Selecting a variant applies a parameter
 # macro for that engine. Names match the design handoff.
@@ -506,6 +508,7 @@ class PocketcosmUI:
         self.bank_effect = [0, 0, 0, 0]
         self.effect_variation = [[0 for _ in effects] for effects in BANK_EFFECTS]
         self.preset_bank = 0
+        self.reference_mode = False
         self.edit_view = 0
         self.sub = [0, 0, 0, 0, 0, 0]  # remembered variant per engine
         self.subdiv = 1  # tempo subdivision index
@@ -730,6 +733,11 @@ class PocketcosmUI:
                 self.autosave.mark_audio_dirty(time.monotonic())
             else:
                 self.autosave.mark_dirty(time.monotonic())
+
+    def action_value(self, key, value):
+        self.send(f"action {key} {float(value):.6g}")
+        if hasattr(self, "autosave"):
+            self.autosave.mark_dirty(time.monotonic())
 
     def mark_motion_dirty(self):
         if hasattr(self, "autosave"):
@@ -1015,6 +1023,16 @@ class PocketcosmUI:
             )
         except OSError:
             self.flash("motion_error")
+
+    def recall_reference(self, slot):
+        slot = int(slot)
+        if not 0 <= slot < REFERENCE_PRESET_COUNT:
+            return False
+        self.set_value("preset_slot", slot)
+        self.set_value("ambient_seed", REFERENCE_SEEDS[slot])
+        self.action_value("reference_recall", slot)
+        self.flash("reference_recall")
+        return True
 
     def save_layer_preset(self):
         try:
@@ -1812,6 +1830,7 @@ class PocketcosmUI:
         L["subdiv"] = pygame.Rect(196, 381, 104, 36)
         L["revstyle"] = pygame.Rect(308, 381, 104, 36)
         L["clk"] = pygame.Rect(420, 381, 100, 36)
+        L["reference"] = pygame.Rect(530, 381, 92, 36)
         return L
 
     def project_layout(self):
@@ -2151,26 +2170,41 @@ class PocketcosmUI:
             return
         bank = self.preset_bank
         slot = int(self.state["preset_slot"])
-        self.text(f"#{slot + 1}  {PRESET_NAMES[slot % len(PRESET_NAMES)]}",
+        prefix = "REF" if self.reference_mode else f"#{slot + 1}"
+        self.text(f"{prefix}  {PRESET_NAMES[slot % len(PRESET_NAMES)]}",
                   (622, 64), "mono", 11, PURPLE, "midright")
         for i, r in enumerate(L["presets"]):
             if i == 0:
-                self.lamp(r, PURPLE, "off", "A/B", 15, sublabel="9-16" if bank else "1-8")
+                if self.reference_mode:
+                    self.lamp(r, PURPLE, "on", "REF", 13, sublabel="1-4")
+                else:
+                    self.lamp(r, PURPLE, "off", "A/B", 15, sublabel="9-16" if bank else "1-8")
             elif 1 <= i <= 8:
                 s = bank * 8 + (i - 1)
-                self.lamp(r, GREEN, "on" if slot == s else "off", str(s + 1), 15)
+                if self.reference_mode:
+                    self.lamp(r, GREEN, "on" if slot == i - 1 else
+                              ("off" if i <= REFERENCE_PRESET_COUNT else "dead"), str(i), 15)
+                else:
+                    self.lamp(r, GREEN, "on" if slot == s else "off", str(s + 1), 15)
             elif i == 9:
-                self.lamp(r, GREEN, "on" if self.is_flash("preset_recall") else "off", "LOAD", 15)
+                flash = "reference_recall" if self.reference_mode else "preset_recall"
+                self.lamp(r, GREEN, "on" if self.is_flash(flash) else "off",
+                          "AUDITION" if self.reference_mode else "LOAD", 12 if self.reference_mode else 15)
             else:
                 busy = self.state["persistence_busy"] >= 0.5
-                self.lamp(r, ORANGE, "on" if (busy or self.is_flash("preset_save")) else "off",
-                          "WRITING" if busy else "SAVE", 12 if busy else 15)
+                if self.reference_mode:
+                    self.lamp(r, ORANGE, "dead", "LOCKED", 12, sublabel="READ ONLY")
+                else:
+                    self.lamp(r, ORANGE, "on" if (busy or self.is_flash("preset_save")) else "off",
+                              "WRITING" if busy else "SAVE", 12 if busy else 15)
         for r, (k, label, lo, hi, c, unit, curve) in zip(L["params"], EDIT_SLIDERS):
             self.fader(r, c, self.state[k], lo, hi, label, unit, curve)
         self.lamp(L["demo"], GREEN, "on" if self.state["demo"] >= 0.5 else "off", "DEMO INPUT", 14, radius=8)
         self.lamp(L["subdiv"], GOLD, "on", SUBDIVISIONS[self.subdiv][0], 15, radius=8, sublabel="SYNC")
         self.lamp(L["revstyle"], PURPLE, "on", REVERB_STYLES[self.revstyle][0], 14, radius=8, sublabel="VERB")
         self.lamp(L["clk"], BLUE, "on" if self.state["midiclock"] >= 0.5 else "off", "MIDI CLK", 13, radius=8)
+        self.lamp(L["reference"], RED, "on" if self.reference_mode else "off",
+                  "REFERENCE", 10, radius=8, sublabel="READ ONLY")
 
     def project_page(self):
         L = self.project_layout()
@@ -2707,6 +2741,12 @@ class PocketcosmUI:
             for i, r in enumerate(L["presets"]):
                 if not r.collidepoint(pos):
                     continue
+                if self.reference_mode:
+                    if 1 <= i <= REFERENCE_PRESET_COUNT:
+                        self.recall_reference(i - 1)
+                    elif i == 9:
+                        self.recall_reference(int(self.state["preset_slot"]))
+                    return
                 if i == 0:
                     self.preset_bank ^= 1
                 elif 1 <= i <= 8:
@@ -2739,6 +2779,10 @@ class PocketcosmUI:
                 self.set_value("reverb_style", REVERB_STYLES[self.revstyle][1])
             elif L["clk"].collidepoint(pos):
                 self.toggle("midiclock")
+            elif L["reference"].collidepoint(pos):
+                self.reference_mode = not self.reference_mode
+                if self.reference_mode:
+                    self.recall_reference(0)
 
         elif self.page == 3:
             L = self.mod_layout()

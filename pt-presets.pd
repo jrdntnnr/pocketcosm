@@ -138,6 +138,14 @@
 #X obj 1100 20 r pc-preset-file;
 #X obj 1100 50 list prepend read;
 #X obj 1100 80 list trim;
+#X obj 1000 520 text define pc-factory-presets;
+#X obj 1000 550 loadbang;
+#X msg 1000 580 read /home/pi/pocketcosm/tests/factory-presets.txt;
+#X obj 1000 620 r pc-factory-recall;
+#X obj 1000 650 t f b;
+#X obj 1080 680 s pc-transition-begin;
+#X obj 1000 680 pipe 15;
+#X obj 1000 710 text get pc-factory-presets;
 #X connect 1 0 2 0;
 #X connect 1 0 3 0;
 #X connect 2 0 0 0;
@@ -264,3 +272,10 @@
 #X connect 136 0 137 0;
 #X connect 137 0 138 0;
 #X connect 138 0 0 0;
+#X connect 140 0 141 0;
+#X connect 141 0 139 0;
+#X connect 142 0 143 0;
+#X connect 143 1 144 0;
+#X connect 143 0 145 0;
+#X connect 145 0 146 0;
+#X connect 146 0 32 0;

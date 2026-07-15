@@ -5,6 +5,10 @@ slots in `tests/factory-presets.txt` intentionally use wet-only routing so the
 processor must carry the performance. Existing `presets.txt` user data is not
 rewritten.
 
+Open **EDIT → EFFECT PRESETS**, tap **REFERENCE**, then use slots 1–4 or
+**AUDITION**. This bank is read-only: it does not recall user loops or motion,
+and SAVE remains locked until REFERENCE is switched off.
+
 | Slot | Sound | Processor | Reference source | Musical role | Expected 30–60 second arc |
 | ---: | --- | --- | --- | --- | --- |
 | 1 | Infinite Glass | BLOOM | One bright major/add9 chord | Harmonic bed and transition wash | The attack dissolves, upper partials emerge in separate stereo positions, and the field continues changing without an obvious repeat. |

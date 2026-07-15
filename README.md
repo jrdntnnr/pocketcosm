@@ -98,6 +98,10 @@ Interface:
   bar length, and direct-monitor choices. The selected slot's performance name
   is shown above the bank so its intended character is visible rather than
   represented by a number alone.
+- Edit / Reference: a read-only audition bank exposes the four pending ambient
+  listening candidates without replacing `presets.txt`, user loop audio, or
+  motion companions. Tap REFERENCE, then slots 1–4; SAVE remains locked while
+  this bank is active.
 - Edit / Projects: named sessions capture the current control state, tempo,
   motion, preset companion files, all preset-loop assets, and both active loop
   layers. The touchscreen browser supports New, Load, Save, Rename, Duplicate,

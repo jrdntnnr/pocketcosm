@@ -65,7 +65,7 @@
 #X obj 420 290 t f f;
 #X obj 420 320 s pc-preset-slot;
 #X obj 515 320 s pc-preset-slot-r;
-#X obj 20 370 route overdub undo clear preset_recall preset_save fade record_request overdub_request transition output_record_start output_record_stop ambient_panic;
+#X obj 20 370 route overdub undo clear preset_recall preset_save fade record_request overdub_request transition output_record_start output_record_stop ambient_panic reference_recall;
 #X obj 20 400 s pc-loop-overdub;
 #X obj 145 400 s pc-loop-undo;
 #X obj 250 400 s pc-loop-clear;
@@ -181,6 +181,7 @@
 #X obj 1100 860 pt-ui-send ambient_evolution pc-ambient-evolution;
 #X obj 720 885 pt-ui-send ambient_regenerate pc-ambient-regenerate;
 #X obj 930 885 pt-ui-send ambient_seed pc-ambient-seed;
+#X obj 760 600 s pc-factory-recall;
 #X connect 0 0 1 0;
 #X connect 1 0 2 0;
 #X connect 1 1 66 0;
@@ -288,9 +289,9 @@
 #X connect 161 0 162 0;
 #X connect 161 1 163 0;
 #X connect 2 44 166 0;
-#X connect 66 12 167 0;
-#X connect 66 12 168 0;
-#X connect 66 12 169 0;
+#X connect 66 13 167 0;
+#X connect 66 13 168 0;
+#X connect 66 13 169 0;
 #X connect 2 38 170 0;
 #X connect 2 39 171 0;
 #X connect 2 40 172 0;
@@ -298,3 +299,4 @@
 #X connect 2 42 174 0;
 #X connect 2 43 175 0;
 #X connect 66 11 176 0;
+#X connect 66 12 182 0;

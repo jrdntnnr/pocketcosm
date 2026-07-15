@@ -24,6 +24,7 @@ python3 -m py_compile tests/preset_values.py
 python3 -m py_compile tests/bank_mapping.py
 python3 -m py_compile tests/ambient-ui.py
 python3 -m py_compile tests/pd_structure.py
+python3 -m py_compile tests/reference-audition.py
 python3 -m py_compile tests/output-recording-ui.py
 python3 -m py_compile pocketcosm_motion.py
 python3 -m py_compile tests/motion.py
@@ -61,6 +62,7 @@ tests/preset_values.py
 tests/bank_mapping.py
 tests/ambient-ui.py
 tests/pd_structure.py
+tests/reference-audition.py
 tests/motion.py
 tests/layers.py
 tests/projects.py
