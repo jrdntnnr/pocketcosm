@@ -353,6 +353,11 @@ Implementation note: the soak test now records three ten-second windows instead
 of a continuous 116 MB WAV, runs without an audio device, and refuses to start
 while another Pd process exists. The hardware soak remains deliberately open
 after an abrupt Pi reboot during the earlier concurrent-process test.
+The Hold runner now also uses reduced priority, start/runtime thermal and memory
+guards, persistent commit-tagged logs, and crash-resilient copies of the early
+and middle windows as soon as each closes. `tests/ambient_hold_safety.py`
+verifies that harness; only a normal exit plus all three analyzed windows can
+close the ten-minute gate.
 The legacy/WARP path now also returns through a filtered, softly saturated
 left/right cross-coupling matrix; `tests/stereo-regeneration.py` verifies that
 the old mono return is no longer consumed and that the matrix preserves stereo

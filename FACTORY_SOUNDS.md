@@ -36,6 +36,13 @@ processors, and preserves WAVs, Pd logs, metrics, commit ID, and environmental
 readings under `test-results/renders/`. Use the `all` argument only after each
 individual processor is known to complete safely.
 
+Only after the one-minute passes succeed, run
+`tests/rendered-ambient-hold.sh`. Its reduced-priority ten-minute job monitors
+memory and temperature throughout and copies the 10–20 second and 300–310
+second windows to persistent storage immediately after they close. A late
+reboot therefore retains partial evidence and the Pd log under
+`test-results/hold/`; partial files never count as a passing Hold gate.
+
 Run `tests/ambient-hardware-session.sh 600` for the ten-minute pass. It checks
 for current-boot USB power events, active firmware throttle flags, temperature,
 memory, the engine lock, and an already-running Pd before starting the normal
