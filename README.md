@@ -75,7 +75,9 @@ Interface:
   beat divisions; WARP adds clocked delay-time bends and resonant filter motion.
 - The ambient core uses a protected 60-second true-stereo reservoir and eight
   independently enveloped voices. Energy-aware writing prevents silence from
-  erasing captured material. Seeded correlated walks move scan, duration, pan,
+  erasing captured material, while each detected onset opens a retriggerable
+  1.2-second window that keeps the attack and its decay together. Seeded
+  correlated walks move scan, duration, pan,
   diffusion, pitch set, and voice life. Three shared incommensurate multi-minute
   trajectories create a slower deterministic arc across those walks; stereo
   diffusion, sparse up/down pitch injection, ducked plate space, and

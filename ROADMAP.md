@@ -325,6 +325,10 @@ Evidence: `tests/rendered-ambient-core.sh` records 64.85 seconds from a
 three-second source. Its 50–60 second wet-only window measures -49.53 dBFS,
 0.29 stereo correlation, and 0.22 similarity to the preceding analysis window,
 with no clipping. The protected writer stops silence from erasing captured audio.
+Reservoir input now combines the sustained energy detector with a retriggerable
+1.2-second onset window, retaining the decay after an attack falls back below
+the sustained threshold without bypassing CAPTURE or Hold;
+`tests/ambient_capture.py` verifies that authority and signal order.
 
 ### Phase 18: protected stereo regeneration and infinite Hold
 
