@@ -81,7 +81,8 @@ Interface:
 - BLOOM favors harmonic swells, TUNNEL uses a dark long-cycle return, MOSAIC
   overlaps recognizable material at several speeds, and CONSTELLATION leaves
   sparse attacks in a large field. WARP retains the established pitch/filter
-  delay processor, with semantic controls mirrored to its legacy parameters.
+  delay processor, with semantic controls mirrored to its legacy parameters
+  and a filtered, saturated true-stereo regeneration return.
 - Loop: two independent true-stereo phrase layers with record, play, overdub,
   undo, reverse, pre/post routing, half-speed, fade, quantization, and
   hold-to-clear. The MIX / PRINT view adds equal-power A/B crossfade,
