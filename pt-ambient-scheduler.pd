@@ -5,7 +5,7 @@
 #X msg 140 50 1;
 #X obj 140 80 metro 850;
 #X obj 140 110 s \$0-trigger;
-#X obj 280 20 r pc-density;
+#X obj 280 20 r pc-ambient-evolution;
 #X obj 280 50 expr if($f2==0\,2100-(1500*min(max($f1\,0)\,1))\,if($f2==1\,2600-(1700*min(max($f1\,0)\,1))\,if($f2==2\,5200-(3600*min(max($f1\,0)\,1))\,1250-(850*min(max($f1\,0)\,1)))));
 #X obj 20 100 r \$0-trigger;
 #X obj 20 130 spigot 0;

@@ -359,7 +359,9 @@ duration, pan, and energy; reseeding now also resets reflected random-walk state
 instead of inheriting an unrelated prior trajectory. The control-level bounds,
 determinism, seed separation, and absence of a 30–180 second common repeat are
 checked by `tests/ambient_scheduler.py`; audible non-repetition remains a
-listening/render gate.
+listening/render gate. Scheduler cadence now consumes semantic EVOLUTION
+directly, so project, MIDI, motion, and touch changes do not depend on a legacy
+Density mirror to reach the engine.
 
 ### Phase 20: cinematic regenerative space
 
@@ -398,6 +400,12 @@ than merely structural distinction.
 - [x] Keep advanced routing, motion, and MIDI on secondary pages
 - [x] Make wet-only performance, latched Hold, and panic clear immediately accessible
 - [x] Keep every primary touchscreen target within the established safe bounds
+
+Every primary control now terminates in the Ambient Core itself rather than
+only updating the compatibility engine. In particular, TONE drives separate
+smoothed cutoffs for the audible field and its regeneration loop, while
+semantic EVOLUTION directly controls scheduler cadence. This integration is
+guarded by `tests/ambient_controls.py` in addition to the touchscreen test.
 
 Evidence: `tests/ambient-ui.py` exercises the same 640×480 rectangles and touch
 handler used by the device. It verifies semantic faders, the XY surface, Hold,

@@ -55,7 +55,8 @@ Interface:
   TIME, SPACE, TONE, and MIX. HOLD latches the evolving field, CAPTURE locks or
   opens the reservoir, WET ONLY removes both direct monitor paths, and PANIC
   clears protected regeneration. Bypass is on Levels so the performance page
-  remains focused on shaping the ambient output.
+  remains focused on shaping the ambient output. TONE shapes both the audible
+  field and the spectrum retained by its regeneration loop.
 - Micro Loop effects each expose four additional touch variations: SHARDS,
   OCTAVES, FIFTHS, and DRIFT for MOSAIC; GRID, SKIP, BURST, and SPARSE for SEQ;
   and RISE, FALL, PENDULUM, and SCATTER for GLIDE. Each variation changes the

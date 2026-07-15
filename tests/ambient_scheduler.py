@@ -60,6 +60,8 @@ def require_static_wiring():
             raise AssertionError(f"long-form bus is not connected: {bus}")
     if "pt-ambient-arc;" not in core:
         raise AssertionError("ambient core does not instantiate the long-form arc")
+    if "r pc-ambient-evolution;" not in scheduler or "r pc-density;" in scheduler:
+        raise AssertionError("scheduler cadence bypasses the semantic Evolution control")
     if "t b f;" not in walk or "#X connect 14 0 13 0;" not in walk:
         raise AssertionError("seed changes do not reset random-walk state")
     if "2-($f1+$f2)" not in walk:
