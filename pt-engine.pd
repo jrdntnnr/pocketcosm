@@ -32,3 +32,5 @@
 #X obj 610 20 pt-layer-control;
 #X obj 610 55 pt-project-persistence;
 #X obj 610 90 pt-recording-preview;
+#X obj 610 125 pt-midi-events;
+#X obj 610 160 pt-midi-control;

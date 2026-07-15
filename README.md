@@ -102,12 +102,14 @@ Interface:
   motion, preset companion files, all preset-loop assets, and both active loop
   layers. The touchscreen browser supports New, Load, Save, Rename, Duplicate,
   Export, Import, and two-tap Delete-to-trash without rewriting `presets.txt`.
-- Motion: three touch views for assignable modulation ROUTES, recorded XY
-  GESTURES, and A/B SCENES. Four routes can use either tempo-synced LFO,
+- Motion: four touch views for assignable modulation ROUTES, recorded XY
+  GESTURES, A/B SCENES, and MIDI learn. Four routes can use either tempo-synced LFO,
   input-envelope following, or random sample-and-hold to move Shape, Activity,
   Repeats, pitch, feedback, mix, space, tone, grain, or memory. Gesture paths
   loop automatically, while scenes continuously morph controls and use the
-  click-safe transition envelope when their effect algorithms differ.
+  click-safe transition envelope when their effect algorithms differ. MIDI
+  learns CCs, notes, and pedals directly from the touchscreen, with pickup,
+  range, inversion, toggle/momentary modes, activity display, and conflicts.
 - Levels: true-stereo H1n input/output meters with peak hold, H1n input gain,
   post-effect output trim, final system volume, independent SOURCE/LOOP
   monitor mutes, master mute, and unity reset. Tap the meter panel to reset
@@ -312,13 +314,21 @@ Autosave and recovery:
 
 MIDI:
 
-- MIDI clock sets tempo
-- Program changes 0-3 select modes
-- Program changes 4-7 recall presets
-- CC 1 mix, 2 feedback, 3 grain, 4 space, 5 tone, 6 density,
-  7 pitch, 8 pitch mix
-- CC 11 controls the selected Motion-page expression destination
-- Notes 36-40 control record, play, freeze, overdub, and undo
+- Open MOTION / MIDI, select a destination, tap LEARN, then move a CC/pedal or
+  press a note. Continuous destinations support absolute or jump-free pickup,
+  three ranges, and inversion; switches support toggle or momentary behavior.
+- Destinations cover effect controls, gains, layer mixer/transport, scene
+  morph/capture, final output recording, and project save/load.
+- Tap the status strip to advance through destination pages. CLEAR removes the
+  selected assignment; RESOLVE appears when controls share the same event and
+  keeps the currently selected assignment.
+- Mappings follow named projects. Sessions without a MIDI companion use the
+  recoverable global mapping file instead.
+- With no custom mappings, the original controls remain active: CC 1 mix,
+  2 feedback, 3 grain, 4 space, 5 tone, 6 density, 7 pitch, 8 pitch mix; CC 11
+  expression; notes 36-40 record, play, freeze, overdub, and undo; program
+  changes 0-3 select modes and 4-7 recall presets.
+- MIDI clock continues to set tempo.
 - Incoming MIDI is echoed to the MIDI output (Thru)
 
 Launch or stop the app with the `Pocketcosm` desktop icon, or run:

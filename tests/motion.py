@@ -102,7 +102,7 @@ def main():
             self.motion_view = 0
 
     layout_harness = LayoutHarness()
-    for view in range(3):
+    for view in range(4):
         layout_harness.motion_view = view
         layout = layout_harness.mod_layout()
         if any(rect.height < 38 for rect in layout["tabs"]):

@@ -34,6 +34,9 @@ python3 -m py_compile tests/recovery-ui.py
 python3 -m py_compile pocketcosm_recordings.py
 python3 -m py_compile tests/recordings.py
 python3 -m py_compile tests/recording-library-ui.py
+python3 -m py_compile pocketcosm_midi.py
+python3 -m py_compile tests/midi.py
+python3 -m py_compile tests/midi-ui.py
 git diff --check
 test "$(wc -l < presets.txt)" -eq 16
 awk 'NF != 30 { exit 1 }' presets.txt
@@ -62,6 +65,8 @@ tests/recovery-ui.py
 tests/recordings.py
 tests/recording-library-ui.py
 tests/recording-preview.sh
+tests/midi.py
+tests/midi-ui.py
 tests/cloud-events.sh
 tests/transitions.sh
 tests/rendered-ambience.sh

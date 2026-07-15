@@ -295,13 +295,13 @@ direct-loop, and true-bypass controls.
 - [x] Display duration, date, format, and free storage
 - [x] Keep recording and library file operations safe during shutdown
 
-### Phase 16: MIDI learn and expanded mapping
+### Phase 16: MIDI learn and expanded mapping (complete)
 
-- [ ] Learn CC, note, and pedal assignments from the touchscreen
-- [ ] Map continuous and momentary controls across effects, motion, layers,
+- [x] Learn CC, note, and pedal assignments from the touchscreen
+- [x] Map continuous and momentary controls across effects, motion, layers,
   transport, scenes, output recording, and project actions
-- [ ] Support polarity, range, pickup, toggle, and momentary behavior
-- [ ] Persist mappings per project with a recoverable global fallback
-- [ ] Display incoming MIDI activity and provide conflict/reset controls
+- [x] Support polarity, range, pickup, toggle, and momentary behavior
+- [x] Persist mappings per project with a recoverable global fallback
+- [x] Display incoming MIDI activity and provide conflict/reset controls
 
 No parity percentage should be published without controlled listening tests.

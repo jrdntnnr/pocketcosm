@@ -53,6 +53,13 @@ def main():
             if controller.recovery_journal.load()["controls"]["bpm"] != 149:
                 raise SystemExit("UI autosave did not journal a changed control")
 
+            controller.autosave.dirty_since = None
+            controller.page = 3
+            controller.motion_view = 0
+            controller.pointer_down(controller.mod_layout()["sources"][0].center)
+            if controller.autosave.dirty_since is None:
+                raise SystemExit("motion-only edit did not trigger recovery autosave")
+
             controller.autosave.mark_audio_dirty(time.monotonic() - 3, urgent=True)
             controller.autosave.last_audio_save = time.monotonic() - 3
             controller.update()

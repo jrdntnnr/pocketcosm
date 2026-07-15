@@ -47,6 +47,7 @@ from pocketcosm_layers import (
 from pocketcosm_projects import PROJECT_STATE_KEYS, ProjectError, ProjectManager
 from pocketcosm_recovery import AutosaveScheduler, RecoveryJournal
 from pocketcosm_recordings import RecordingError, RecordingLibrary
+from pocketcosm_midi import MIDI_DESTINATIONS, MidiMappingEngine, MidiMappingStore
 
 
 WIDTH, HEIGHT = 640, 480
@@ -446,7 +447,7 @@ DEFAULTS = {
     "outmeter_l": -100.0, "outmeter_r": -100.0, "clip": 0.0,
     "output_recording": 0.0, "output_record_seconds": 0.0,
     "output_record_error": 0.0, "expression": 0.0,
-    "project_busy": 0.0, "project_error": 0.0,
+    "project_busy": 0.0, "project_error": 0.0, "midi_custom": 0.0,
     "previewing": 0.0,
 }
 
@@ -563,6 +564,22 @@ class PocketcosmUI:
             midi_path=os.environ.get("POCKETCOSM_MIDI_MAPPINGS", DEFAULT_MIDI_MAPPING_PATH),
             live_loops=pathlib.Path(PROJECT_DIR) / "loops",
         )
+        self.midi_store = MidiMappingStore(
+            os.environ.get("POCKETCOSM_MIDI_MAPPINGS", DEFAULT_MIDI_MAPPING_PATH)
+        )
+        self.midi = MidiMappingEngine(self.midi_store.load())
+        self.midi_storage_available = True
+        try:
+            self.midi_store.activate(self.midi.mappings)
+        except OSError:
+            self.midi_storage_available = False
+        self.midi_target_index = 0
+        self.midi_page_index = 0
+        self.midi_last_activity = 0.0
+        self.midi_message = (
+            "MOVE A CONTROL TO SEE MIDI ACTIVITY"
+            if self.midi_storage_available else "MIDI STORAGE UNAVAILABLE"
+        )
         self.projects = self.project_manager.list_projects()
         self.recovery_journal = RecoveryJournal(
             os.environ.get("POCKETCOSM_RECOVERY_ROOT", DEFAULT_RECOVERY_ROOT)
@@ -575,6 +592,8 @@ class PocketcosmUI:
         self.rx.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self.rx.bind(("127.0.0.1", UI_PORT))
         self.rx.setblocking(False)
+
+        self.set_value("midi_custom", 1 if self.midi.mappings else 0)
 
         if self.pending_recovery is not None:
             self.restore_recovery(self.pending_recovery)
@@ -702,6 +721,84 @@ class PocketcosmUI:
                 self.autosave.mark_audio_dirty(time.monotonic())
             else:
                 self.autosave.mark_dirty(time.monotonic())
+
+    def mark_motion_dirty(self):
+        if hasattr(self, "autosave"):
+            self.autosave.mark_dirty(time.monotonic())
+
+    def selected_midi_target(self):
+        return MIDI_DESTINATIONS[
+            max(0, min(self.midi_target_index, len(MIDI_DESTINATIONS) - 1))
+        ][0]
+
+    def save_midi_mappings(self):
+        project_path = None
+        if self.current_project_id is not None:
+            project_path = self.project_manager._path(self.current_project_id)
+        try:
+            self.midi_store.save(self.midi.mappings, project_path)
+        except OSError:
+            self.midi_storage_available = False
+            self.midi_message = "MAPPING ACTIVE · STORAGE UNAVAILABLE"
+            saved = False
+        else:
+            self.midi_storage_available = True
+            saved = True
+        self.set_value("midi_custom", 1 if self.midi.mappings else 0)
+        if hasattr(self, "autosave"):
+            self.autosave.mark_dirty(time.monotonic())
+        return saved
+
+    def reload_project_midi(self, project_path):
+        self.midi.load(self.midi_store.load_for_project(project_path))
+        self.set_value("midi_custom", 1 if self.midi.mappings else 0)
+        self.midi_message = (
+            f"{len(self.midi.mappings)} PROJECT MAPPINGS LOADED"
+            if self.midi.mappings else "LEGACY MIDI CONTROLS ACTIVE"
+        )
+
+    def handle_midi_event(self, event_type, number, value, channel):
+        """Learn or apply one raw Pd MIDI event."""
+        event_type = str(event_type)
+        number, value, channel = int(number), int(value), int(channel)
+        self.midi_last_activity = time.monotonic()
+        event_name = f"CC {number}" if event_type == "cc" else f"NOTE {number}"
+        self.midi_message = f"{event_name} · CH {channel} · {value}"
+        was_armed = self.midi.armed_target is not None
+        current = dict(self.state)
+        current["scene_morph"] = self.motion.morph
+        outputs = self.midi.handle(event_type, number, value, channel, current)
+        if was_armed and self.midi.armed_target is None:
+            learned = self.midi.mapping_for(self.selected_midi_target())
+            saved = self.save_midi_mappings()
+            self.midi_message = (
+                f"LEARNED {event_name} · CH {channel}{'' if saved else ' · NOT SAVED'}"
+                if learned else "MIDI LEARN CANCELLED"
+            )
+        for output_type, target, mapped in outputs:
+            if output_type == "set":
+                if target == "scene_morph":
+                    self.motion.morph = max(0.0, min(1.0, float(mapped)))
+                    self.motion.reset_smoothing()
+                    self.autosave.mark_dirty(time.monotonic())
+                else:
+                    self.set_value(target, mapped)
+            elif output_type == "action":
+                self.action(target)
+            elif output_type == "ui_action":
+                if target == "scene_a":
+                    self.capture_motion_scene("A")
+                elif target == "scene_b":
+                    self.capture_motion_scene("B")
+                elif target == "output_record":
+                    self.toggle_output_recording()
+                elif target == "project_save":
+                    self.save_project()
+                elif target == "project_load":
+                    self.load_project()
+        conflicts = self.midi.conflicts()
+        if conflicts:
+            self.midi_message = f"MIDI CONFLICT · {len(conflicts)} SHARED CONTROL"
 
     def _recording_error(self, message):
         self.record_error_text = message
@@ -977,6 +1074,7 @@ class PocketcosmUI:
             self.motion_was_active = False
             self.motion_base = {key: self.state[key] for key in PARAM_KEYS}
             self.current_project_id = project["id"]
+            self.reload_project_midi(loaded["path"])
             self.pending_project_audio = (
                 time.monotonic() + 0.07, "project_load", loaded["path"]
             )
@@ -1106,6 +1204,7 @@ class PocketcosmUI:
 
     def capture_motion_scene(self, name):
         self.motion.capture_scene(name, self.motion_snapshot())
+        self.mark_motion_dirty()
         self.flash(f"scene_{name.lower()}")
 
     def apply_xy_amounts(self, xa, ya):
@@ -1190,6 +1289,19 @@ class PocketcosmUI:
                 if len(parts) < 2:
                     continue
                 key = parts[0]
+                if key in ("midi_cc", "midi_note", "midi_program"):
+                    try:
+                        if key == "midi_cc" and len(parts) >= 4:
+                            self.handle_midi_event("cc", parts[2], parts[1], parts[3])
+                        elif key == "midi_note" and len(parts) >= 4:
+                            self.handle_midi_event("note", parts[1], parts[2], parts[3])
+                        elif key == "midi_program":
+                            self.midi_last_activity = time.monotonic()
+                            channel = parts[2] if len(parts) >= 3 else "?"
+                            self.midi_message = f"PROGRAM {parts[1]} · CH {channel}"
+                    except (TypeError, ValueError):
+                        pass
+                    continue
                 try:
                     value = float(parts[1])
                 except ValueError:
@@ -1685,9 +1797,9 @@ class PocketcosmUI:
 
     def mod_layout(self):
         L = {}
-        gap = 10
-        tw = (604 - gap * 2) // 3
-        L["tabs"] = [pygame.Rect(18 + i * (tw + gap), 65, tw, 42) for i in range(3)]
+        gap = 8
+        tw = (604 - gap * 3) // 4
+        L["tabs"] = [pygame.Rect(18 + i * (tw + gap), 65, tw, 42) for i in range(4)]
         if self.motion_view == 0:
             L["sources"] = [pygame.Rect(18, 119 + i * 59, 124, 48) for i in range(4)]
             L["targets"] = [pygame.Rect(150, 119 + i * 59, 145, 48) for i in range(4)]
@@ -1698,7 +1810,7 @@ class PocketcosmUI:
             L["gesture_pad"] = pygame.Rect(18, 119, 430, 248)
             L["gesture_buttons"] = [pygame.Rect(462, 119 + i * 62, 160, 52) for i in range(4)]
             L["gesture_status"] = pygame.Rect(18, 379, 604, 38)
-        else:
+        elif self.motion_view == 2:
             L["capture_a"] = pygame.Rect(18, 123, 188, 62)
             L["capture_b"] = pygame.Rect(434, 123, 188, 62)
             L["endpoint_a"] = pygame.Rect(218, 123, 96, 62)
@@ -1707,6 +1819,15 @@ class PocketcosmUI:
             L["expression"] = pygame.Rect(18, 300, 294, 54)
             L["clear_scenes"] = pygame.Rect(328, 300, 294, 54)
             L["scene_status"] = pygame.Rect(18, 374, 604, 43)
+        else:
+            L["midi_rows"] = [pygame.Rect(18, 115 + i * 51, 604, 44) for i in range(4)]
+            L["midi_page"] = pygame.Rect(18, 325, 604, 39)
+            action_gap = 8
+            action_width = (604 - action_gap * 4) // 5
+            L["midi_actions"] = [
+                pygame.Rect(18 + i * (action_width + action_gap), 374, action_width, 43)
+                for i in range(5)
+            ]
         return L
 
     # ============ PAGES ======================================================
@@ -2092,8 +2213,9 @@ class PocketcosmUI:
 
     def mod_page(self):
         L = self.mod_layout()
-        for index, (rect, label) in enumerate(zip(L["tabs"], ("ROUTES", "GESTURE", "SCENES"))):
-            self.lamp(rect, (TEAL, PURPLE, ORANGE)[index],
+        for index, (rect, label) in enumerate(zip(
+                L["tabs"], ("ROUTES", "GESTURE", "SCENES", "MIDI"))):
+            self.lamp(rect, (TEAL, PURPLE, ORANGE, BLUE)[index],
                       "on" if self.motion_view == index else "off", label, 14, radius=7)
 
         if self.motion_view == 0:
@@ -2156,7 +2278,7 @@ class PocketcosmUI:
                       f"{'LOOPING' if self.motion.gesture_playing else 'STOPPED'}")
             self.led(status, L["gesture_status"].center, 12, "center")
 
-        else:
+        elif self.motion_view == 2:
             has_a = self.motion.scenes["A"] is not None
             has_b = self.motion.scenes["B"] is not None
             self.lamp(L["capture_a"], TEAL, "on" if has_a else "off", "CAPTURE A", 15,
@@ -2179,6 +2301,55 @@ class PocketcosmUI:
             ready = has_a and has_b
             status = "MORPH READY · ALGORITHM SWITCH AT CENTER" if ready else "CAPTURE A AND B"
             self.led(status, L["scene_status"].center, 12, "center")
+
+        else:
+            page_size = 4
+            page_count = max(1, math.ceil(len(MIDI_DESTINATIONS) / page_size))
+            self.midi_page_index %= page_count
+            start = self.midi_page_index * page_size
+            visible = MIDI_DESTINATIONS[start:start + page_size]
+            type_colors = {"continuous": TEAL, "toggle": ORANGE,
+                           "action": RED, "ui_action": PURPLE}
+            for offset, (rect, destination) in enumerate(zip(L["midi_rows"], visible)):
+                index = start + offset
+                key, label, target_type, _low, _high = destination
+                mapping = self.midi.mapping_for(key)
+                selected = index == self.midi_target_index
+                if mapping:
+                    source = (f"CC {mapping['number']}" if mapping["event_type"] == "cc"
+                              else f"NOTE {mapping['number']}")
+                    channel = "OMNI" if mapping["channel"] == 0 else f"CH {mapping['channel']}"
+                    low = round(mapping["low"] * 100)
+                    high = round(mapping["high"] * 100)
+                    flags = " · INV" if mapping["invert"] else ""
+                    detail = (f"{source} · {channel} · {mapping['mode'].upper()} · "
+                              f"{low}–{high}%{flags}")
+                else:
+                    detail = f"{target_type.upper()} · TAP LEARN THEN MOVE CONTROL"
+                self.lamp(rect, type_colors[target_type], "on" if selected else "off",
+                          label, 11, radius=6, sublabel=detail)
+
+            armed = self.midi.armed_target == self.selected_midi_target()
+            selected_mapping = self.midi.mapping_for(self.selected_midi_target())
+            selected_conflict = any(
+                self.selected_midi_target() in targets
+                for targets in self.midi.conflicts().values()
+            )
+            activity = time.monotonic() - self.midi_last_activity < 1.2
+            page_label = (f"PAGE {self.midi_page_index + 1}/{page_count} · "
+                          f"{self.midi_message}")
+            self.lamp(L["midi_page"], GREEN if activity else GOLD,
+                      "on" if activity else "off", page_label[:58], 10, radius=6,
+                      sublabel="TAP FOR NEXT TARGET PAGE")
+            labels = (
+                ("LISTENING" if armed else "LEARN", RED, armed),
+                ("MODE", BLUE, False),
+                ("RANGE", TEAL, False),
+                ("INVERT", ORANGE, bool(selected_mapping and selected_mapping["invert"])),
+                ("RESOLVE" if selected_conflict else "CLEAR", PURPLE, selected_conflict),
+            )
+            for rect, (label, color, on) in zip(L["midi_actions"], labels):
+                self.lamp(rect, color, "on" if on else "off", label, 10, radius=6)
 
     def draw(self):
         self.screen.blit(self.faceplate, (0, 0))
@@ -2219,15 +2390,18 @@ class PocketcosmUI:
     def update_motion_depth(self, rect, index, x):
         amount = max(0.0, min(1.0, (x - rect.x) / rect.width))
         self.motion.set_route_depth(index, amount * 2.0 - 1.0)
+        self.mark_motion_dirty()
 
     def update_scene_morph(self, rect, x):
         self.motion.morph = max(0.0, min(1.0, (x - rect.x) / rect.width))
+        self.mark_motion_dirty()
 
     def update_gesture_pad(self, rect, pos):
         xa = max(0.0, min(1.0, (pos[0] - rect.x) / rect.width))
         ya = max(0.0, min(1.0, 1.0 - (pos[1] - rect.y) / rect.height))
         if self.motion.gesture_recording:
             self.motion.append_gesture(time.monotonic(), xa, ya)
+            self.mark_motion_dirty()
         self.apply_xy_amounts(xa, ya)
 
     def pointer_down(self, pos):
@@ -2516,10 +2690,12 @@ class PocketcosmUI:
                 for index, rect in enumerate(L["sources"]):
                     if rect.collidepoint(pos):
                         self.motion.cycle_route_source(index)
+                        self.mark_motion_dirty()
                         return
                 for index, rect in enumerate(L["targets"]):
                     if rect.collidepoint(pos):
                         self.motion.cycle_route_target(index)
+                        self.mark_motion_dirty()
                         return
                 for index, rect in enumerate(L["depths"]):
                     if rect.collidepoint(pos):
@@ -2532,6 +2708,7 @@ class PocketcosmUI:
                             self.motion.cycle_lfo_division(index)
                         else:
                             self.motion.cycle_random_division()
+                        self.mark_motion_dirty()
                         return
             elif self.motion_view == 1:
                 if L["gesture_pad"].collidepoint(pos):
@@ -2549,28 +2726,76 @@ class PocketcosmUI:
                 elif buttons[1].collidepoint(pos) and self.motion.gesture:
                     self.motion.gesture_playing = not self.motion.gesture_playing
                     self.motion._phase_origin = now
+                    self.mark_motion_dirty()
                 elif buttons[2].collidepoint(pos):
                     self.motion.clear_gesture()
+                    self.mark_motion_dirty()
                 elif buttons[3].collidepoint(pos):
                     self.motion._phase_origin = now
-            else:
+            elif self.motion_view == 2:
                 if L["capture_a"].collidepoint(pos):
                     self.capture_motion_scene("A")
                 elif L["capture_b"].collidepoint(pos):
                     self.capture_motion_scene("B")
                 elif L["endpoint_a"].collidepoint(pos):
                     self.motion.morph = 0.0
+                    self.mark_motion_dirty()
                 elif L["endpoint_b"].collidepoint(pos):
                     self.motion.morph = 1.0
+                    self.mark_motion_dirty()
                 elif L["morph"].collidepoint(pos):
                     self.drag = ("scene_morph", L["morph"], None)
                     self.update_scene_morph(L["morph"], pos[0])
                 elif L["expression"].collidepoint(pos):
                     self.motion.cycle_expression_target()
+                    self.mark_motion_dirty()
                 elif L["clear_scenes"].collidepoint(pos):
                     self.motion.scenes = {"A": None, "B": None}
                     self.motion.morph = 0.0
                     self.motion_discrete = None
+                    self.mark_motion_dirty()
+            else:
+                page_size = 4
+                start = self.midi_page_index * page_size
+                for offset, rect in enumerate(L["midi_rows"]):
+                    index = start + offset
+                    if rect.collidepoint(pos) and index < len(MIDI_DESTINATIONS):
+                        self.midi_target_index = index
+                        return
+                if L["midi_page"].collidepoint(pos):
+                    page_count = max(1, math.ceil(len(MIDI_DESTINATIONS) / page_size))
+                    self.midi_page_index = (self.midi_page_index + 1) % page_count
+                    self.midi_target_index = min(
+                        self.midi_page_index * page_size, len(MIDI_DESTINATIONS) - 1
+                    )
+                    return
+                target = self.selected_midi_target()
+                actions = L["midi_actions"]
+                if actions[0].collidepoint(pos):
+                    if self.midi.armed_target == target:
+                        self.midi.armed_target = None
+                        self.midi_message = "MIDI LEARN CANCELLED"
+                    else:
+                        self.midi.arm(target)
+                        self.midi_message = f"MOVE A CONTROL FOR {MIDI_DESTINATIONS[self.midi_target_index][1]}"
+                elif actions[1].collidepoint(pos):
+                    self.midi.cycle_mode(target)
+                    self.save_midi_mappings()
+                elif actions[2].collidepoint(pos):
+                    self.midi.cycle_range(target)
+                    self.save_midi_mappings()
+                elif actions[3].collidepoint(pos):
+                    self.midi.toggle_invert(target)
+                    self.save_midi_mappings()
+                elif actions[4].collidepoint(pos):
+                    has_conflict = any(target in targets for targets in self.midi.conflicts().values())
+                    if has_conflict:
+                        self.midi.resolve_conflicts(target)
+                        self.midi_message = "CONFLICT RESOLVED"
+                    else:
+                        self.midi.remove_target(target)
+                        self.midi_message = "MAPPING CLEARED"
+                    self.save_midi_mappings()
 
         else:
             L = self.levels_layout()
@@ -2617,8 +2842,10 @@ class PocketcosmUI:
     def pointer_up(self):
         if self.drag and self.drag[0] == "gesture" and self.motion.gesture_recording:
             self.motion.stop_gesture(time.monotonic())
+            self.mark_motion_dirty()
         elif self.drag and self.drag[0] == "xy" and self.motion.gesture_recording:
             self.motion.stop_gesture(time.monotonic())
+            self.mark_motion_dirty()
         self.drag = None
         self.press_target = None
         self.clear_progress = 0.0

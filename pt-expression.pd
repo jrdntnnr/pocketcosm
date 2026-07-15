@@ -1,5 +1,5 @@
 #N canvas 80 80 300 210 10;
-#X obj 20 20 ctlin 11;
+#X obj 20 20 pt-midi-legacy-cc 11;
 #X obj 20 50 / 127;
 #X obj 20 80 clip 0 1;
 #X obj 20 110 t f f;
