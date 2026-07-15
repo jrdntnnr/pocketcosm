@@ -371,6 +371,14 @@ Density mirror to reach the engine.
 - [x] Preserve tails through processor changes and buffered bypass
 - [ ] Validate mono compatibility, moving stereo energy, and bounded low-frequency buildup
 
+Tail preservation is energy-aware rather than timer-based: changing away from
+an Ambient Core hero leaves its DSP running while the measured wet field is
+audible, and suspends it only after eight continuous seconds below the tail
+threshold. Infinite/Hold remains alive while the hero is selected; changing
+away preserves all already-audible voice and space decay without secretly
+scheduling the old processor forever. `tests/ambient_tail_gate.py` prevents
+regression to either an immediate mute or the former fixed 16-second cutoff.
+
 ### Phase 21: five hero processors
 
 - [ ] BLOOM: attacks dissolve into swelling harmonic clouds

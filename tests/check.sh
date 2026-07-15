@@ -40,6 +40,7 @@ python3 -m py_compile tests/ambient_topology.py
 python3 -m py_compile tests/ambient_shimmer.py
 python3 -m py_compile tests/ambient_controls.py
 python3 -m py_compile tests/hardware_session.py
+python3 -m py_compile tests/ambient_tail_gate.py
 python3 -m py_compile tests/output-recording-ui.py
 python3 -m py_compile pocketcosm_motion.py
 python3 -m py_compile tests/motion.py
@@ -83,6 +84,7 @@ tests/ambient_topology.py
 tests/ambient_shimmer.py
 tests/ambient_controls.py
 tests/hardware_session.py
+tests/ambient_tail_gate.py
 tests/reference-audition.py
 tests/motion.py
 tests/layers.py
