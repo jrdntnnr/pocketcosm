@@ -9,7 +9,7 @@ tests over feature-count comparisons.
 - Replaced the homemade Cloud engine with Mutable Instruments Clouds DSP
 - Exposed Granular, Stretch, and Spectral Cloud variants
 - Preserved stereo input through the main effect path
-- Added configurable input trim and explicit 48 kHz operation
+- Added configurable input trim and explicit hardware-native sample-rate selection
 - Removed the global 14x wet makeup gain
 - Replaced repeated hard clipping with soft saturation
 - Added equal-power dry/wet mixing
@@ -435,3 +435,9 @@ USB power/undervoltage events, records persistent application/kernel/resource
 logs, enforces exactly one Pd process, and stops early on active throttling,
 80 C CPU temperature, or critically low available memory. It is a safety
 harness, not evidence that the listening gates have passed.
+
+Current preflight evidence identifies the connected Sonicake Pocket Master as
+true-stereo 16-bit capture/playback at its sole advertised rate of 44.1 kHz;
+the local `config.env` correctly selects 44.1 kHz and a 40 ms Pd buffer. Offline
+regression fixtures remain 48 kHz by design. Playback routing, levels, latency,
+and long-session stability remain unapproved hardware gates.

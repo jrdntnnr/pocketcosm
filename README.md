@@ -199,6 +199,11 @@ startup system volume, sample rate, and audio buffering can be set in
 is now configured at a validated 40 ms Pd buffer, down from the original 80
 ms; use 80 ms as the fallback if a long session develops crackles.
 
+The currently connected Sonicake Pocket Master advertises stereo 16-bit
+capture and playback at 44.1 kHz only, so this unit's local `config.env` uses
+44.1 kHz. The automated offline audio fixtures remain 48 kHz; that render rate
+must not be copied over a hardware interface's native-rate requirement.
+
 The UCA222/PCM2902 exposes fixed-gain line capture and no ALSA capture mixer.
 Use Pocketcosm INPUT GAIN for software trim: the tested source measured
 −14.4 dBFS raw, but required more perceived level through the effects, so the
