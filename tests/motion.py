@@ -42,6 +42,8 @@ def main():
     values_b = engine.tick(10.5, base_state(), 120, -30, load_ui().AMBIENT_XY_SPEC)
     if abs(values_b["ambient_evolution"] - values_a["ambient_evolution"]) < 0.01:
         raise SystemExit("tempo LFO did not move the Evolution macro")
+    if abs(values_b["texture"] - values_a["texture"]) < 0.01:
+        raise SystemExit("Evolution modulation did not mirror to legacy WARP")
     for key, value in values_b.items():
         low, high, _ = motion.PARAM_SPECS[key]
         if not low <= value <= high:

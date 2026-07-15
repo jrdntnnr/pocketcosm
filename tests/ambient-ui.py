@@ -96,6 +96,12 @@ def main():
     sent = {key for key, _value in controller.sent}
     if not {"ambient_time", "grain", "delay"}.issubset(sent):
         raise SystemExit(f"TIME did not mirror to the legacy WARP controls: {sent}")
+    controller.sent = []
+    controller.set_performance_value("ambient_regenerate", 1.0)
+    if controller.sent[-1] != ("ambient_regenerate", 1.0):
+        raise SystemExit("legacy WARP mirroring capped ambient regeneration")
+    if ("feedback", 0.97) not in controller.sent:
+        raise SystemExit("full ambient regeneration did not preserve WARP's safe limit")
 
     print("Ambient performance UI test passed")
 

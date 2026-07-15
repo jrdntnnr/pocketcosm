@@ -980,7 +980,6 @@ class PocketcosmUI:
     def set_performance_value(self, key, value):
         """Send semantic ambient controls and mirror them to legacy processors."""
         value = float(value)
-        self.set_value(key, value)
         amount = max(0.0, min(1.0, value))
         if key == "ambient_time":
             self.set_value("grain", 40.0 + amount * 960.0)
@@ -990,6 +989,9 @@ class PocketcosmUI:
             self.set_value("texture", 0.12 + amount * 0.83)
         elif key == "ambient_regenerate":
             self.set_value("feedback", min(0.97, amount))
+        # Send the semantic value last: the legacy compatibility adapter also
+        # watches grain/density/feedback, and must not cap the ambient control.
+        self.set_value(key, value)
 
     def cycle_event_direction(self):
         direction = (round(self.state.get("event_direction", 0)) + 1) % len(EVENT_DIRECTIONS)

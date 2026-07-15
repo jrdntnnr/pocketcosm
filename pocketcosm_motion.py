@@ -82,6 +82,19 @@ def denormalized(key, amount):
     return low + amount * (high - low)
 
 
+def mirror_ambient(values, key, value):
+    """Keep legacy WARP controls moving with semantic ambient modulation."""
+    amount = clamp(value)
+    if key == "ambient_time":
+        values["grain"] = 40.0 + amount * 960.0
+        values["delay"] = 20.0 + amount * 1780.0
+    elif key == "ambient_evolution":
+        values["density"] = amount
+        values["texture"] = 0.12 + amount * 0.83
+    elif key == "ambient_regenerate":
+        values["feedback"] = min(0.97, amount)
+
+
 def interpolate_values(left, right, amount):
     """Interpolate parameter dictionaries in perceptually useful domains."""
     amount = clamp(amount)
@@ -296,6 +309,7 @@ class MotionEngine:
             else:
                 value = low + (high - low) * amount
             values[key] = value
+            mirror_ambient(values, key, value)
 
     @staticmethod
     def _axis_amount(values, axis):
@@ -319,6 +333,7 @@ class MotionEngine:
             "GRAIN": "grain", "MEMORY": "delay",
         }[target]
         values[key] = denormalized(key, normalized(key, values[key]) + delta * 0.5)
+        mirror_ambient(values, key, values[key])
 
     def tick(self, now, base, bpm, input_db, xy_specs):
         """Return smoothed effective parameters for the current control frame."""
