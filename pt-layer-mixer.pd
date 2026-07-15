@@ -1,0 +1,18 @@
+#N canvas 80 80 620 400 10;
+#X obj 20 20 pt-layer-strip pc-loop 0;
+#X obj 20 55 pt-layer-strip pc-layer2 1;
+#X obj 20 120 catch~ pc-layers-pre-l;
+#X obj 20 150 s~ pc-layers-pre-l;
+#X obj 220 120 catch~ pc-layers-pre-r;
+#X obj 220 150 s~ pc-layers-pre-r;
+#X obj 20 210 catch~ pc-layers-monitor-l;
+#X obj 20 240 s~ pc-layers-monitor-l;
+#X obj 220 210 catch~ pc-layers-monitor-r;
+#X obj 220 240 s~ pc-layers-monitor-r;
+#X obj 420 20 loadbang;
+#X msg 420 50 \; pc-loop-gain 1 \; pc-loop-pan 0 \; pc-loop-mute 0 \; pc-layer2-gain 1 \; pc-layer2-pan 0 \; pc-layer2-mute 0 \; pc-layer-crossfade 0 \; pc-loop-route 0 \; pc-layer2-route 0 \; pc-mix 0.82 \; pc-bypass 0;
+#X connect 2 0 3 0;
+#X connect 4 0 5 0;
+#X connect 6 0 7 0;
+#X connect 8 0 9 0;
+#X connect 10 0 11 0;

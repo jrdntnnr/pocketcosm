@@ -82,9 +82,11 @@ Interface:
 - SHAPE controls event age/length and bank character; ACTIVITY controls event
   frequency and onset response; FEEDBACK remains repeat depth and the selected
   subdivision supplies the shared rhythmic grid.
-- Loop: phrase record, play, overdub, undo, reverse, pre/post routing,
-  half-speed, fade, loop progress, hold-to-clear, and a separate REC OUTPUT
-  control for capturing the complete performance to disk
+- Loop: two independent true-stereo phrase layers with record, play, overdub,
+  undo, reverse, pre/post routing, half-speed, fade, quantization, and
+  hold-to-clear. The MIX / PRINT view adds equal-power A/B crossfade,
+  independent gain/pan/mute, A-through-effects resampling, A+B bounce, and a
+  separate REC OUTPUT control for capturing the complete performance to disk.
 - Edit: 16 presets (A/B banks) and detailed sound controls. Tapping a preset
   number recalls it immediately; LOAD reloads the selected slot and SAVE
   overwrites it. If a phrase loop exists, SAVE also writes its true-stereo
@@ -213,9 +215,13 @@ are matched to a six-LU window while retaining headroom for sparse textures.
 
 Phrase looper:
 
-- Up to 60 seconds
-- True-stereo PRE/POST-FX recording and playback with two stereo undo banks
-- Record, overdub, play, undo, reverse, half-speed, fade, and clear
+- Two independent layers of up to 60 seconds each
+- True-stereo PRE/POST-FX recording and playback with two undo banks per layer
+- Independent record, overdub, play, undo, reverse, half-speed, fade,
+  quantization, automatic bar length, and clear
+- Layer B can record INPUT, FX RETURN, the protected FINAL BUS, or raw LAYER A
+- MIX / PRINT provides equal-power A/B crossfade, per-layer gain/pan/mute,
+  one-cycle A-through-FX resampling, and A+B-to-B bounce
 - PRE FX records the input and feeds loop playback through the active engine;
   POST FX records the effected signal and plays that printed result directly
 - Preset SAVE stores the active loop as a stereo WAV in `loops/`; recall
@@ -223,6 +229,9 @@ Phrase looper:
   quantization, monitor routing, and output trim. Empty slots preserve the
   active phrase, and a saved phrase replaces it only after its WAV loads
   successfully
+- Layer B uses `loops/slot-N-layer2.wav`; its controls are stored in the
+  backward-compatible `layer-presets.json` companion without changing the
+  established factory preset format
 - PRE-FX direct loop monitoring follows EFFECT FOCUS, so the processed loop is
   dominant by default; POST-FX loops remain full-level because they are
   already printed effects

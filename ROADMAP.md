@@ -259,4 +259,49 @@ direct-loop, and true-bypass controls.
   each preset in a backward-compatible companion file
 - [x] Add headless route, gesture, scene, persistence, and touch-layout tests
 
+### Phase 12: two-layer resampling looper (complete)
+
+- [x] Add a second independent 60-second true-stereo, two-bank phrase looper
+- [x] Give each layer record, play, overdub, undo, clear, reverse, half-speed,
+  routing, quantization, and automatic bar length
+- [x] Add dry-input, processed-return, protected-final-bus, and Layer A record
+  sources for Layer B
+- [x] Add equal-power A/B crossfade plus independent gain, pan, and mute
+- [x] Add one-cycle A-through-effects resampling and A+B-to-B bounce workflows
+- [x] Store Layer B audio and controls alongside preset slots in backward-
+  compatible companion files
+- [x] Render and assert source selection, layer isolation, crossfade, stereo,
+  undo, persistence, and bounded print duration
+
+### Phase 13: named sessions and projects
+
+- [ ] Create, rename, duplicate, load, and delete named projects by touch
+- [ ] Store preset companions, both loop layers, tempo, performance motion,
+  gain staging, and MIDI assignments within each project
+- [ ] Keep paths portable and validate missing, partial, and corrupt projects
+- [ ] Provide safe import/export archives without rewriting live factory presets
+
+### Phase 14: autosave and crash recovery
+
+- [ ] Atomically journal changed control state and loop references
+- [ ] Recover the most recent consistent session after power loss or process exit
+- [ ] Preserve a last-known-good checkpoint when a write is interrupted
+- [ ] Bound autosave frequency so disk I/O cannot interrupt audio performance
+
+### Phase 15: touchscreen recording library
+
+- [ ] Browse completed output recordings without leaving Pocketcosm
+- [ ] Preview, stop, rename, and delete recordings with confirmation
+- [ ] Display duration, date, format, and free storage
+- [ ] Keep recording and library file operations safe during shutdown
+
+### Phase 16: MIDI learn and expanded mapping
+
+- [ ] Learn CC, note, and pedal assignments from the touchscreen
+- [ ] Map continuous and momentary controls across effects, motion, layers,
+  transport, scenes, output recording, and project actions
+- [ ] Support polarity, range, pickup, toggle, and momentary behavior
+- [ ] Persist mappings per project with a recoverable global fallback
+- [ ] Display incoming MIDI activity and provide conflict/reset controls
+
 No parity percentage should be published without controlled listening tests.

@@ -38,6 +38,12 @@ from pocketcosm_motion import (
     MotionEngine,
     MotionPresetStore,
 )
+from pocketcosm_layers import (
+    DEFAULT_LAYER_PRESET_PATH,
+    LAYER_STATE_DEFAULTS,
+    LayerPresetStore,
+    layer_snapshot,
+)
 
 
 WIDTH, HEIGHT = 640, 480
@@ -397,6 +403,7 @@ SUBDIVISIONS = (("1/4", 1.0), ("1/8", 0.5), ("1/8T", 1.0 / 3.0), ("1/16", 0.25),
 REVERB_STYLES = (("ROOM", 0), ("HALL", 1), ("PLATE", 2), ("SPACE", 3))
 LOOP_QUANTIZE = (("FREE", 0), ("BEAT", 1), ("BAR", 2))
 LOOP_BARS = (("FREE", 0), ("1 BAR", 1), ("2 BARS", 2), ("4 BARS", 4), ("8 BARS", 8))
+LAYER_SOURCES = ("INPUT", "FX RETURN", "FINAL BUS", "LAYER A")
 EVENT_DIRECTIONS = ("FORWARD", "REVERSE", "ALTERNATE", "RANDOM")
 # Sound params remembered per engine (Phase 16 per-effect memory).
 PARAM_KEYS = ("grain", "delay", "bpm", "pitch", "pitchmix", "texture",
@@ -419,6 +426,14 @@ DEFAULTS = {
     "loop_quantize": 0.0, "loop_bars": 0.0, "loop_armed": 0.0,
     "loop_valid": 0.0, "persistence_busy": 0.0,
     "undo_valid": 0.0, "overdub_active": 0.0, "preset_slot": 0.0,
+    "layer2_record": 0.0, "layer2_play": 0.0, "layer2_reverse": 0.0,
+    "layer2_route": 0.0, "layer2_halfspeed": 0.0, "layer2_ms": 1000.0,
+    "layer2_phase": 0.0, "layer2_quantize": 0.0, "layer2_bars": 0.0,
+    "layer2_armed": 0.0, "layer2_valid": 0.0, "layer2_undo_valid": 0.0,
+    "layer2_overdub_active": 0.0, "layer2_source": 0.0,
+    "loop_gain": 1.0, "loop_pan": 0.0, "loop_mute": 0.0,
+    "layer2_gain": 1.0, "layer2_pan": 0.0, "layer2_mute": 0.0,
+    "layer_crossfade": 0.0, "layer2_preset_valid": 0.0,
     "pattern_step": 0.0, "beat_step": 0.0, "granule_chain": 0.0,
     "inmeter": -100.0, "outmeter": -100.0,
     "inmeter_l": -100.0, "inmeter_r": -100.0,
@@ -468,6 +483,7 @@ class PocketcosmUI:
 
         self.state = dict(DEFAULTS)
         self.page = 0
+        self.loop_view = 0
         self.bank = 1
         self.bank_effect = [0, 0, 0, 0]
         self.effect_variation = [[0 for _ in effects] for effects in BANK_EFFECTS]
@@ -504,8 +520,13 @@ class PocketcosmUI:
         self.motion_was_active = False
         self.motion_discrete = None
         self.pending_motion_recall = None
+        self.pending_layer_recall = None
+        self.pending_layer_print = None
         self.motion_store = MotionPresetStore(
             os.environ.get("POCKETCOSM_MOTION_PRESETS", DEFAULT_MOTION_PRESET_PATH)
+        )
+        self.layer_store = LayerPresetStore(
+            os.environ.get("POCKETCOSM_LAYER_PRESETS", DEFAULT_LAYER_PRESET_PATH)
         )
 
         self.tx = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -690,6 +711,39 @@ class PocketcosmUI:
         except OSError:
             self.flash("motion_error")
 
+    def save_layer_preset(self):
+        try:
+            state = layer_snapshot(self.state)
+            self.layer_store.save_slot(int(self.state["preset_slot"]), state)
+            self.set_value("layer2_preset_valid", state["layer2_preset_valid"])
+        except OSError:
+            self.flash("layer_error")
+
+    def recall_layer_preset(self, slot):
+        state = self.layer_store.load_slot(slot)
+        for key, value in state.items():
+            self.set_value(key, value)
+
+    def start_layer_print(self, source):
+        """Print one loop cycle into Layer B from FX return or final output."""
+        if self.state.get("layer2_record", 0.0) >= 0.5:
+            return
+        duration_ms = max(100.0, self.state.get("loop_ms", 1000.0))
+        if source == 2:
+            duration_ms = max(duration_ms, self.state.get("layer2_ms", 1000.0))
+            self.set_value("layer_crossfade", 0.5)
+        else:
+            self.set_value("layer_crossfade", 0.0)
+            self.set_value("loop_route", 0.0)
+        self.set_value("layer2_source", source)
+        self.set_value("layer2_quantize", 0.0)
+        self.set_value("layer2_bars", 0.0)
+        self.action("layer2_record_request")
+        self.state["layer2_record"] = 1.0
+        self.pending_layer_print = (time.monotonic() + duration_ms / 1000.0, source)
+        self.loop_view = 1
+        self.flash("layer_print")
+
     def recall_motion_preset(self, slot):
         replacement = MotionEngine()
         self.motion_store.load_slot(slot, replacement)
@@ -719,6 +773,11 @@ class PocketcosmUI:
             if now >= deadline:
                 self.pending_motion_recall = None
                 self.recall_motion_preset(slot)
+        if self.pending_layer_recall is not None:
+            slot, deadline = self.pending_layer_recall
+            if now >= deadline:
+                self.pending_layer_recall = None
+                self.recall_layer_preset(slot)
 
         active = self.motion.active
         if not active:
@@ -832,6 +891,7 @@ class PocketcosmUI:
                         self.unmuted_master = value
                     elif key == "preset_slot":
                         self.pending_motion_recall = (int(value), time.monotonic() + 0.12)
+                        self.recall_layer_preset(int(value))
 
     def apply_variant(self, mode, variant):
         self.action("transition")
@@ -1175,15 +1235,23 @@ class PocketcosmUI:
 
     def loop_layout(self):
         L = {}
-        L["progress"] = pygame.Rect(18, 107, 604, 13)
+        gap = 10
+        tw = (604 - gap * 2) // 3
+        L["tabs"] = [pygame.Rect(18 + i * (tw + gap), 65, tw, 36) for i in range(3)]
+        L["progress"] = pygame.Rect(18, 111, 604, 11)
         L["record"] = pygame.Rect(18, 134, 287, 144)
         L["play"] = pygame.Rect(320, 134, 143, 144)
         L["over"] = pygame.Rect(478, 134, 144, 144)
         mw = (604 - 13 * 5) // 6
         L["mods"] = [pygame.Rect(18 + i * (mw + 13), 292, mw, 58) for i in range(6)]
-        L["quant"] = pygame.Rect(320, 365, 143, 52)
-        L["bars"] = pygame.Rect(478, 365, 144, 52)
-        L["output_record"] = pygame.Rect(18, 365, 287, 52)
+        L["output_record"] = pygame.Rect(18, 365, 188, 52)
+        L["quant"] = pygame.Rect(218, 365, 105, 52)
+        L["bars"] = pygame.Rect(335, 365, 105, 52)
+        L["source"] = pygame.Rect(452, 365, 170, 52)
+        L["mix_faders"] = [pygame.Rect(18, 116 + i * 48, 604, 40) for i in range(5)]
+        aw = (604 - 12 * 3) // 4
+        L["mix_actions"] = [pygame.Rect(18 + i * (aw + 12), 365, aw, 52)
+                            for i in range(4)]
         return L
 
     def edit_layout(self):
@@ -1300,30 +1368,76 @@ class PocketcosmUI:
                   EVENT_DIRECTIONS[direction], 11, radius=7, sublabel="EVENT DIRECTION")
         self.lamp(L["actions"][3], GOLD, "on" if self.state["bypass"] >= 0.5 else "off", "BYPASS", 16, radius=7)
 
-    def loop_phase(self):
-        if self.state["loop_record"] >= 0.5:
-            return max(0.0, min(1.0, self.state["loop_ms"] / 60000.0))
-        if self.state["loop_play"] < 0.5:
+    def loop_keys(self):
+        if self.loop_view == 1:
+            return {
+                "name": "LAYER B", "stem": "layer2", "record": "layer2_record",
+                "play": "layer2_play", "reverse": "layer2_reverse",
+                "route": "layer2_route", "halfspeed": "layer2_halfspeed",
+                "ms": "layer2_ms", "phase": "layer2_phase",
+                "quantize": "layer2_quantize", "bars": "layer2_bars",
+                "armed": "layer2_armed", "undo": "layer2_undo_valid",
+                "overdub": "layer2_overdub_active",
+            }
+        return {
+            "name": "LAYER A", "stem": "loop", "record": "loop_record",
+            "play": "loop_play", "reverse": "loop_reverse", "route": "loop_route",
+            "halfspeed": "loop_halfspeed", "ms": "loop_ms", "phase": "loop_phase",
+            "quantize": "loop_quantize", "bars": "loop_bars", "armed": "loop_armed",
+            "undo": "undo_valid", "overdub": "overdub_active",
+        }
+
+    def loop_phase(self, keys=None):
+        keys = keys or self.loop_keys()
+        if self.state[keys["record"]] >= 0.5:
+            return max(0.0, min(1.0, self.state[keys["ms"]] / 60000.0))
+        if self.state[keys["play"]] < 0.5:
             return 0.0
-        return max(0.0, min(1.0, self.state["loop_phase"]))
+        return max(0.0, min(1.0, self.state[keys["phase"]]))
+
+    def loop_mix_page(self, layout):
+        specs = (
+            ("layer_crossfade", "A  ·  LAYER CROSSFADE  ·  B", 0, 1, PURPLE, "%", "lin"),
+            ("loop_gain", "LAYER A GAIN", 0, 2, TEAL, "x", "lin"),
+            ("loop_pan", "LAYER A PAN", -1, 1, TEAL, "", "lin"),
+            ("layer2_gain", "LAYER B GAIN", 0, 2, ORANGE, "x", "lin"),
+            ("layer2_pan", "LAYER B PAN", -1, 1, ORANGE, "", "lin"),
+        )
+        for rect, spec in zip(layout["mix_faders"], specs):
+            self.fader(rect, spec[4], self.state[spec[0]], spec[2], spec[3],
+                       spec[1], spec[5], spec[6])
+        printing = self.pending_layer_print is not None
+        actions = (
+            (TEAL, "on" if self.state["loop_mute"] >= 0.5 else "off", "MUTE A", "LAYER A"),
+            (ORANGE, "on" if self.state["layer2_mute"] >= 0.5 else "off", "MUTE B", "LAYER B"),
+            (PURPLE, "on" if printing else "off", "RESAMPLE", "A THROUGH FX → B"),
+            (RED, "on" if printing else "off", "BOUNCE", "A + B → B"),
+        )
+        for rect, (color, state, label, sublabel) in zip(layout["mix_actions"], actions):
+            self.lamp(rect, color, state, label, 12, radius=7, sublabel=sublabel,
+                      pulse=printing and label in ("RESAMPLE", "BOUNCE"))
 
     def loop_page(self):
         L = self.loop_layout()
-        rec = self.state["loop_record"] >= 0.5
-        armed = self.state["loop_armed"] >= 0.5
-        playing = self.state["loop_play"] >= 0.5 and not rec
-        self.text("PHRASE LOOP", (18, 82), "display", 20, (42, 34, 24), "midleft", (255, 255, 255))
-        secs = self.state["loop_ms"] / 1000.0
-        self.led(f"{secs:05.1f} SEC", (622, 82), 16, "midright")
-        beat = int(self.state["beat_step"]) % 4
-        for i in range(4):
-            pygame.draw.circle(self.screen, TEAL if i == beat else (173, 158, 122),
-                               (284 + i * 22, 82), 5 if i == beat else 3)
+        for index, rect in enumerate(L["tabs"]):
+            colors = (TEAL, ORANGE, PURPLE)
+            self.lamp(rect, colors[index], "on" if self.loop_view == index else "off",
+                      ("LAYER A", "LAYER B", "MIX / PRINT")[index], 13, radius=6)
+        if self.loop_view == 2:
+            self.loop_mix_page(L)
+            return
+        keys = self.loop_keys()
+        rec = self.state[keys["record"]] >= 0.5
+        armed = self.state[keys["armed"]] >= 0.5
+        playing = self.state[keys["play"]] >= 0.5 and not rec
+        secs = self.state[keys["ms"]] / 1000.0
+        self.text(f"{secs:05.1f} SEC", (614, 116), "mono", 10,
+                  ORANGE if self.loop_view else TEAL, "midright")
         # progress
         pr = L["progress"]
         pygame.draw.rect(self.screen, (199, 180, 136), pr, border_radius=4)
         pygame.draw.rect(self.screen, (43, 41, 36), pr.inflate(3, 3), 2, border_radius=5)
-        frac = self.loop_phase()
+        frac = self.loop_phase(keys)
         if frac > 0:
             c = RED if rec else GREEN
             fw = max(4, round(pr.width * frac))
@@ -1333,16 +1447,16 @@ class PocketcosmUI:
         self.lamp(L["record"], RED, "on" if (rec or armed) else "off", record_label,
                   24, radius=9, sublabel="MAX 60 SECONDS", pulse=(rec or armed))
         self.lamp(L["play"], GREEN, "on" if playing else "off", "PLAY", 21, radius=9)
-        self.lamp(L["over"], ORANGE, "on" if self.state["overdub_active"] >= 0.5 else "off", "OVERDUB", 17, radius=9)
+        self.lamp(L["over"], ORANGE, "on" if self.state[keys["overdub"]] >= 0.5 else "off", "OVERDUB", 17, radius=9)
         # mods
-        undo_dead = self.state["undo_valid"] < 0.5
-        route = self.state["loop_route"] >= 0.5
+        undo_dead = self.state[keys["undo"]] < 0.5
+        route = self.state[keys["route"]] >= 0.5
         defs = [
             (BLUE, "dead" if undo_dead else "off", "UNDO"),
-            (PURPLE, "on" if self.state["loop_reverse"] >= 0.5 else "off", "REVERSE"),
+            (PURPLE, "on" if self.state[keys["reverse"]] >= 0.5 else "off", "REVERSE"),
             (TEAL, "on" if route else "off", "POST FX" if route else "PRE FX"),
             (GOLD, "off", "CLEAR"),
-            (BLUE, "on" if self.state["loop_halfspeed"] >= 0.5 else "off", "1/2 SPEED"),
+            (BLUE, "on" if self.state[keys["halfspeed"]] >= 0.5 else "off", "1/2 SPEED"),
             (ORANGE, "on" if self.is_flash("fade") else "off", "FADE"),
         ]
         for r, (c, st, label) in zip(L["mods"], defs):
@@ -1353,9 +1467,9 @@ class PocketcosmUI:
                 bar.width = round(bar.width * self.clear_progress)
                 pygame.draw.rect(self.screen, GOLD, bar)
         qidx = min(range(len(LOOP_QUANTIZE)),
-                   key=lambda i: abs(LOOP_QUANTIZE[i][1] - self.state["loop_quantize"]))
+                   key=lambda i: abs(LOOP_QUANTIZE[i][1] - self.state[keys["quantize"]]))
         bidx = min(range(len(LOOP_BARS)),
-                   key=lambda i: abs(LOOP_BARS[i][1] - self.state["loop_bars"]))
+                   key=lambda i: abs(LOOP_BARS[i][1] - self.state[keys["bars"]]))
         self.lamp(L["quant"], TEAL, "on" if qidx else "off", LOOP_QUANTIZE[qidx][0],
                   14, radius=7, sublabel="START / STOP")
         self.lamp(L["bars"], PURPLE, "on" if bidx else "off", LOOP_BARS[bidx][0],
@@ -1375,20 +1489,10 @@ class PocketcosmUI:
             output_state = "off"
         self.lamp(L["output_record"], RED, output_state, output_label, 14,
                   radius=7, sublabel=output_sub, pulse=output_recording)
-        # status
-        if rec:
-            status, scol = "RECORDING", RED
-        elif armed:
-            status, scol = "WAITING FOR CLOCK", TEAL
-        elif self.state["overdub_active"] >= 0.5:
-            status, scol = "OVERDUBBING", ORANGE
-        elif playing:
-            status, scol = "PLAYING", GREEN
-        elif self.state["loop_ms"] > 1050:
-            status, scol = "STOPPED", SECONDARY
-        else:
-            status, scol = "EMPTY", (169, 156, 124)
-        self.text(status, (176, 82), "mono", 11, scol, "midleft")
+        source = round(self.state["layer2_source"]) % len(LAYER_SOURCES)
+        source_label = LAYER_SOURCES[source] if self.loop_view else "A ROUTING"
+        self.lamp(L["source"], PURPLE, "on" if self.loop_view else "off", source_label,
+                  11, radius=7, sublabel="RECORD SOURCE" if self.loop_view else "PRE / POST ABOVE")
 
     def edit_page(self):
         L = self.edit_layout()
@@ -1642,38 +1746,69 @@ class PocketcosmUI:
 
         elif self.page == 1:
             L = self.loop_layout()
+            for index, rect in enumerate(L["tabs"]):
+                if rect.collidepoint(pos):
+                    self.loop_view = index
+                    return
+            if self.loop_view == 2:
+                specs = (
+                    ("layer_crossfade", "", 0, 1, PURPLE, "%", "lin"),
+                    ("loop_gain", "", 0, 2, TEAL, "x", "lin"),
+                    ("loop_pan", "", -1, 1, TEAL, "", "lin"),
+                    ("layer2_gain", "", 0, 2, ORANGE, "x", "lin"),
+                    ("layer2_pan", "", -1, 1, ORANGE, "", "lin"),
+                )
+                for rect, spec in zip(L["mix_faders"], specs):
+                    if rect.collidepoint(pos):
+                        self.drag = ("fader", rect, spec)
+                        self._fader_value(rect, spec, pos[0])
+                        return
+                if L["mix_actions"][0].collidepoint(pos):
+                    self.toggle("loop_mute")
+                elif L["mix_actions"][1].collidepoint(pos):
+                    self.toggle("layer2_mute")
+                elif L["mix_actions"][2].collidepoint(pos):
+                    self.start_layer_print(1)
+                elif L["mix_actions"][3].collidepoint(pos):
+                    self.start_layer_print(2)
+                return
+            keys = self.loop_keys()
+            action_prefix = "layer2_" if self.loop_view == 1 else ""
             if L["record"].collidepoint(pos):
-                self.action("record_request")
+                self.action(f"{action_prefix}record_request")
             elif L["play"].collidepoint(pos):
-                self.toggle("loop_play")
+                self.toggle(keys["play"])
             elif L["over"].collidepoint(pos):
-                self.action("overdub_request")
+                self.action(f"{action_prefix}overdub_request")
             elif L["output_record"].collidepoint(pos):
                 self.toggle_output_recording()
             elif L["quant"].collidepoint(pos):
                 qidx = min(range(len(LOOP_QUANTIZE)),
-                           key=lambda i: abs(LOOP_QUANTIZE[i][1] - self.state["loop_quantize"]))
-                self.set_value("loop_quantize", LOOP_QUANTIZE[(qidx + 1) % len(LOOP_QUANTIZE)][1])
+                           key=lambda i: abs(LOOP_QUANTIZE[i][1] - self.state[keys["quantize"]]))
+                self.set_value(keys["quantize"], LOOP_QUANTIZE[(qidx + 1) % len(LOOP_QUANTIZE)][1])
             elif L["bars"].collidepoint(pos):
                 bidx = min(range(len(LOOP_BARS)),
-                           key=lambda i: abs(LOOP_BARS[i][1] - self.state["loop_bars"]))
-                self.set_value("loop_bars", LOOP_BARS[(bidx + 1) % len(LOOP_BARS)][1])
+                           key=lambda i: abs(LOOP_BARS[i][1] - self.state[keys["bars"]]))
+                self.set_value(keys["bars"], LOOP_BARS[(bidx + 1) % len(LOOP_BARS)][1])
+            elif L["source"].collidepoint(pos) and self.loop_view == 1:
+                source = (round(self.state["layer2_source"]) + 1) % len(LAYER_SOURCES)
+                self.set_value("layer2_source", source)
             else:
                 for i, r in enumerate(L["mods"]):
                     if not r.collidepoint(pos):
                         continue
-                    if i == 0 and self.state["undo_valid"] >= 0.5:
-                        self.action("undo")
+                    if i == 0 and self.state[keys["undo"]] >= 0.5:
+                        self.action(f"{action_prefix}undo")
                     elif i == 1:
-                        self.toggle("loop_reverse")
+                        self.toggle(keys["reverse"])
                     elif i == 2:
-                        self.toggle("loop_route")
+                        self.toggle(keys["route"])
                     elif i == 3:
-                        self.press_target = "clear"; self.press_started = now
+                        self.press_target = f"{action_prefix}clear"; self.press_started = now
                     elif i == 4:
-                        self.toggle("loop_halfspeed")
+                        self.toggle(keys["halfspeed"])
                     elif i == 5:
-                        self.action("fade"); self.flash("fade")
+                        self.action(f"{action_prefix}fade"); self.flash("fade")
                     return
 
         elif self.page == 2:
@@ -1685,14 +1820,17 @@ class PocketcosmUI:
                     self.preset_bank ^= 1
                 elif 1 <= i <= 8:
                     self.set_value("preset_slot", self.preset_bank * 8 + (i - 1))
+                    self.recall_layer_preset(int(self.state["preset_slot"]))
                     self.action("preset_recall"); self.flash("preset_recall")
                     self.pending_motion_recall = (int(self.state["preset_slot"]), now + 0.12)
                 elif i == 9:
+                    self.recall_layer_preset(int(self.state["preset_slot"]))
                     self.action("preset_recall"); self.flash("preset_recall")
                     self.pending_motion_recall = (int(self.state["preset_slot"]), now + 0.12)
                 else:
                     self.action("preset_save"); self.flash("preset_save")
                     self.save_motion_preset()
+                    self.save_layer_preset()
                 return
             for r, spec in zip(L["params"], EDIT_SLIDERS):
                 if r.collidepoint(pos):
@@ -1861,11 +1999,13 @@ class PocketcosmUI:
             self.action("clear")
         elif key in (pygame.K_6, pygame.K_7, pygame.K_8, pygame.K_9):
             self.set_value("preset_slot", key - pygame.K_6)
+            self.recall_layer_preset(int(self.state["preset_slot"]))
             self.action("preset_recall")
             self.pending_motion_recall = (int(self.state["preset_slot"]), time.monotonic() + 0.12)
         elif key == pygame.K_0:
             self.action("preset_save")
             self.save_motion_preset()
+            self.save_layer_preset()
         elif key in (pygame.K_q, pygame.K_w):
             self.set_value("grain", 100 if key == pygame.K_q else 420)
         elif key in (pygame.K_a, pygame.K_s):
@@ -1909,15 +2049,30 @@ class PocketcosmUI:
     def update(self):
         now = time.monotonic()
         self.update_motion(now)
-        if self.press_target == "clear":
+        if self.press_target in ("clear", "layer2_clear"):
             self.clear_progress = min(1.0, (now - self.press_started) / 1.2)
             if self.clear_progress >= 1.0:
-                self.action("clear")
-                for k in ("loop_record", "loop_play", "loop_armed", "overdub_active", "loop_phase", "undo_valid"):
+                layer2 = self.press_target == "layer2_clear"
+                self.action(self.press_target)
+                prefix = "layer2_" if layer2 else "loop_"
+                suffixes = ("record", "play", "armed", "phase")
+                for k in (prefix + suffix for suffix in suffixes):
                     self.state[k] = 0.0
-                self.state["loop_ms"] = 1000.0
+                self.state["layer2_overdub_active" if layer2 else "overdub_active"] = 0.0
+                self.state["layer2_undo_valid" if layer2 else "undo_valid"] = 0.0
+                self.state[prefix + "ms"] = 1000.0
                 self.press_target = None
                 self.clear_progress = 0.0
+        if self.pending_layer_print is not None:
+            deadline, source = self.pending_layer_print
+            if now >= deadline:
+                self.action("layer2_record_request")
+                self.state["layer2_record"] = 0.0
+                self.state["layer2_play"] = 1.0
+                self.set_value("layer_crossfade", 1.0)
+                if source == 2:
+                    self.set_value("loop_mute", 1.0)
+                self.pending_layer_print = None
         if now - self.last_sync > 2.0:
             self.sync()
         if self.state.get("output_recording", 0) >= 0.5:

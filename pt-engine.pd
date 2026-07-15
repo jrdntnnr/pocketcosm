@@ -23,3 +23,10 @@
 #X obj 390 125 pt-output-recorder;
 #X obj 390 160 pt-event-engine;
 #X obj 390 195 pt-expression;
+#X obj 500 20 pt-layer2-input;
+#X obj 500 55 pt-layer2;
+#X obj 500 90 pt-layer2-quantize;
+#X obj 500 125 pt-layer2-persistence;
+#X obj 500 160 pt-layer2-motion;
+#X obj 500 195 pt-layer-mixer;
+#X obj 610 20 pt-layer-control;

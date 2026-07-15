@@ -8,6 +8,7 @@ config.env
 build/
 loops/*.wav
 motion-presets.json
+layer-presets.json
 motion-presets.json.tmp
 *~
 .DS_Store
