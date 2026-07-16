@@ -12,9 +12,11 @@ def main():
     for frequency in ("osc~ 110;", "osc~ 164.8138;", "osc~ 220;", "osc~ 246.9417;"):
         if frequency not in chord:
             raise AssertionError(f"reference add9 chord lacks {frequency}")
-    for bus in ("s~ pc-layers-pre-l;", "s~ pc-layers-pre-r;"):
+    for bus in ("throw~ pc-layers-pre-l;", "throw~ pc-layers-pre-r;"):
         if bus not in chord:
-            raise AssertionError(f"reference chord is not injected in true stereo: {bus}")
+            raise AssertionError(f"reference chord is not summed into the true-stereo input bus: {bus}")
+    if "s~ pc-layers-pre-" in chord:
+        raise AssertionError("reference chord conflicts with the layer mixer's owned signal bus")
     if "0 0 \\, 1 40 200 \\, 0 500 2500;" not in chord:
         raise AssertionError("reference chord does not end with a bounded three-second decay")
     if chord.count("*~ 0.32;") != 2:
@@ -29,6 +31,12 @@ def main():
             raise AssertionError(f"{name} still enables the noise/sine demo source")
         if "pc-demo 0" not in patch:
             raise AssertionError(f"{name} does not explicitly silence demo input")
+
+    hero = (ROOT / "tests/render-ambient-hero.pd").read_text(encoding="utf-8")
+    for token in ("r pc-test-mode;", "r pc-test-variant;", "delay 120;",
+                  "s pc-mode;", "s pc-variant;"):
+        if token not in hero:
+            raise AssertionError(f"hero fixture cannot select processors after init: {token}")
 
     print("Ambient musical render-fixture test passed")
 

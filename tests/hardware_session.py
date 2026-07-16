@@ -14,7 +14,9 @@ def main():
 
     for guard in ("pgrep -x pd", "pocketcosm-engine.lock", "flock -n",
                   "MemAvailable", "thermal_zone0/temp", "get_throttled",
-                  "over[- ]?current", "under[- ]?voltage"):
+                  "over[- ]?current", "under[- ]?voltage",
+                  "no stereo capture interface", "-c 2", "S16_LE",
+                  "validated_capture"):
         if guard not in preflight:
             raise AssertionError(f"hardware preflight lacks guard: {guard}")
     if '"$project_dir/launch-pocketcosm.sh"' not in session:
@@ -28,6 +30,22 @@ def main():
             raise AssertionError(f"resource monitor lacks emergency stop: {stop}")
     if "pgrep -x pd | wc -l" not in session or '"$pd_count" -ne 1' not in session:
         raise AssertionError("session does not enforce exactly one Pd engine")
+    for behavior in ("systemctl --user stop pocketcosm.service",
+                     "systemctl --user start pocketcosm.service",
+                     "POCKETCOSM_LISTENING_SESSION",
+                     "POCKETCOSM_LISTENING_REVIEWS",
+                     "POCKETCOSM_RECORDING_DIR",
+                     "listening-reviews.json", "asound-streams.txt",
+                     "no USB capture interface", "USB disconnect",
+                     "audio I/O stuck"):
+        if behavior not in session:
+            raise AssertionError(f"hardware session lacks evidence binding: {behavior}")
+    if "trap cleanup EXIT INT TERM" not in session:
+        raise AssertionError("hardware session cannot restore prior service state on failure")
+    if session.index("trap cleanup EXIT INT TERM") > session.index("ambient-hardware-preflight.sh"):
+        raise AssertionError("hardware preflight can fail before service restoration is armed")
+    if session.index("systemctl --user stop pocketcosm.service") > session.index("ambient-hardware-preflight.sh"):
+        raise AssertionError("hardware preflight runs while the normal engine may still be active")
     print("Controlled hardware-session safety test passed")
 
 

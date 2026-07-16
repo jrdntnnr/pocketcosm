@@ -5,9 +5,19 @@ slots in `tests/factory-presets.txt` intentionally use wet-only routing so the
 processor must carry the performance. Existing `presets.txt` user data is not
 rewritten.
 
-Open **EDIT → EFFECT PRESETS**, tap **REFERENCE**, then use slots 1–4 or
-**AUDITION**. This bank is read-only: it does not recall user loops or motion,
-and SAVE remains locked until REFERENCE is switched off.
+Open **MENU → LIBRARY → REFERENCE SOUNDS**, then tap one of the four named
+references. The bank is read-only: it does not recall user loops or motion and
+cannot overwrite a preset.
+
+Tap **Review Selected** to work through one listening criterion at a time.
+Pass and Needs Work are explicit human decisions stored atomically outside the
+preset bank; incomplete answers and automated render results never produce an
+approval. **Rec Output** captures final-bus evidence without leaving the review.
+**Return to User Slot** restores the preset that was active before auditioning.
+Reviews entered during normal/demo use remain notes and cannot display Hardware
+Approved. The controlled hardware-session launcher supplies a session ID and
+archives those decisions, device state, logs, and final-output recordings in
+one evidence directory.
 
 | Slot | Sound | Processor | Reference source | Musical role | Expected 30–60 second arc |
 | ---: | --- | --- | --- | --- | --- |
@@ -29,12 +39,22 @@ fixture for comparable machine evidence. Hardware approval should still use
 the source types in the table rather than treating that one chord as a complete
 musical evaluation.
 
-Render one processor at a time after preflight, beginning with
-`tests/rendered-ambient-heroes.sh bloom`. The script runs Pd without audio-device
-access at reduced priority, refuses low-memory or hot starts, cools between
-processors, and preserves WAVs, Pd logs, metrics, commit ID, and environmental
-readings under `test-results/renders/`. Use the `all` argument only after each
-individual processor is known to complete safely.
+Render one actual factory candidate at a time, beginning with
+`tests/rendered-factory-references.sh infinite-glass`. Unlike the generic hero
+fixture, this path recalls the real read-only factory row and pairs it with the
+source type in the table. It preserves both the dry source and 65-second wet
+render, Pd log, safety metrics, and 10/30/50-second arc report under
+`test-results/factory-renders/`. The other names are `dark-cathedral`,
+`tape-nebula`, and `slow-constellation`; use `all` only after each individual
+candidate completes.
+
+Current objective evidence from 2026-07-16 is stored in
+`21ab38e-20260716-153315` (Infinite Glass), `21ab38e-20260716-153458` (Dark
+Cathedral), `21ab38e-20260716-153620` (Tape Nebula), and
+`21ab38e-20260716-153743` (Slow Constellation). All four pass safety, evolution,
+spatial, source-specific arc, and cross-reference distinction checks. This is
+not approval: the table's musical claims still require the hardware protocol
+above.
 
 Only after the one-minute passes succeed, run
 `tests/rendered-ambient-hold.sh`. Its reduced-priority ten-minute job monitors

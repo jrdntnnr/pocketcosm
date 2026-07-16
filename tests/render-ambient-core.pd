@@ -5,7 +5,7 @@
 #X obj 20 110 writesf~ 2;
 #X obj 340 20 loadbang;
 #X obj 340 50 delay 100;
-#X msg 340 80 \; pc-demo 0 \; pc-mode 0 \; pc-variant 0 \; pc-effect-variation 1 \; pc-input-gain 1 \; pc-output-gain 1 \; pc-master-volume 1 \; pc-persistence-gain 1 \; pc-source-monitor 0 \; pc-loop-monitor 0 \; pc-loop-play 0 \; pc-mix 1 \; pc-tone 96 \; pc-feedback 0.82 \; pc-space 0.82 \; pc-grain 640 \; pc-density 0.78 \; pc-texture 0.74 \; pc-bypass 0 \; pc-freeze 0 \; pd dsp 1;
+#X msg 340 80 \; pc-demo 0 \; pc-mode 0 \; pc-variant 0 \; pc-effect-variation 1 \; pc-input-gain 1 \; pc-output-gain 1 \; pc-master-volume 1 \; pc-persistence-gain 1 \; pc-source-monitor 0 \; pc-loop-monitor 0 \; pc-loop-play 0 \; pc-mix 1 \; pc-tone 96 \; pc-feedback 0.9 \; pc-space 0.86 \; pc-grain 620 \; pc-density 0.72 \; pc-texture 0.72 \; pc-bypass 0 \; pc-freeze 0 \; pd dsp 1;
 #X obj 340 120 delay 150;
 #X msg 340 150 open -bytes 2 /tmp/pocketcosm-ambient-core.wav \, start;
 #X obj 500 120 delay 3000;

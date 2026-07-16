@@ -19,13 +19,21 @@ bash -n build-dsp.sh launch-pocketcosm.sh restore-desktop-audio.sh \
   tests/rendered-micro-variations.sh tests/rendered-granule-variations.sh \
   tests/rendered-glitch-variations.sh tests/rendered-multidelay-variations.sh \
   tests/rendered-ambient-core.sh \
+  tests/ambient-signal-path.sh \
+  tests/factory-reference-path.sh \
   tests/ambient-hardware-preflight.sh tests/ambient-hardware-session.sh \
   tests/hardware-listening-monitor.sh \
   tests/rendered-ambient-heroes.sh \
+  tests/rendered-factory-references.sh \
   tests/rendered-ambient-hold.sh \
   tests/output-recording.sh tests/event-engine.sh tests/rendered-layers.sh \
   tests/layer2-undo.sh tests/project-persistence.sh tests/recording-preview.sh
 python3 -m py_compile pocketcosm-ui.py
+python3 -m py_compile pocketcosm_ui_shell.py
+python3 -m py_compile tests/ui-v2.py
+python3 -m py_compile tests/ui-v2-screenshots.py
+python3 -m py_compile tests/ui-v2-operations.py
+python3 -m py_compile tests/docs-ui-v2.py
 python3 -m py_compile tests/audio_metrics.py
 python3 -m py_compile tests/ambient_evolution.py
 python3 -m py_compile tests/preset_loudness.py
@@ -34,6 +42,10 @@ python3 -m py_compile tests/bank_mapping.py
 python3 -m py_compile tests/ambient-ui.py
 python3 -m py_compile tests/pd_structure.py
 python3 -m py_compile tests/reference-audition.py
+python3 -m py_compile tests/reference_sources.py
+python3 -m py_compile tests/reference_arc.py
+python3 -m py_compile tests/factory-reference-fixture.py
+python3 -m py_compile tests/listening_reviews.py
 python3 -m py_compile tests/ambient_space.py
 python3 -m py_compile tests/hero_distinction.py
 python3 -m py_compile tests/stereo-regeneration.py
@@ -48,6 +60,7 @@ python3 -m py_compile tests/ambient_energy.py
 python3 -m py_compile tests/stereo_detection.py
 python3 -m py_compile tests/ambient_render_fixture.py
 python3 -m py_compile tests/ambient_render_safety.py
+python3 -m py_compile tests/ambient_signal_path.py
 python3 -m py_compile tests/ambient_hold_safety.py
 python3 -m py_compile tests/output-recording-ui.py
 python3 -m py_compile pocketcosm_motion.py
@@ -72,6 +85,8 @@ awk 'NF != 30 { exit 1 }' presets.txt
 test "$(wc -l < tests/factory-presets.txt)" -eq 16
 awk 'NF != 30 { exit 1 }' tests/factory-presets.txt
 tests/pd-load.sh
+tests/ambient-signal-path.sh
+tests/factory-reference-path.sh
 tests/event-engine.sh
 tests/output-recording.sh
 tests/loop-quantize.sh
@@ -83,6 +98,10 @@ tests/layer2-undo.sh
 tests/preset-loop-isolation.sh
 tests/loop-motion.sh
 tests/preset_values.py
+tests/ui-v2.py
+tests/ui-v2-screenshots.py
+tests/ui-v2-operations.py
+tests/docs-ui-v2.py
 tests/bank_mapping.py
 tests/ambient-ui.py
 tests/pd_structure.py
@@ -100,6 +119,8 @@ tests/ambient_render_fixture.py
 tests/ambient_render_safety.py
 tests/ambient_hold_safety.py
 tests/reference-audition.py
+tests/factory-reference-fixture.py
+tests/listening_reviews.py
 tests/motion.py
 tests/layers.py
 tests/projects.py

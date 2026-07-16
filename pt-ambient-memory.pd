@@ -1,6 +1,6 @@
 #N canvas 80 80 820 620 10;
-#X obj 20 20 r~ pc-source-l;
-#X obj 150 20 r~ pc-source-r;
+#X obj 20 20 r~ pc-dry-l;
+#X obj 150 20 r~ pc-dry-r;
 #X obj 20 55 +~;
 #X obj 20 85 *~ 0.5;
 #X obj 20 115 env~ 1024;
@@ -35,7 +35,7 @@
 #X obj 150 480 s~ $0-write-r;
 #X obj 340 350 env~ 2048;
 #X obj 470 350 env~ 2048;
-#X obj 340 385 expr if(($f1>20)||($f2>20)\,1\,0);
+#X obj 340 385 expr if($f3>0\,if(($f1>55)||($f2>55)\,1\,0)\,if(round($f4)==1\,if(($f1>44)||($f2>44)\,1\,0)\,if(round($f4)==2\,if(($f1>50)||($f2>50)\,1\,0)\,if(round($f4)==3\,if(($f1>42)||($f2>42)\,1\,0)\,if(($f1>48)||($f2>48)\,1\,0)))));
 #X obj 340 415 change;
 #X obj 340 445 s $0-write-active;
 #N canvas 180 180 520 300 protected-writer 0;
@@ -65,11 +65,14 @@
 #X obj 20 225 max~;
 #X obj 150 115 env~ 1024;
 #X obj 90 145 max;
+#X obj 740 350 r pc-ambient-profile;
+#X obj 600 480 s pc-ambient-write-active;
 #X connect 0 0 4 0;
 #X connect 1 0 49 0;
 #X connect 4 0 50 0;
 #X connect 49 0 50 1;
 #X connect 50 0 5 0;
+#X connect 51 0 36 3;
 #X connect 5 0 6 0;
 #X connect 6 0 7 0;
 #X connect 0 0 16 0;
@@ -107,8 +110,10 @@
 #X connect 25 0 35 0;
 #X connect 34 0 36 0;
 #X connect 35 0 36 1;
+#X connect 8 0 36 2;
 #X connect 36 0 37 0;
 #X connect 37 0 38 0;
+#X connect 37 0 52 0;
 #X connect 40 0 41 0;
 #X connect 41 2 42 0;
 #X connect 42 0 43 0;

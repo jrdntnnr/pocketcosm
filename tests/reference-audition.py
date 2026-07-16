@@ -76,6 +76,8 @@ def main():
     expected_profiles = ((0, 0), (0, 1), (5, 0), (0, 2))
     if tuple((int(float(row[0])), int(float(row[1]))) for row in rows[:4]) != expected_profiles:
         raise SystemExit("the four reference slots no longer map to the intended hero processors")
+    if float(rows[0][11]) > 100:
+        raise SystemExit("Infinite Glass reopens the protected high-frequency noise floor")
 
     presets_patch = (ROOT / "pt-presets.pd").read_text(encoding="utf-8")
     bridge = (ROOT / "pt-ui-bridge.pd").read_text(encoding="utf-8")

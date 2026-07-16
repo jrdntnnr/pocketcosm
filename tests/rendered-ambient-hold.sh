@@ -46,8 +46,11 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-nice -n 10 timeout 660 pd -nogui -noaudio -r 48000 -path . \
-  -open tests/render-ambient-hold.pd >"$result_dir/pd.log" 2>&1 &
+nice -n 10 timeout 660 pd -nogui -noaudio -stderr -r 48000 \
+  -path "$project_dir/build/mi4pd/release/lib" \
+  -path "$project_dir/third_party/rjlib/rj" \
+  -path "$project_dir" \
+  -open "$project_dir/tests/render-ambient-hold.pd" >"$result_dir/pd.log" 2>&1 &
 runner_pid=$!
 start=$(date +%s)
 early_saved=0
@@ -92,6 +95,10 @@ runner_pid=
 if [ "$status" -ne 0 ]; then
   echo "Hold render exited with status $status; partial evidence is in $result_dir" >&2
   exit "$status"
+fi
+if grep -F "couldn't create" "$result_dir/pd.log"; then
+  echo "Hold render could not instantiate its complete DSP graph" >&2
+  exit 1
 fi
 
 for window in early middle late; do

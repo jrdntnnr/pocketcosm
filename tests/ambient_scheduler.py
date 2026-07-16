@@ -55,11 +55,22 @@ def require_static_wiring():
     arc = (ROOT / "pt-ambient-arc.pd").read_text(encoding="utf-8")
     walk = (ROOT / "pt-random-walk.pd").read_text(encoding="utf-8")
     core = (ROOT / "pt-ambient-core.pd").read_text(encoding="utf-8")
+    history = (ROOT / "pt-ambient-history.pd").read_text(encoding="utf-8")
     for bus in ("pc-ambient-arc-a", "pc-ambient-arc-b", "pc-ambient-arc-c"):
         if f"s {bus};" not in arc or f"r {bus};" not in scheduler:
             raise AssertionError(f"long-form bus is not connected: {bus}")
     if "pt-ambient-arc;" not in core:
         raise AssertionError("ambient core does not instantiate the long-form arc")
+    if "pt-ambient-history;" not in core:
+        raise AssertionError("ambient core does not track available reservoir history")
+    if "r pc-ambient-history-ms;" not in scheduler or "expr min($f1\\,max(80\\,$f2));" not in scheduler:
+        raise AssertionError("voice age is not clamped to available reservoir history")
+    if "r pc-ambient-write-active;" not in history or "s pc-ambient-history-ms;" not in history:
+        raise AssertionError("available reservoir history does not follow actual writing")
+    if "metro 100;" not in history or "min 60000;" not in history:
+        raise AssertionError("available reservoir history is not accumulated within bounds")
+    if "r pc-ambient-clear;" not in history:
+        raise AssertionError("clearing ambient memory does not reset available history")
     if "r pc-ambient-evolution;" not in scheduler or "r pc-density;" in scheduler:
         raise AssertionError("scheduler cadence bypasses the semantic Evolution control")
     if "t b f;" not in walk or "#X connect 14 0 13 0;" not in walk:

@@ -59,9 +59,16 @@ for index in "${!names[@]}"; do
   files+=("$file")
   rendered_names+=("$name")
   rm -f "$file"
-  nice -n 10 timeout 75 pd -nogui -noaudio -r 48000 -path . \
-    -send "pc-test-file $file; pc-test-duration 65000; pc-mode ${modes[$index]}; pc-variant ${variants[$index]};" \
-    -open tests/render-ambient-hero.pd >"$log" 2>&1
+  nice -n 10 timeout 75 pd -nogui -noaudio -stderr -r 48000 \
+    -path "$project_dir/build/mi4pd/release/lib" \
+    -path "$project_dir/third_party/rjlib/rj" \
+    -path "$project_dir" \
+    -send "pc-test-file $file; pc-test-duration 65000; pc-test-mode ${modes[$index]}; pc-test-variant ${variants[$index]};" \
+    -open "$project_dir/tests/render-ambient-hero.pd" >"$log" 2>&1
+  if grep -F "couldn't create" "$log"; then
+    echo "$name render could not instantiate its complete DSP graph" >&2
+    exit 1
+  fi
   test -s "$file"
   sync -d "$file" 2>/dev/null || true
   python3 tests/audio_metrics.py --check "$file" | tee -a "$report"

@@ -3,6 +3,14 @@ set -eu
 
 project_dir="$(cd "$(dirname "$0")/.." && pwd)"
 runtime_dir=${XDG_RUNTIME_DIR:-/tmp}
+sample_rate=48000
+audio_buffer_ms=80
+if [ -f "$project_dir/config.env" ]; then
+  # shellcheck disable=SC1091
+  source "$project_dir/config.env"
+  sample_rate=${POCKETCOSM_SAMPLE_RATE:-$sample_rate}
+  audio_buffer_ms=${POCKETCOSM_AUDIO_BUFFER_MS:-$audio_buffer_ms}
+fi
 
 if pgrep -x pd >/dev/null; then
   echo "Preflight failed: a Pd engine is already running" >&2
@@ -54,13 +62,25 @@ if journalctl -k -b --no-pager 2>/dev/null | \
   exit 1
 fi
 
-sample_rate=48000
-audio_buffer_ms=80
-if [ -f "$project_dir/config.env" ]; then
-  # shellcheck disable=SC1091
-  source "$project_dir/config.env"
-  sample_rate=${POCKETCOSM_SAMPLE_RATE:-$sample_rate}
-  audio_buffer_ms=${POCKETCOSM_AUDIO_BUFFER_MS:-$audio_buffer_ms}
+capture_devices=$(arecord -l 2>&1 || true)
+playback_devices=$(aplay -l 2>&1 || true)
+capture_card=$(printf '%s\n' "$capture_devices" | awk '
+  /^card [0-9]+:/ {gsub(":", "", $2); print $2; exit}')
+capture_device=$(printf '%s\n' "$capture_devices" | awk '
+  /^card [0-9]+:/ {gsub(":", "", $6); print $6; exit}')
+if [ -z "${capture_card:-}" ] || [ -z "${capture_device:-}" ]; then
+  echo "Preflight failed: no stereo capture interface is connected" >&2
+  exit 1
+fi
+if ! printf '%s\n' "$playback_devices" | grep -Eq '^card [0-9]+:'; then
+  echo "Preflight failed: no playback interface is available" >&2
+  exit 1
+fi
+capture_hw="hw:$capture_card,$capture_device"
+if ! timeout 4 arecord -q -D "$capture_hw" -t raw -f S16_LE -c 2 \
+    -r "$sample_rate" -d 1 /dev/null 2>/dev/null; then
+  echo "Preflight failed: $capture_hw cannot capture stereo S16_LE at $sample_rate Hz" >&2
+  exit 1
 fi
 
 echo "Pocketcosm ambient hardware preflight passed"
@@ -70,9 +90,10 @@ printf 'temperature_c=%s\n' "$temperature"
 printf 'firmware_throttled=%s\n' "$throttled"
 printf 'sample_rate=%s\n' "$sample_rate"
 printf 'audio_buffer_ms=%s\n' "$audio_buffer_ms"
+printf 'validated_capture=%s\n' "$capture_hw"
 printf '%s\n' '--- capture devices ---'
-arecord -l 2>&1 || true
+printf '%s\n' "$capture_devices"
 printf '%s\n' '--- playback devices ---'
-aplay -l 2>&1 || true
+printf '%s\n' "$playback_devices"
 printf '%s\n' '--- USB topology ---'
 lsusb -t 2>&1 || true

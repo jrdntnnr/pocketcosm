@@ -48,15 +48,15 @@ disabled automatically.
 
 Interface:
 
-- Perform: four effect banks—Micro Loop, Granules, Glitch, and Multi Delay—
+- Play: four effect banks—Micro Loop, Granules, Glitch, and Multi Delay—
   retain the existing 11-slot compatibility map. The ambient hero processors
   are BLOOM, TUNNEL, MOSAIC, CONSTELLATION, and WARP. For those sounds, the
   large XY surface is EVOLUTION × REGENERATE and the adjacent controls are
   TIME, SPACE, TONE, and MIX. HOLD latches the evolving field, CAPTURE locks or
   opens the reservoir, WET ONLY removes both direct monitor paths, and PANIC
-  clears protected regeneration. Bypass is on Levels so the performance page
-  remains focused on shaping the ambient output. TONE shapes both the audible
-  field and the spectrum retained by its regeneration loop.
+  clears protected regeneration. Bypass is under Mix / Master and Menu / Audio
+  & System so Play remains focused on shaping the ambient output. TONE shapes
+  both the audible field and the spectrum retained by its regeneration loop.
 - Micro Loop effects each expose four additional touch variations: SHARDS,
   OCTAVES, FIFTHS, and DRIFT for MOSAIC; GRID, SKIP, BURST, and SPARSE for SEQ;
   and RISE, FALL, PENDULUM, and SCATTER for GLIDE. Each variation changes the
@@ -108,45 +108,49 @@ Interface:
   particles, and MOSAIC keeps pitch injection deliberately restrained.
 - Loop: two independent true-stereo phrase layers with record, play, overdub,
   undo, reverse, pre/post routing, half-speed, fade, quantization, and
-  hold-to-clear. The MIX / PRINT view adds equal-power A/B crossfade,
-  independent gain/pan/mute, A-through-effects resampling, A+B bounce, and a
-  separate REC OUTPUT control for capturing the complete performance to disk.
-  RECORDINGS opens the completed-WAV browser with metadata, protected preview,
-  touch rename, paging, free-space status, and confirmed delete-to-trash.
-- Edit: 16 presets (A/B banks) and detailed sound controls. Tapping a preset
-  number recalls it immediately; LOAD reloads the selected slot and SAVE
-  overwrites it. If a phrase loop exists, SAVE also writes its true-stereo
+  hold-to-clear. Mix adds equal-power A/B crossfade, independent gain/pan/mute,
+  A-through-effects resampling, A+B bounce, and final-output recording. Loop /
+  More retains quick access to layer tools and output recording. Menu / Library
+  / Recordings opens the completed-WAV browser with metadata, protected preview,
+  touch rename, paging, and confirmed delete-to-trash.
+- Sounds & Presets: tap the current sound on Play, or open Menu / Library /
+  Sounds & Presets, to browse Bank → Effect → Variation → Preset. Sixteen
+  presets are split across A/B banks; tapping a preset number recalls it
+  immediately and Advanced Sound exposes detailed controls. SAVE overwrites
+  the selected slot.
+  If a phrase loop exists, SAVE also writes its true-stereo
   audio and restores it with that preset. Recalling a slot with no saved loop,
   or whose loop file is unavailable, leaves the current phrase playing at its
   full recorded length and preserves routing, reverse, half-speed, quantize,
   bar length, and direct-monitor choices. The selected slot's performance name
   is shown above the bank so its intended character is visible rather than
   represented by a number alone.
-- Edit / Reference: a read-only audition bank exposes the four pending ambient
+- Menu / Library / Reference Sounds exposes the four pending ambient
   listening candidates without replacing `presets.txt`, user loop audio, or
-  motion companions. Tap REFERENCE, then slots 1–4; SAVE remains locked while
-  this bank is active.
-- Edit / Projects: named sessions capture the current control state, tempo,
+  motion companions. Tap a named reference to audition it; the bank remains
+  read-only. Review Selected opens a one-question-at-a-time listening workflow,
+  can record final-output evidence, and restores the pre-audition user slot.
+- Menu / Library / Projects contains named sessions that capture control state, tempo,
   motion, preset companion files, all preset-loop assets, and both active loop
   layers. The touchscreen browser supports New, Load, Save, Rename, Duplicate,
   Export, Import, and two-tap Delete-to-trash without rewriting `presets.txt`.
-- Motion: four touch views for assignable modulation ROUTES, recorded XY
-  GESTURES, A/B SCENES, and MIDI learn. Four routes can use either tempo-synced LFO,
+- Motion has three touch views for assignable ROUTES, recorded XY GESTURES, and
+  A/B SCENES. Four routes can use either tempo-synced LFO,
   input-envelope following, or random sample-and-hold to move Evolution,
   Regenerate, Time, pitch, feedback, mix, space, tone, grain, or memory. Gesture paths
   loop automatically, while scenes continuously morph controls and use the
-  click-safe transition envelope when their effect algorithms differ. MIDI
-  learns CCs, notes, and pedals directly from the touchscreen, with pickup,
-  range, inversion, toggle/momentary modes, activity display, and conflicts.
-- Levels: true-stereo H1n input/output meters with peak hold, H1n input gain,
-  post-effect output trim, final system volume, independent SOURCE/LOOP
-  monitor mutes, master mute, and buffered bypass. Tap the meter panel to reset
-  held peaks; play the loudest expected source and adjust INPUT until the
-  guidance reads CALIBRATION GOOD. Muting SOURCE or LOOP removes only its
-  direct monitor path; it can still feed the active effect, allowing
+  click-safe transition envelope when their effect algorithms differ. Menu /
+  MIDI learns CCs, notes, and pedals with pickup, range, inversion,
+  toggle/momentary modes, activity display, and conflict handling.
+- Mix shows dry input, FX return, both loop layers, and master output together,
+  with direct monitor/mute controls and per-channel detail pages. Menu / Audio
+  & System provides true-stereo meters with peak hold, input gain, output trim,
+  final system volume, SOURCE/LOOP monitor mutes, master mute, and buffered
+  bypass. Tap the meter panel to reset held peaks. Muting SOURCE or LOOP removes
+  only its direct monitor path; it can still feed the active effect for
   wet-output-only monitoring.
-- Tap the bottom navigation bar or press Tab to change pages
-- Tap the EXIT button in the top-right corner to close Pocketcosm
+- Tap Play, Loop, Motion, or Mix in the footer, or press Tab, to change workspaces
+- Open Menu / Exit and confirm to close Pocketcosm safely
 - Press F10 to close Pocketcosm
 - Press F8 to cycle global phrase-event direction
 - Press F9 to start or stop final stereo output recording
@@ -224,7 +228,7 @@ must not be copied over a hardware interface's native-rate requirement.
 The UCA222/PCM2902 exposes fixed-gain line capture and no ALSA capture mixer.
 Use Pocketcosm INPUT GAIN for software trim: the tested source measured
 −14.4 dBFS raw, but required more perceived level through the effects, so the
-control now reaches 8× and the UCA222 starts locally at 4×. Use the Levels peak
+control now reaches 8× and the UCA222 starts locally at 4×. Use the Audio & System peak
 hold to reduce gain if it reports HOT. Software gain can compensate for a
 quiet line source, but a microphone, passive guitar, or other high-impedance
 source still needs an appropriate preamp or DI to avoid excess noise and
@@ -261,7 +265,7 @@ Phrase looper:
 - Independent record, overdub, play, undo, reverse, half-speed, fade,
   quantization, automatic bar length, and clear
 - Layer B can record INPUT, FX RETURN, the protected FINAL BUS, or raw LAYER A
-- MIX / PRINT provides equal-power A/B crossfade, per-layer gain/pan/mute,
+- Mix provides equal-power A/B crossfade, per-layer gain/pan/mute,
   one-cycle A-through-FX resampling, and A+B-to-B bounce
 - PRE FX records the input and feeds loop playback through the active engine;
   POST FX records the effected signal and plays that printed result directly
@@ -279,7 +283,8 @@ Phrase looper:
 
 Output recording:
 
-- REC OUTPUT on the Loop page records the exact final stereo speaker bus after
+- RECORD FINAL OUTPUT under Mix / Master, or RECORD OUTPUT under Loop / More,
+  records the exact final stereo speaker bus after
   effects, monitor routing, output trim, system volume, transition fades, and
   the protected output ceiling
 - Files are 24-bit WAVs named `pocketcosm-YYYYMMDD-HHMMSS.wav` under
@@ -289,7 +294,7 @@ Output recording:
   the WAV header is closed before normal app exit or service restart
 - Recording refuses to start below 64 MiB free and stops below 32 MiB, if the
   storage disappears, or if Pure Data fails to create the file
-- The RECORDINGS Loop tab lists valid WAVs newest-first with duration, date,
+- Menu / Library / Recordings lists valid WAVs newest-first with duration, date,
   bit depth, channel count, and free storage. PREVIEW passes stereo audio
   through Pocketcosm's normal output trim, system volume, and protection path.
 - RENAME uses the on-screen keyboard. DELETE requires a second tap and moves
@@ -303,7 +308,7 @@ Performance motion:
   right for positive movement, and tap the three clock buttons to change LFO
   and random divisions.
 - On GESTURE, tap ARM RECORD and draw either on its large pad or return to the
-  Perform XY pad. Lifting the finger closes and immediately loops up to 16
+  Play XY pad. Lifting the finger closes and immediately loops up to 16
   seconds of interpolated Evolution/Regenerate movement. PLAY pauses or resumes it;
   RESTART resets its phase.
 - On SCENES, set up a sound and CAPTURE A, set up a second sound and CAPTURE B,
@@ -319,7 +324,7 @@ Performance motion:
 
 Projects:
 
-- Open EDIT and tap PROJECTS. NEW and RENAME use the built-in touch keyboard;
+- Open Menu / Library / Projects. NEW and RENAME use the built-in touch keyboard;
   LOAD restores the selected session and SAVE updates it.
 - Each project is a portable directory under `/home/pi/pocketcosm/projects/`
   with versioned JSON, relative asset paths, companion files, preset loops,
@@ -348,7 +353,7 @@ Autosave and recovery:
 
 MIDI:
 
-- Open MOTION / MIDI, select a destination, tap LEARN, then move a CC/pedal or
+- Open Menu / MIDI, select a destination, tap LEARN, then move a CC/pedal or
   press a note. Continuous destinations support absolute or jump-free pickup,
   three ranges, and inversion; switches support toggle or momentary behavior.
 - Destinations cover effect controls, gains, layer mixer/transport, scene

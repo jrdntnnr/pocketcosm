@@ -22,6 +22,14 @@ def main():
     require(output, "pt-stereo-regeneration;", "stereo return abstraction")
     require(output, "s~ pc-feedback-audio-l;", "left return send")
     require(output, "s~ pc-feedback-audio-r;", "right return send")
+    require(output, "expr if(($f1==4)&&(round($f2)==2)\\,4\\,1);",
+            "WARP-only audible makeup")
+    for connection in ("#X connect 14 0 123 0;", "#X connect 15 0 123 1;",
+                       "#X connect 14 0 133 0;", "#X connect 15 0 134 0;",
+                       "#X connect 133 0 121 0;", "#X connect 134 0 122 0;"):
+        require(output, connection, "post-regeneration WARP makeup routing")
+    if "#X connect 133 0 123 0;" in output or "#X connect 134 0 123 1;" in output:
+        raise AssertionError("WARP audible makeup increases legacy regeneration loop gain")
     require(source, "r~ pc-feedback-audio-l;", "left return receive")
     require(source, "r~ pc-feedback-audio-r;", "right return receive")
     if "r~ pc-feedback-audio;" in source:

@@ -31,8 +31,8 @@
 #X msg 570 420 12 -12 0.7;
 #X msg 670 420 7 -5 0.2;
 #X obj 390 455 unpack f f f;
-#X msg 390 485 pitch $1;
-#X msg 490 485 pitch $1;
+#X msg 390 485 pitch \$1;
+#X msg 490 485 pitch \$1;
 #X obj 590 455 pack f 2500;
 #X obj 590 485 line~ 1;
 #X obj 390 290 *~;

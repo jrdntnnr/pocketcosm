@@ -25,6 +25,8 @@ def main():
     require(core, "r pc-ambient-regenerate;", "REGENERATE loop gain")
     require(core, "r pc-ambient-space;", "SPACE plate controls")
     require(core, "r pc-tone;", "TONE ambient filter")
+    if core.count("*~ 1.8;") != 2:
+        raise AssertionError("stereo Ambient Core output makeup is missing")
     require(ui, '("mix", "MIX", 0, 1, TEAL', "MIX performance fader")
     require(output, "r pc-mix;", "MIX equal-power control")
     for connection in ("#X connect 119 0 121 1;", "#X connect 120 0 122 1;",

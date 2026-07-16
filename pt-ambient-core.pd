@@ -111,6 +111,9 @@
 #X obj 430 510 s pc-ambient-tail-active;
 #X obj 600 330 env~ 2048;
 #X obj 520 360 max;
+#X obj 20 400 *~ 1.8;
+#X obj 220 400 *~ 1.8;
+#X obj 1040 600 pt-ambient-history;
 #X connect 11 0 13 0;
 #X connect 12 0 14 0;
 #X connect 11 0 87 0;
@@ -133,8 +136,10 @@
 #X connect 23 0 25 0;
 #X connect 69 0 24 1;
 #X connect 69 0 25 1;
-#X connect 24 0 26 0;
-#X connect 25 0 27 0;
+#X connect 24 0 112 0;
+#X connect 25 0 113 0;
+#X connect 112 0 26 0;
+#X connect 113 0 27 0;
 #X connect 18 0 30 0;
 #X connect 19 0 110 0;
 #X connect 30 0 111 0;

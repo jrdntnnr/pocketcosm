@@ -13,7 +13,7 @@
 #X obj 620 170 vline~;
 #X obj 20 190 *~;
 #X obj 20 225 *~ 0.32;
-#X obj 20 260 s~ pc-layers-pre-l;
+#X obj 20 260 throw~ pc-layers-pre-l;
 #X obj 20 310 *~ 0.18;
 #X obj 150 310 *~ 0.27;
 #X obj 280 310 *~ 0.14;
@@ -23,7 +23,7 @@
 #X obj 20 385 +~;
 #X obj 20 420 *~;
 #X obj 20 455 *~ 0.32;
-#X obj 20 490 s~ pc-layers-pre-r;
+#X obj 20 490 throw~ pc-layers-pre-r;
 #X obj 620 20 loadbang;
 #X obj 620 55 delay 100;
 #X msg 620 95 0 0 \, 1 40 200 \, 0 500 2500;

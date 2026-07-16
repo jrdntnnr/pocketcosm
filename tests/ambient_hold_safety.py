@@ -16,7 +16,9 @@ def main():
             raise AssertionError(f"Hold render lacks safety guard: {guard}")
     for behavior in ("nice -n 10", "timeout 660", "-noaudio",
                      "test-results/hold", "early_saved", "middle_saved",
-                     "sync -d", "partial evidence", "report.txt"):
+                     "sync -d", "partial evidence", "report.txt",
+                     "build/mi4pd/release/lib", "third_party/rjlib/rj",
+                     "couldn't create"):
         if behavior not in script:
             raise AssertionError(f"Hold render lacks crash-resilient behavior: {behavior}")
     if "POCKETCOSM_TEST_RESULT_DIR" not in script:

@@ -23,8 +23,10 @@ def main():
             raise AssertionError(f"missing profile pitch injection: {token}")
     if patch.count("e_pitchshift pc-ambient-shimmer-") != 2:
         raise AssertionError("profile identity increased the pitch-shifter CPU count")
-    if patch.count("pitch $1;") != 2:
+    if patch.count("pitch \\$1;") != 2:
         raise AssertionError("both stereo pitch shifters are not profile-controlled")
+    if "pitch $1;" in patch:
+        raise AssertionError("profile pitch messages substitute abstraction arguments at load time")
     if "pack f 2500;" not in patch or "line~ 1;" not in patch:
         raise AssertionError("profile injection amount is not smoothly transitioned")
     if EXPECTED[1][0] >= 0 or EXPECTED[1][1] >= 0:

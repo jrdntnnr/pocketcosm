@@ -17,7 +17,9 @@ def main():
         if guard not in script:
             raise AssertionError(f"isolated render lacks safety guard: {guard}")
     for behavior in ("nice -n 10", "timeout 75", "-noaudio", "sleep 5",
-                     "test-results/renders", "sync -d", "report.txt"):
+                     "test-results/renders", "sync -d", "report.txt",
+                     "build/mi4pd/release/lib", "third_party/rjlib/rj",
+                     "couldn't create"):
         if behavior not in script:
             raise AssertionError(f"isolated render lacks behavior: {behavior}")
     if "if [ \"$requested\" = all ]" not in script:
@@ -28,6 +30,8 @@ def main():
         raise AssertionError("an analyzer failure can be hidden by report piping")
     if "requested=${1:-bloom}" not in script:
         raise AssertionError("unsafe five-render batch remains the default")
+    if "pc-test-mode" not in script or "pc-test-variant" not in script:
+        raise AssertionError("hero selectors can be overwritten by engine initialization")
     print("Isolated ambient-render safety test passed")
 
 

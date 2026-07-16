@@ -1,0 +1,304 @@
+#!/usr/bin/env python3
+"""Touch every migrated UI v2 operation family through its production handler."""
+
+from __future__ import annotations
+
+import importlib.util
+import os
+import pathlib
+import sys
+import tempfile
+
+os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
+os.environ["SDL_VIDEODRIVER"] = "dummy"
+os.environ["SDL_AUDIODRIVER"] = "dummy"
+
+import pygame
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from pocketcosm_ui_shell import (
+    advanced_sound_controls,
+    audio_setup_controls,
+    exit_controls,
+    loop_controls,
+    loop_tool_controls,
+    midi_controls,
+    mix_controls,
+    mix_detail_controls,
+    motion_controls,
+    play_controls,
+    project_action_controls,
+    recording_controls,
+    reference_controls,
+    reference_review_controls,
+    sound_browser_controls,
+)
+
+
+class FakeSocket:
+    def setsockopt(self, *_args): pass
+    def bind(self, *_args): pass
+    def setblocking(self, *_args): pass
+    def sendto(self, *_args): pass
+    def close(self): pass
+
+
+def load_ui():
+    spec = importlib.util.spec_from_file_location("pocketcosm_ui_operations", ROOT / "pocketcosm-ui.py")
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(module)
+    module.socket.socket = lambda *_args, **_kwargs: FakeSocket()
+    return module
+
+
+def center(control):
+    return control.left + control.width // 2, control.top + control.height // 2
+
+
+def by_key(controls, key):
+    return next(control for control in controls if control.key == key)
+
+
+def route(controller, root, *details):
+    controller.set_root_route(root)
+    for detail in details:
+        controller.router.push(detail)
+
+
+def main():
+    with tempfile.TemporaryDirectory(prefix="pocketcosm-ui-operations-") as temporary:
+        temporary = pathlib.Path(temporary)
+        os.environ.update({
+            "HOME": str(temporary / "home"),
+            "POCKETCOSM_RECORDING_DIR": str(temporary / "recordings"),
+            "POCKETCOSM_MOTION_PRESETS": str(temporary / "motion.json"),
+            "POCKETCOSM_LAYER_PRESETS": str(temporary / "layers.json"),
+            "POCKETCOSM_PROJECT_ROOT": str(temporary / "projects"),
+            "POCKETCOSM_MIDI_MAPPINGS": str(temporary / "midi.json"),
+            "POCKETCOSM_RECOVERY_ROOT": str(temporary / "recovery"),
+            "POCKETCOSM_LISTENING_REVIEWS": str(temporary / "listening.json"),
+        })
+        ui = load_ui()
+        controller = ui.PocketcosmUI()
+        controller.screen = pygame.Surface((640, 480))
+        messages = []
+        controller.send = messages.append
+
+        # PLAY actions and macro drag entry points.
+        route(controller, "play")
+        sound_before = controller.active_effect()
+        controller.pointer_down(center(by_key(play_controls(), "sound_next")))
+        if controller.active_effect() == sound_before:
+            raise SystemExit("v2 quick Next Sound did not advance")
+        before = controller.state["freeze"]
+        controller.pointer_down(center(by_key(play_controls(), "play_action_0")))
+        if controller.state["freeze"] == before:
+            raise SystemExit("v2 HOLD touch did not toggle")
+        for key in ("play_action_1", "play_action_2", "play_action_3"):
+            controller.pointer_down(center(by_key(play_controls(), key)))
+        controller.pointer_down(center(by_key(play_controls(), "macro_0")))
+        if not controller.drag or controller.drag[0] != "fader":
+            raise SystemExit("v2 PLAY macro did not begin a drag")
+        controller.pointer_up()
+
+        # Sound Browser preset recall/save and Advanced controls.
+        route(controller, "play", "sound_bank", "sound_effect", "sound_variation", "sound_preset")
+        presets = sound_browser_controls("sound_preset", ui.BANK_NAMES, preset_bank=0)
+        controller.pointer_down(center(by_key(presets, "preset_1")))
+        if int(controller.state["preset_slot"]) != 1 or "action preset_recall" not in messages:
+            raise SystemExit("v2 preset recall did not reach the existing protocol")
+        controller.pointer_down(center(by_key(presets, "preset_save")))
+        if "action preset_save" not in messages:
+            raise SystemExit("v2 preset save did not reach the existing protocol")
+        controller.pointer_down(center(by_key(presets, "preset_advanced")))
+        advanced = advanced_sound_controls()
+        for key in ("advanced_demo", "advanced_sync", "advanced_verb", "advanced_clock"):
+            controller.pointer_down(center(by_key(advanced, key)))
+
+        # Layer transport, modifiers, and contextual tools.
+        route(controller, "loop")
+        controller.state["undo_valid"] = 1.0
+        for key in ("loop_record", "loop_play", "loop_overdub",
+                    "loop_quick_0", "loop_quick_1", "loop_quick_2", "loop_quick_3"):
+            controller.pointer_down(center(by_key(loop_controls(0), key)))
+        controller.pointer_down(center(by_key(loop_controls(0), "loop_quick_4")))
+        output_calls = []
+        controller.toggle_output_recording = lambda: output_calls.append("output")
+        tools = loop_tool_controls()
+        for key in ("loop_tool_quantize", "loop_tool_bars", "loop_tool_fade",
+                    "loop_tool_clear", "loop_tool_output"):
+            controller.pointer_down(center(by_key(tools, key)))
+        if controller.press_target != "clear" or output_calls != ["output"]:
+            raise SystemExit("v2 Loop contextual tools did not dispatch")
+        controller.pointer_up()
+
+        # Mix details retain every monitor, print, recording, and gain family.
+        print_calls = []
+        controller.start_layer_print = lambda source: print_calls.append(source)
+        route(controller, "mix")
+        loop_mute_before = controller.state["loop_mute"]
+        controller.pointer_down(center(by_key(mix_controls(), "mix_quick_2")))
+        if controller.state["loop_mute"] == loop_mute_before:
+            raise SystemExit("v2 one-tap Layer A mute did not toggle")
+        for card_key, detail, action_key in (
+            ("mix_source", "source_detail", "source_monitor"),
+            ("mix_fx", "fx_detail", "fx_wet_only"),
+            ("mix_layer_a", "layer_a_detail", "layer_a_resample"),
+            ("mix_layer_b", "layer_b_detail", "layer_b_bounce"),
+            ("mix_master", "master_detail", "master_record"),
+        ):
+            route(controller, "mix")
+            controller.pointer_down(center(by_key(mix_controls(), card_key)))
+            if controller.router.current != detail:
+                raise SystemExit(f"v2 Mix card did not open {detail}")
+            controller.pointer_down(center(by_key(mix_detail_controls(detail), action_key)))
+        if print_calls != [1, 2] or output_calls != ["output", "output"]:
+            raise SystemExit("v2 resample/bounce/output-record actions did not dispatch")
+        route(controller, "mix", "master_detail")
+        controller.pointer_down(center(by_key(mix_detail_controls("master_detail"), "master_trim")))
+        if not controller.drag or controller.drag[0] != "fader":
+            raise SystemExit("v2 Mix gain did not begin a drag")
+        controller.pointer_up()
+
+        # Motion routes, gesture arming, and scenes.
+        route(controller, "motion")
+        source_before = controller.motion.routes[0]["source"]
+        controller.pointer_down(center(by_key(motion_controls(0), "motion_source_0")))
+        if controller.motion.routes[0]["source"] == source_before:
+            raise SystemExit("v2 Motion route source did not cycle")
+        controller.pointer_down(center(by_key(motion_controls(0), "motion_tab_1")))
+        controller.pointer_down(center(by_key(motion_controls(1), "gesture_action_0")))
+        if not controller.motion.gesture_armed:
+            raise SystemExit("v2 gesture did not arm")
+        scene_calls = []
+        controller.capture_motion_scene = lambda scene: scene_calls.append(scene)
+        controller.pointer_down(center(by_key(motion_controls(1), "motion_tab_2")))
+        controller.pointer_down(center(by_key(motion_controls(2), "scene_capture_a")))
+        controller.pointer_down(center(by_key(motion_controls(2), "scene_capture_b")))
+        if scene_calls != ["A", "B"]:
+            raise SystemExit("v2 scene captures did not dispatch")
+
+        # MIDI and Audio setup use their own v2 handlers.
+        route(controller, "play", "menu", "midi_setup")
+        controller.pointer_down(center(by_key(midi_controls(), "midi_action_0")))
+        if controller.midi.armed_target != controller.selected_midi_target():
+            raise SystemExit("v2 MIDI Learn did not arm")
+        route(controller, "play", "menu", "audio_setup")
+        old_source = controller.state["source_monitor"]
+        controller.pointer_down(center(by_key(audio_setup_controls(), "audio_action_0")))
+        controller.pointer_down(center(by_key(audio_setup_controls(), "audio_meters")))
+        if controller.state["source_monitor"] == old_source or controller.peak_hold["in"] != -100:
+            raise SystemExit("v2 Audio monitor/reset actions did not dispatch")
+
+        # Every project action is reachable from its action sheet.
+        controller.projects = [{"id": "project-1", "name": "PROJECT ONE", "updated": "2026-07-16"}]
+        controller.project_index = 0
+        project_calls = []
+        for method in ("load_project", "save_project", "duplicate_project",
+                       "export_project", "import_project", "delete_project"):
+            setattr(controller, method, lambda method=method: project_calls.append(method))
+        action_map = {
+            "project_load": "load_project",
+            "project_save": "save_project",
+            "project_duplicate": "duplicate_project",
+            "project_export": "export_project",
+            "project_import": "import_project",
+        }
+        for key in action_map:
+            route(controller, "play", "menu", "library", "projects", "project_actions")
+            controller.pointer_down(center(by_key(project_action_controls(), key)))
+        route(controller, "play", "menu", "library", "projects", "project_actions")
+        controller.pointer_down(center(by_key(project_action_controls(), "project_rename")))
+        if (controller.project_name_mode != "rename"
+                or controller.router.current != "project_name"):
+            raise SystemExit("v2 project Rename did not open naming mode")
+        controller.pointer_down(center(controller.project_keyboard_layout()["cancel"]))
+        route(controller, "play", "menu", "library", "projects", "project_actions")
+        delete = by_key(project_action_controls(), "project_delete")
+        controller.pointer_down(center(delete))
+        controller.pointer_down(center(delete))
+        expected = list(action_map.values()) + ["delete_project"]
+        if project_calls != expected:
+            raise SystemExit(f"v2 project action dispatch mismatch: {project_calls}")
+
+        # Recording preview, rename, delete, and refresh all remain routed.
+        controller.recordings = [{
+            "path": temporary / "recordings" / "one.wav", "name": "ONE",
+            "duration": 1.0, "bit_depth": 24, "channels": 2, "date": "2026-07-16",
+        }]
+        controller.recording_index = 0
+        recording_calls = []
+        controller.start_recording_preview = lambda: recording_calls.append("preview")
+        controller.delete_recording = lambda: recording_calls.append("delete")
+        controller.refresh_recordings = lambda *_args: recording_calls.append("refresh")
+        route(controller, "play", "menu", "library", "recordings")
+        controls = recording_controls()
+        controller.pointer_down(center(by_key(controls, "recording_action_0")))
+        controller.pointer_down(center(by_key(controls, "recording_action_1")))
+        if (not controller.recording_name_mode
+                or controller.router.current != "recording_name"):
+            raise SystemExit("v2 recording Rename did not open naming mode")
+        controller.pointer_down(center(controller.project_keyboard_layout()["cancel"]))
+        controller.pointer_down(center(by_key(controls, "recording_action_2")))
+        controller.pointer_down(center(by_key(controls, "recording_action_2")))
+        controller.pointer_down(center(by_key(controls, "recording_action_3")))
+        if recording_calls != ["preview", "delete", "refresh"]:
+            raise SystemExit(f"v2 recording action dispatch mismatch: {recording_calls}")
+
+        # Reference selection and deliberate Exit confirmation.
+        references = []
+        original_recall_reference = controller.recall_reference
+        def recall_reference(slot):
+            references.append(slot)
+            return original_recall_reference(slot)
+        controller.recall_reference = recall_reference
+        controller.state["preset_slot"] = 7.0
+        controller.set_root_route("play")
+        controller.enter_reference_mode()
+        if references != [0] or controller.reference_return_slot != 7:
+            raise SystemExit("v2 Reference entry did not preserve the user slot")
+        controller.pointer_down(center(by_key(reference_controls(), "reference_2")))
+        if references != [0, 2]:
+            raise SystemExit("v2 Reference selection did not dispatch")
+        controller.pointer_down(center(by_key(reference_controls(), "reference_review")))
+        if controller.router.current != "reference_review":
+            raise SystemExit("v2 Reference review did not open")
+        controller.pointer_down(center(by_key(reference_review_controls(), "review_pass")))
+        review = controller.current_reference_review()
+        first_criterion = review["prompts"][0][0]
+        if controller.listening_store.result(review["slug"], first_criterion) != "pass":
+            raise SystemExit("v2 Reference review did not persist an explicit pass")
+        if controller.listening_store.session(review["slug"], first_criterion):
+            raise SystemExit("v2 demo review invented hardware-session provenance")
+        second_criterion = review["prompts"][1][0]
+        controller.listening_session_id = "hardware-test-session"
+        controller.pointer_down(center(by_key(reference_review_controls(), "review_pass")))
+        if controller.listening_store.session(review["slug"], second_criterion) != "hardware-test-session":
+            raise SystemExit("v2 hardware review did not persist session provenance")
+        controller.pointer_down(center(by_key(reference_review_controls(), "review_done")))
+        if controller.router.current != "reference":
+            raise SystemExit("v2 Reference review Done did not return to the list")
+        controller.pointer_down(center(by_key(reference_controls(), "reference_current")))
+        if int(controller.state["preset_slot"]) != 7 or "action preset_recall" not in messages:
+            raise SystemExit("v2 Reference return did not restore the pre-audition user slot")
+        route(controller, "play", "menu", "exit_confirm")
+        controller.pointer_down(center(by_key(exit_controls(), "exit_cancel")))
+        if not controller.running:
+            raise SystemExit("v2 Exit Cancel stopped the app")
+        route(controller, "play", "menu", "exit_confirm")
+        controller.pointer_down(center(by_key(exit_controls(), "exit_confirm")))
+        if controller.running:
+            raise SystemExit("v2 confirmed Exit did not stop the app")
+
+        controller.rx.close()
+        controller.tx.close()
+        pygame.quit()
+        print("ui-v2-operations: all migrated operation families dispatched")
+
+
+if __name__ == "__main__":
+    main()
