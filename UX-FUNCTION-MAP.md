@@ -33,8 +33,8 @@ are unchanged.
 | XY Evolution/Regenerate | PLAY |
 | Time, Space, Tone, Mix | PLAY |
 | Hold, Capture, Wet Only, Panic | PLAY |
-| Grain, tempo, pitch, pitch mix | Sounds home → Edit Current Sound |
-| Tone, onset, texture, density | Sounds home → Edit Current Sound |
+| Effect-specific continuous parameters | Sounds home → Edit Current Sound; controls change for all 11 effects |
+| Shared space, tone, mix, tempo, and trigger parameters | Edit Current Sound, only when consumed by that effect |
 | Demo input, sync division, reverb style, MIDI clock | Advanced Sound |
 | Read-only reference audition | Sounds home → Reference Sounds or MENU → Library → Reference Sounds |
 | Listening-led reference review and output evidence | Reference Sounds → Review Selected |

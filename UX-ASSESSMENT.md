@@ -99,7 +99,10 @@ The supporting routes are consistently quieter than the performance roots.
 Sounds home, the effect builder, global presets, Library, projects, recordings,
 MIDI, and Audio & System each present one operation family at a time. The
 current-sound editor includes an explicit Save Slot action, so editing a
-recalled preset no longer depends on discovering a separate save screen.
+recalled preset no longer depends on discovering a separate save screen. Its
+continuous controls are selected by canonical effect: all 11 editors use the
+shared persisted protocol underneath, but display only parameters consumed by
+that effect and give them processor-specific names.
 Destructive actions are both spatially separated and explicitly named. No
 existing operation was removed to obtain the lower density; the complete
 relocation is recorded in `UX-FUNCTION-MAP.md`.

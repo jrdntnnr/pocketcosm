@@ -124,6 +124,11 @@ Interface:
   preset list performs the same overwrite of the active slot. To change the
   slot's effect itself, use **Choose Effect**, select Bank → Effect → Behavior,
   edit the resulting sound, and save it to the active slot.
+  The editor changes with the recalled effect: BLOOM exposes Memory, Evolution,
+  and Regenerate; BLOCKS exposes Block Size, Activity, Trigger, and Repeats;
+  ARP exposes note length and root pitch; WARP exposes rate, regeneration,
+  filter, event age, and bend shape. Shared controls appear only where they
+  actually feed that effect's signal or event path.
   If a phrase loop exists, SAVE also writes its true-stereo
   audio and restores it with that preset. Recalling a slot with no saved loop,
   or whose loop file is unavailable, leaves the current phrase playing at its

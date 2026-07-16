@@ -189,15 +189,19 @@ def library_controls() -> tuple[TouchControl, ...]:
     return tuple(controls)
 
 
-def advanced_sound_controls() -> tuple[TouchControl, ...]:
+def advanced_sound_controls(slider_count: int = 8) -> tuple[TouchControl, ...]:
+    if not 1 <= slider_count <= 8:
+        raise ValueError("advanced sound editor supports one to eight sliders")
     controls = list(browser_header_controls())
-    labels = ("GRAIN", "TEMPO", "PITCH", "PITCH MIX", "TONE", "ONSET", "TEXTURE", "DENSITY")
-    for index, label in enumerate(labels):
+    for index in range(slider_count):
         column, row = index % 2, index // 2
+        bounds = (18 + column * 310, 72 + row * 66, 294, 54)
+        if slider_count % 2 and index == slider_count - 1:
+            bounds = (18, 72 + row * 66, 604, 54)
         controls.append(TouchControl(
             f"advanced_{index}",
-            (18 + column * 310, 72 + row * 66, 294, 54),
-            label, "slider", payload=index,
+            bounds,
+            f"PARAMETER {index + 1}", "slider", payload=index,
         ))
     controls.extend((
         TouchControl("advanced_demo", (18, 344, 140, 60), "DEMO INPUT", "action"),

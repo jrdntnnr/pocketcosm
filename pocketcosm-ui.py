@@ -429,6 +429,125 @@ EDIT_SLIDERS = (
     ("density", "DENSITY", 0, 1, PURPLE, "%", "lin"),
 )
 
+# Every canonical processor gets an editor made from the controls that shape
+# its actual signal/event path.  The underlying state keys remain shared for
+# preset compatibility, while labels describe what the control means in this
+# processor.  Unsupported/no-op parameters are deliberately omitted.
+EDIT_SLIDERS_BY_EFFECT = {
+    (0, 0): (  # MOSAIC
+        ("grain", "FRAGMENT", 40, 900, TEAL, "ms", "log"),
+        ("bpm", "TEMPO", 40, 200, GOLD, "bpm", "lin"),
+        ("pitch", "PITCH", -24, 24, BLUE, "st", "lin"),
+        ("density", "OVERLAP", 0, 1, PURPLE, "%", "lin"),
+        ("feedback", "REPEATS", 0, 0.97, ORANGE, "%", "lin"),
+        ("onset", "TRIGGER", 0, 1, RED, "%", "lin"),
+        ("space", "SPACE", 0, 1, PURPLE, "%", "lin"),
+        ("tone", "TONE", 50, 120, GREEN, "midi", "lin"),
+    ),
+    (0, 1): (  # SEQ
+        ("grain", "STEP LENGTH", 40, 900, TEAL, "ms", "log"),
+        ("bpm", "TEMPO", 40, 200, GOLD, "bpm", "lin"),
+        ("pitch", "TRANSPOSE", -24, 24, BLUE, "st", "lin"),
+        ("density", "STEP ACTIVITY", 0, 1, PURPLE, "%", "lin"),
+        ("feedback", "REPEATS", 0, 0.97, ORANGE, "%", "lin"),
+        ("onset", "TRIGGER", 0, 1, RED, "%", "lin"),
+        ("space", "SPACE", 0, 1, PURPLE, "%", "lin"),
+        ("tone", "TONE", 50, 120, GREEN, "midi", "lin"),
+    ),
+    (0, 2): (  # GLIDE
+        ("grain", "WINDOW", 40, 900, TEAL, "ms", "log"),
+        ("bpm", "TEMPO", 40, 200, GOLD, "bpm", "lin"),
+        ("pitch", "BASE PITCH", -24, 24, BLUE, "st", "lin"),
+        ("density", "MOTION", 0, 1, PURPLE, "%", "lin"),
+        ("feedback", "TRAILS", 0, 0.97, ORANGE, "%", "lin"),
+        ("onset", "TRIGGER", 0, 1, RED, "%", "lin"),
+        ("space", "SPACE", 0, 1, PURPLE, "%", "lin"),
+        ("tone", "TONE", 50, 120, GREEN, "midi", "lin"),
+    ),
+    (1, 0): (  # BLOOM
+        ("ambient_time", "MEMORY", 0, 1, BLUE, "%", "lin"),
+        ("ambient_evolution", "EVOLUTION", 0, 1, TEAL, "%", "lin"),
+        ("ambient_regenerate", "REGENERATE", 0, 1, ORANGE, "%", "lin"),
+        ("onset", "CAPTURE SENS", 0, 1, RED, "%", "lin"),
+        ("space", "BLOOM SPACE", 0, 1, PURPLE, "%", "lin"),
+        ("tone", "BRIGHTNESS", 50, 120, GREEN, "midi", "lin"),
+        ("mix", "WET MIX", 0, 1, TEAL, "%", "lin"),
+    ),
+    (1, 1): (  # TUNNEL
+        ("ambient_time", "CYCLE DEPTH", 0, 1, BLUE, "%", "lin"),
+        ("ambient_evolution", "DRIFT", 0, 1, TEAL, "%", "lin"),
+        ("ambient_regenerate", "SUSTAIN", 0, 1, ORANGE, "%", "lin"),
+        ("onset", "CAPTURE SENS", 0, 1, RED, "%", "lin"),
+        ("space", "CHAMBER", 0, 1, PURPLE, "%", "lin"),
+        ("tone", "FILTER", 50, 120, GREEN, "midi", "lin"),
+        ("mix", "WET MIX", 0, 1, TEAL, "%", "lin"),
+    ),
+    (1, 2): (  # CONSTELLATION
+        ("ambient_time", "MEMORY RANGE", 0, 1, BLUE, "%", "lin"),
+        ("ambient_evolution", "MOVEMENT", 0, 1, TEAL, "%", "lin"),
+        ("ambient_regenerate", "TAIL", 0, 1, ORANGE, "%", "lin"),
+        ("onset", "ATTACK SENS", 0, 1, RED, "%", "lin"),
+        ("space", "FIELD SIZE", 0, 1, PURPLE, "%", "lin"),
+        ("tone", "TONE", 50, 120, GREEN, "midi", "lin"),
+        ("mix", "WET MIX", 0, 1, TEAL, "%", "lin"),
+    ),
+    (2, 0): (  # BLOCKS
+        ("grain", "BLOCK SIZE", 30, 350, TEAL, "ms", "log"),
+        ("bpm", "TEMPO", 40, 200, GOLD, "bpm", "lin"),
+        ("density", "ACTIVITY", 0, 1, PURPLE, "%", "lin"),
+        ("onset", "TRIGGER SENS", 0, 1, RED, "%", "lin"),
+        ("feedback", "REPEATS", 0, 0.97, ORANGE, "%", "lin"),
+        ("texture", "BLOCK SHAPE", 0, 1, ORANGE, "%", "lin"),
+        ("tone", "TONE", 50, 120, GREEN, "midi", "lin"),
+        ("space", "SPACE", 0, 1, PURPLE, "%", "lin"),
+    ),
+    (2, 1): (  # INTERRUPT
+        ("grain", "STUTTER SIZE", 30, 350, TEAL, "ms", "log"),
+        ("bpm", "TEMPO", 40, 200, GOLD, "bpm", "lin"),
+        ("density", "PROBABILITY", 0, 1, PURPLE, "%", "lin"),
+        ("onset", "TRIGGER SENS", 0, 1, RED, "%", "lin"),
+        ("feedback", "BURST LENGTH", 0, 0.97, ORANGE, "%", "lin"),
+        ("texture", "VARIATION", 0, 1, ORANGE, "%", "lin"),
+        ("tone", "TONE", 50, 120, GREEN, "midi", "lin"),
+        ("space", "SPACE", 0, 1, PURPLE, "%", "lin"),
+    ),
+    (2, 2): (  # ARP
+        ("grain", "NOTE LENGTH", 40, 350, TEAL, "ms", "log"),
+        ("bpm", "TEMPO", 40, 200, GOLD, "bpm", "lin"),
+        ("pitch", "ROOT PITCH", -24, 24, BLUE, "st", "lin"),
+        ("pitchmix", "PITCH VOICE", 0, 1, BLUE, "%", "lin"),
+        ("density", "ACTIVITY", 0, 1, PURPLE, "%", "lin"),
+        ("feedback", "REPEATS", 0, 0.97, ORANGE, "%", "lin"),
+        ("tone", "TONE", 50, 120, GREEN, "midi", "lin"),
+        ("space", "SPACE", 0, 1, PURPLE, "%", "lin"),
+    ),
+    (3, 0): (  # PATTERN
+        ("bpm", "TEMPO", 40, 200, GOLD, "bpm", "lin"),
+        ("feedback", "FEEDBACK", 0, 0.97, ORANGE, "%", "lin"),
+        ("tone", "FILTER", 50, 120, GREEN, "midi", "lin"),
+        ("grain", "EVENT SIZE", 40, 1000, TEAL, "ms", "log"),
+        ("density", "EVENT RATE", 0, 1, PURPLE, "%", "lin"),
+        ("onset", "TRIGGER SENS", 0, 1, RED, "%", "lin"),
+        ("space", "SPACE", 0, 1, PURPLE, "%", "lin"),
+        ("mix", "WET MIX", 0, 1, TEAL, "%", "lin"),
+    ),
+    (3, 1): (  # WARP
+        ("bpm", "WARP RATE", 40, 200, GOLD, "bpm", "lin"),
+        ("feedback", "REGEN", 0, 0.97, ORANGE, "%", "lin"),
+        ("tone", "FILTER", 50, 120, GREEN, "midi", "lin"),
+        ("grain", "PHRASE SIZE", 40, 1000, TEAL, "ms", "log"),
+        ("delay", "EVENT AGE", 20, 1800, BLUE, "ms", "log"),
+        ("texture", "BEND SHAPE", 0, 1, ORANGE, "%", "lin"),
+        ("space", "SPACE", 0, 1, PURPLE, "%", "lin"),
+        ("mix", "WET MIX", 0, 1, TEAL, "%", "lin"),
+    ),
+}
+
+
+def edit_sliders_for_effect(identity):
+    """Return the truthful continuous editor for a canonical effect."""
+    return EDIT_SLIDERS_BY_EFFECT.get(identity, EDIT_SLIDERS)
+
 LEVEL_SLIDERS = (
     ("input_gain", "INPUT GAIN", 0, 8, TEAL, "x", "lin"),
     ("output_gain", "OUTPUT TRIM", 0, 2, ORANGE, "x", "lin"),
@@ -2531,10 +2650,13 @@ class PocketcosmUI:
     def advanced_sound_page_v2(self):
         labels = self.sound_labels()
         self.header_v2(f"EDIT · {labels[1]} / {labels[2]}")
-        controls = {control.key: control for control in advanced_sound_controls()}
+        specs = edit_sliders_for_effect(self.active_effect())
+        controls = {
+            control.key: control for control in advanced_sound_controls(len(specs))
+        }
         self.panel_control(controls["browser_back"], color=BLUE)
         self.panel_control(controls["browser_done"], active=True, color=TEAL)
-        for index, spec in enumerate(EDIT_SLIDERS):
+        for index, spec in enumerate(specs):
             self.fader(self.control_rect(controls[f"advanced_{index}"]), spec[4],
                        self.state[spec[0]], spec[2], spec[3], spec[1], spec[5], spec[6])
         self.panel_control(controls["advanced_demo"], active=self.state["demo"] >= 0.5,
@@ -3840,7 +3962,10 @@ class PocketcosmUI:
             return True
 
         if route == "advanced_sound":
-            controls = {control.key: control for control in advanced_sound_controls()}
+            specs = edit_sliders_for_effect(self.active_effect())
+            controls = {
+                control.key: control for control in advanced_sound_controls(len(specs))
+            }
             control = controls_at(controls.values(), pos)
             if control is None:
                 return False
@@ -3851,7 +3976,7 @@ class PocketcosmUI:
                 self.set_root_route(self.router.root)
             elif control.key.startswith("advanced_") and control.key[9:].isdigit():
                 index = int(control.key[9:])
-                spec = EDIT_SLIDERS[index]
+                spec = specs[index]
                 rect = self.control_rect(control)
                 self.drag = ("fader", rect, spec)
                 self._fader_value(rect, spec, pos[0])

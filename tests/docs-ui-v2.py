@@ -26,7 +26,8 @@ def main():
     if "Review Selected" not in references or "Return to User Slot" not in references:
         raise AssertionError("reference guide omits the focused listening workflow")
     for workflow in ("Sounds home", "Advanced Sound", "Save Slot",
-                     "Choose Effect", "every slot recalls its own effect"):
+                     "Choose Effect", "every slot recalls its own effect",
+                     "editor changes with the recalled effect"):
         if workflow not in readme:
             raise AssertionError(f"README lacks the preset editing model: {workflow}")
     if "Bank → Effect → Variation → Preset" in readme:

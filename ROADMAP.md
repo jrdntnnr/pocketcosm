@@ -558,6 +558,8 @@ control protocol, preset format, project format, or audio behavior.
   browsing, with one-tap return to PLAY
 - [x] Move Grain, Pitch, Pitch Mix, Onset, Texture, Density, reverb style, and
   other detailed controls into a clearly labelled Advanced Sound view
+- [x] Replace the generic Advanced Sound parameter grid with distinct editors
+  for all 11 canonical effects, omitting controls that do not feed that effect
 - [x] Keep demo input, reference audition, tempo subdivision, and MIDI clock
   available without competing with live performance controls
 
