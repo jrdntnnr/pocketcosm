@@ -73,6 +73,7 @@ def main():
         play_controls,
         shell_controls,
         sound_browser_controls,
+        sound_home_controls,
         validate_touch_geometry,
     )
 
@@ -96,6 +97,7 @@ def main():
         "recordings": recording_controls(),
         "reference": reference_controls(),
         "reference_review": reference_review_controls(),
+        "sound_home": sound_home_controls(),
         "banks": sound_browser_controls("sound_bank", ("A", "B", "C", "D")),
         "effects": sound_browser_controls(
             "sound_effect", ("A", "B", "C", "D"), ("E1", "E2", "E3")
@@ -161,8 +163,12 @@ def main():
 
         controller.set_root_route("play")
         controller.pointer_down(center(next(c for c in play_controls() if c.key == "sound")))
+        if controller.router.current != "sound_home":
+            raise SystemExit("current sound did not open Sounds home")
+        controller.pointer_down(center(next(c for c in sound_home_controls()
+                                            if c.key == "sound_effects")))
         if controller.router.current != "sound_bank":
-            raise SystemExit("current sound did not open the Sound Browser")
+            raise SystemExit("Sounds home did not open effect banks")
 
         banks = sound_browser_controls("sound_bank", ui.BANK_NAMES)
         controller.pointer_down(center(next(c for c in banks if c.key == "bank_1")))
@@ -185,9 +191,15 @@ def main():
             ui.VARIATION_NAMES_BY_BANK[controller.bank][effect],
         )
         controller.pointer_down(center(next(c for c in variations if c.key == "variation_2")))
-        if controller.active_variation() != 2 or controller.router.current != "sound_preset":
-            raise SystemExit("variation selection did not reach presets")
+        if controller.active_variation() != 2 or controller.router.current != "advanced_sound":
+            raise SystemExit("variation selection did not open current-sound editing")
 
+        controller.set_root_route("play")
+        controller.router.push("sound_home")
+        controller.pointer_down(center(next(c for c in sound_home_controls()
+                                            if c.key == "sound_presets")))
+        if controller.router.current != "sound_preset":
+            raise SystemExit("Sounds home did not open global presets")
         presets = sound_browser_controls(
             "sound_preset", ui.BANK_NAMES, preset_bank=controller.sound_browser_preset_bank
         )

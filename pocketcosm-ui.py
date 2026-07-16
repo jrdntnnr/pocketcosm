@@ -76,6 +76,7 @@ from pocketcosm_ui_shell import (
     play_controls,
     shell_controls,
     sound_browser_controls,
+    sound_home_controls,
 )
 
 
@@ -1902,7 +1903,7 @@ class PocketcosmUI:
         self.panel_control(controls["sound_previous"], color=color, label="<")
         self.panel_control(sound, active=True, color=color,
                            label=f"{bank}  /  {effect}  /  {variation}",
-                           sublabel="TAP TO BROWSE SOUND, VARIATION, OR PRESET")
+                           sublabel="TAP TO EDIT, RECALL A PRESET, OR CHOOSE AN EFFECT")
         self.panel_control(controls["sound_next"], color=color, label=">")
         mode = int(self.state["mode"]) % len(ENGINE_NAMES)
         identity = self.active_effect()
@@ -2452,6 +2453,22 @@ class PocketcosmUI:
         self.panel_control(controls["review_done"], color=BLUE,
                            sublabel="BACK TO REFERENCES")
 
+    def sound_home_page_v2(self):
+        self.header_v2("SOUNDS")
+        bank, effect, variation = self.sound_labels()
+        slot = int(self.state["preset_slot"]) + 1
+        colors = (TEAL, PURPLE, BANK_COLORS[self.bank], RED)
+        sublabels = (
+            f"{bank} / {effect} / {variation} · SLOT {slot}",
+            "RECALL COMPLETE SOUNDS · EACH HAS ITS OWN EFFECT AND SETTINGS",
+            "BANK → EFFECT → BEHAVIOR → EDIT",
+            "READ-ONLY LISTENING CANDIDATES",
+        )
+        for control, color, sublabel in zip(sound_home_controls()[2:], colors, sublabels):
+            self.panel_control(control, color=color, sublabel=sublabel)
+        self.panel_control(sound_home_controls()[0], color=BLUE)
+        self.panel_control(sound_home_controls()[1], active=True, color=TEAL)
+
     def sound_browser_page_v2(self):
         route = self.router.current
         bank = self.bank
@@ -2462,9 +2479,13 @@ class PocketcosmUI:
         controls = sound_browser_controls(
             route, BANK_NAMES, effects, variations, self.sound_browser_preset_bank,
         )
-        stage = SOUND_ROUTES.index(route)
-        breadcrumb = ["BANK", BANK_NAMES[bank], effects[effect], variations[variation]][:stage + 1]
-        self.header_v2("  /  ".join(breadcrumb))
+        headings = {
+            "sound_bank": "CHOOSE EFFECT · BANK",
+            "sound_effect": f"CHOOSE EFFECT · {BANK_NAMES[bank]}",
+            "sound_variation": f"CHOOSE BEHAVIOR · {effects[effect]}",
+            "sound_preset": f"PRESETS · CURRENT SLOT {int(self.state['preset_slot']) + 1}",
+        }
+        self.header_v2(headings[route])
         for control in controls:
             if control.key == "browser_back":
                 self.panel_control(control, color=BLUE)
@@ -2493,19 +2514,23 @@ class PocketcosmUI:
             elif control.key == "preset_bank":
                 active = True
                 item_color = PURPLE
-                sublabel = "TAP TO SHOW THE OTHER EIGHT SLOTS"
+                labels = self.sound_labels()
+                sublabel = (f"TAP FOR OTHER SLOTS · CURRENT: "
+                            f"{labels[0]} / {labels[1]} / {labels[2]}")
             elif control.key == "preset_save":
                 active = self.state["persistence_busy"] >= 0.5
                 item_color = ORANGE
-                sublabel = f"WRITE SLOT {int(self.state['preset_slot']) + 1}"
+                sublabel = f"OVERWRITE CURRENT SLOT {int(self.state['preset_slot']) + 1}"
             elif control.key == "preset_advanced":
                 item_color = BLUE
-                sublabel = "DETAILED SOUND CONTROLS"
+                sublabel = (f"EDIT EFFECT AND PARAMETERS FOR SLOT "
+                            f"{int(self.state['preset_slot']) + 1}")
             self.panel_control(control, active=active, color=item_color,
                                sublabel=sublabel)
 
     def advanced_sound_page_v2(self):
-        self.header_v2("ADVANCED SOUND")
+        labels = self.sound_labels()
+        self.header_v2(f"EDIT · {labels[1]} / {labels[2]}")
         controls = {control.key: control for control in advanced_sound_controls()}
         self.panel_control(controls["browser_back"], color=BLUE)
         self.panel_control(controls["browser_done"], active=True, color=TEAL)
@@ -2520,8 +2545,8 @@ class PocketcosmUI:
                            label=REVERB_STYLES[self.revstyle][0], sublabel="REVERB")
         self.panel_control(controls["advanced_clock"],
                            active=self.state["midiclock"] >= 0.5, color=BLUE)
-        self.panel_control(controls["advanced_reference"], color=RED,
-                           sublabel="READ-ONLY AUDITION")
+        self.panel_control(controls["advanced_save"], color=ORANGE,
+                           sublabel=f"SLOT {int(self.state['preset_slot']) + 1}")
 
     def menu_page_v2(self):
         self.header_v2("MENU")
@@ -3365,7 +3390,9 @@ class PocketcosmUI:
             else:
                 self.mix_page_v2()
             self.footer_v2()
-        elif route in SOUND_ROUTES:
+        elif route == "sound_home":
+            self.sound_home_page_v2()
+        elif route in SOUND_ROUTES[1:]:
             self.sound_browser_page_v2()
         elif route == "advanced_sound":
             self.advanced_sound_page_v2()
@@ -3504,7 +3531,7 @@ class PocketcosmUI:
             elif control.key == "sound_next":
                 self.cycle_canonical_sound(1)
             elif control.key == "sound":
-                self.router.push("sound_bank")
+                self.router.push("sound_home")
             elif control.key == "xy":
                 pad = self.control_rect(control)
                 if self.motion.gesture_armed:
@@ -3751,7 +3778,22 @@ class PocketcosmUI:
                     self.set_value("master_volume", 0)
             return True
 
-        if route in SOUND_ROUTES:
+        if route == "sound_home":
+            control = controls_at(sound_home_controls(), pos)
+            if control is None:
+                return False
+            if control.key == "browser_back":
+                self.router.back()
+            elif control.key == "browser_done":
+                self.router.return_to_root()
+                self.set_root_route(self.router.root)
+            elif control.key == "sound_references":
+                self.enter_reference_mode()
+            else:
+                self.router.push(control.payload)
+            return True
+
+        if route in SOUND_ROUTES[1:]:
             bank = self.bank
             effect = self.bank_effect[bank]
             controls = sound_browser_controls(
@@ -3777,7 +3819,7 @@ class PocketcosmUI:
                 self.router.push("sound_variation")
             elif control.key.startswith("variation_"):
                 self.select_variation(int(control.payload))
-                self.router.push("sound_preset")
+                self.router.push("advanced_sound")
             elif control.key == "preset_bank":
                 self.sound_browser_preset_bank ^= 1
             elif control.key.startswith("preset_") and control.key not in (
@@ -3823,8 +3865,11 @@ class PocketcosmUI:
                 self.set_value("reverb_style", REVERB_STYLES[self.revstyle][1])
             elif control.key == "advanced_clock":
                 self.toggle("midiclock")
-            elif control.key == "advanced_reference":
-                self.enter_reference_mode()
+            elif control.key == "advanced_save":
+                self.action("preset_save")
+                self.flash("preset_save")
+                self.save_motion_preset()
+                self.save_layer_preset()
             return True
 
         if route == "menu":
@@ -3851,8 +3896,8 @@ class PocketcosmUI:
                 return False
             if control.key == "library_back":
                 self.router.back()
-            elif control.payload == "sound_bank":
-                self.router.push("sound_bank")
+            elif control.payload == "sound_home":
+                self.router.push("sound_home")
             elif control.payload == "projects":
                 self.router.push("projects")
             elif control.payload == "recordings":

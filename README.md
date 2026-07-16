@@ -114,17 +114,23 @@ Interface:
   / Recordings opens the completed-WAV browser with metadata, protected preview,
   touch rename, paging, and confirmed delete-to-trash.
 - Sounds & Presets: tap the current sound on Play, or open Menu / Library /
-  Sounds & Presets, to browse Bank → Effect → Variation → Preset. Sixteen
-  presets are split across A/B banks; tapping a preset number recalls it
-  immediately and Advanced Sound exposes detailed controls. SAVE overwrites
-  the selected slot.
+  Sounds & Presets. The Sounds home keeps four different jobs separate: edit
+  the current sound, recall one of 16 complete presets, build from an effect,
+  or audition read-only references. A preset is not subordinate to the effect
+  currently shown in the browser: every slot recalls its own effect, behavior,
+  detailed parameters, and companion performance state.
+  To edit a preset, recall its slot, tap **Advanced Sound**, change the visible
+  parameters, then tap **Save Slot** in the editor. **Save Current** on the
+  preset list performs the same overwrite of the active slot. To change the
+  slot's effect itself, use **Choose Effect**, select Bank → Effect → Behavior,
+  edit the resulting sound, and save it to the active slot.
   If a phrase loop exists, SAVE also writes its true-stereo
   audio and restores it with that preset. Recalling a slot with no saved loop,
   or whose loop file is unavailable, leaves the current phrase playing at its
   full recorded length and preserves routing, reverse, half-speed, quantize,
-  bar length, and direct-monitor choices. The selected slot's performance name
-  is shown above the bank so its intended character is visible rather than
-  represented by a number alone.
+  bar length, and direct-monitor choices. The selected slot's name and recalled
+  effect identity remain visible so its intended character is not represented
+  by a number alone.
 - Menu / Library / Reference Sounds exposes the four pending ambient
   listening candidates without replacing `presets.txt`, user loop audio, or
   motion companions. Tap a named reference to audition it; the bank remains

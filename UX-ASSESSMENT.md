@@ -37,7 +37,7 @@ workflows and belong behind Menu rather than beside performance controls.
 
 | Workspace | Immediate purpose | Secondary controls |
 | --- | --- | --- |
-| Play | Select or perform a sound; XY, Time, Space, Tone, Mix, Hold, Capture, Wet Only, Panic | Sound Browser and Advanced Sound |
+| Play | Select or perform a sound; XY, Time, Space, Tone, Mix, Hold, Capture, Wet Only, Panic | Sounds home, effect builder, presets, and current-sound editor |
 | Loop | Select A/B; Record, Play, Overdub, Undo, Reverse, FX Route, Half Speed | Length, quantize, source, fade, clear, output record |
 | Motion | Routes, gesture recording, and scene morphing | MIDI mapping is moved to Menu |
 | Mix | See and mute dry input, FX, both layers, and master in one signal-flow view | Per-channel gain, pan, routing, resample, bounce, recording |
@@ -48,9 +48,12 @@ contains sounds/presets, projects, output recordings, and reference sounds.
 ## Interaction assessment
 
 - Root destinations are always one tap away and retain fixed positions.
-- Play supports one-tap previous/next sound changes. Choosing an arbitrary
-  sound is intentionally progressive: current sound → bank → effect →
-  variation → optional preset.
+- Play supports one-tap previous/next effect changes. Tapping the sound card
+  opens a clear choice between editing the current sound, recalling a complete
+  preset, building from Bank → Effect → Behavior, and auditioning references.
+  Presets are parallel to effect construction because each slot recalls its
+  own effect and settings; they are never presented as children of the effect
+  currently being browsed.
 - Loop transport and the selected layer are visible together. Contextual tools
   no longer compete with Record/Play/Overdub.
 - Mix exposes five direct mute/monitor actions while each full-width channel
@@ -76,7 +79,7 @@ contains sounds/presets, projects, output recordings, and reference sounds.
 
 ## Post-implementation visual audit
 
-All 30 routes were rendered together at the production 640×480 resolution and
+All 31 routes were rendered together at the production 640×480 resolution and
 reviewed as one system, not only as isolated geometry. The four root workspaces
 now have visibly different jobs:
 
@@ -93,11 +96,13 @@ now have visibly different jobs:
   one-channel views.
 
 The supporting routes are consistently quieter than the performance roots.
-Sound Browser, Library, projects, recordings, MIDI, and Audio & System each
-present one operation family at a time. Destructive actions are both spatially
-separated and explicitly named. No existing operation was removed to obtain
-the lower density; the complete relocation is recorded in
-`UX-FUNCTION-MAP.md`.
+Sounds home, the effect builder, global presets, Library, projects, recordings,
+MIDI, and Audio & System each present one operation family at a time. The
+current-sound editor includes an explicit Save Slot action, so editing a
+recalled preset no longer depends on discovering a separate save screen.
+Destructive actions are both spatially separated and explicitly named. No
+existing operation was removed to obtain the lower density; the complete
+relocation is recorded in `UX-FUNCTION-MAP.md`.
 
 The visual review also confirms where further compression would be harmful.
 Motion route sublabels, Advanced Sound values, header meters, and listening
@@ -122,7 +127,7 @@ level.
 
 ## Verification evidence
 
-- 30 route screenshots at the production 640×480 resolution.
+- 31 route screenshots at the production 640×480 resolution.
 - Automated minimum-size and overlap validation.
 - Route ancestry and blank-area isolation tests.
 - Touch dispatch tests for every migrated operation family.

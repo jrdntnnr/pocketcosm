@@ -35,6 +35,7 @@ from pocketcosm_ui_shell import (
     reference_controls,
     reference_review_controls,
     sound_browser_controls,
+    sound_home_controls,
 )
 
 
@@ -105,8 +106,16 @@ def main():
             raise SystemExit("v2 PLAY macro did not begin a drag")
         controller.pointer_up()
 
-        # Sound Browser preset recall/save and Advanced controls.
-        route(controller, "play", "sound_bank", "sound_effect", "sound_variation", "sound_preset")
+        # Presets are complete sounds parallel to effect construction, and the
+        # recalled sound can be edited and saved without traversing an effect.
+        route(controller, "play", "sound_home")
+        controller.pointer_down(center(by_key(sound_home_controls(), "sound_edit")))
+        if controller.router.current != "advanced_sound":
+            raise SystemExit("v2 Sounds home did not open current-sound editing")
+        controller.router.back()
+        controller.pointer_down(center(by_key(sound_home_controls(), "sound_presets")))
+        if controller.router.current != "sound_preset":
+            raise SystemExit("v2 Sounds home did not open global presets")
         presets = sound_browser_controls("sound_preset", ui.BANK_NAMES, preset_bank=0)
         controller.pointer_down(center(by_key(presets, "preset_1")))
         if int(controller.state["preset_slot"]) != 1 or "action preset_recall" not in messages:
@@ -118,6 +127,10 @@ def main():
         advanced = advanced_sound_controls()
         for key in ("advanced_demo", "advanced_sync", "advanced_verb", "advanced_clock"):
             controller.pointer_down(center(by_key(advanced, key)))
+        save_count = messages.count("action preset_save")
+        controller.pointer_down(center(by_key(advanced, "advanced_save")))
+        if messages.count("action preset_save") != save_count + 1:
+            raise SystemExit("v2 current-sound editor did not save its active preset slot")
 
         # Layer transport, modifiers, and contextual tools.
         route(controller, "loop")

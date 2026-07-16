@@ -17,7 +17,9 @@ HEADER_HEIGHT = 56
 FOOTER_HEIGHT = 56
 CONTENT_BOTTOM = HEIGHT - FOOTER_HEIGHT
 ROOT_ROUTES = ("play", "loop", "motion", "mix")
-SOUND_ROUTES = ("sound_bank", "sound_effect", "sound_variation", "sound_preset")
+SOUND_ROUTES = (
+    "sound_home", "sound_bank", "sound_effect", "sound_variation", "sound_preset",
+)
 MOTION_ROUTES = ("motion", "motion_gesture", "motion_scenes")
 
 
@@ -173,7 +175,7 @@ def exit_controls() -> tuple[TouchControl, ...]:
 
 def library_controls() -> tuple[TouchControl, ...]:
     labels = (
-        ("sound_bank", "SOUNDS & PRESETS", "Banks, effects, variations, and 16 slots"),
+        ("sound_home", "SOUNDS & PRESETS", "Edit, recall, or build a complete sound"),
         ("projects", "PROJECTS", "Create, restore, archive, and manage sessions"),
         ("recordings", "RECORDINGS", "Preview, rename, and manage final WAV files"),
         ("reference", "REFERENCE SOUNDS", "Read-only listening comparison"),
@@ -202,7 +204,7 @@ def advanced_sound_controls() -> tuple[TouchControl, ...]:
         TouchControl("advanced_sync", (166, 344, 104, 60), "SYNC", "selection"),
         TouchControl("advanced_verb", (278, 344, 104, 60), "REVERB", "selection"),
         TouchControl("advanced_clock", (390, 344, 104, 60), "MIDI CLK", "action"),
-        TouchControl("advanced_reference", (502, 344, 120, 60), "REFERENCE", "navigation"),
+        TouchControl("advanced_save", (502, 344, 120, 60), "SAVE SLOT", "action"),
     ))
     return tuple(controls)
 
@@ -486,6 +488,23 @@ def reference_review_controls() -> tuple[TouchControl, ...]:
     )
 
 
+def sound_home_controls() -> tuple[TouchControl, ...]:
+    """Top-level sound choices; presets and effects are parallel workflows."""
+    controls = list(browser_header_controls())
+    choices = (
+        ("sound_edit", "EDIT CURRENT SOUND", "advanced_sound"),
+        ("sound_presets", "PRESETS 1–16", "sound_preset"),
+        ("sound_effects", "CHOOSE EFFECT", "sound_bank"),
+        ("sound_references", "REFERENCE SOUNDS", "reference"),
+    )
+    for index, (key, label, route) in enumerate(choices):
+        controls.append(TouchControl(
+            key, (18, 76 + index * 88, 604, 76), label, "navigation",
+            payload=route,
+        ))
+    return tuple(controls)
+
+
 def sound_browser_controls(
     route: str,
     bank_names: Iterable[str],
@@ -493,7 +512,7 @@ def sound_browser_controls(
     variation_names: Iterable[str] = (),
     preset_bank: int = 0,
 ) -> tuple[TouchControl, ...]:
-    if route not in SOUND_ROUTES:
+    if route not in SOUND_ROUTES[1:]:
         raise ValueError(f"invalid sound browser route: {route}")
     controls = list(browser_header_controls())
     if route == "sound_bank":

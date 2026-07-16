@@ -551,8 +551,9 @@ control protocol, preset format, project format, or audio behavior.
 
 - [x] Keep the XY performance surface, TIME, SPACE, TONE, MIX, Hold, Capture,
   Wet Only, and Panic immediately accessible on PLAY
-- [x] Replace simultaneous bank/effect/variation rows with a dedicated Sound
-  Browser using a Bank → Effect → Variation → Preset drill-down
+- [x] Replace simultaneous bank/effect/variation rows with a Sounds home that
+  separates current-sound editing, global presets, effect construction, and
+  references; use Bank → Effect → Behavior only inside the effect builder
 - [x] Keep the current sound identity and navigation breadcrumb visible while
   browsing, with one-tap return to PLAY
 - [x] Move Grain, Pitch, Pitch Mix, Onset, Texture, Density, reverb style, and
@@ -607,7 +608,7 @@ and touch tests pass, and the redesigned screens have been exercised on the
 PocketTerm touchscreen. A cosmetic reskin or bounds-only test does not close
 this phase.
 
-Software evidence now covers all 30 v2 routes, the shared 52 px touch minimum,
+Software evidence now covers all 31 v2 routes, the shared 52 px touch minimum,
 route ancestry, every migrated operation family, and the retained project,
 recording, MIDI, motion, recovery, layer, bank, and ambient UI compatibility
 tests. Blank-area touches are also isolated from the compatibility-only legacy

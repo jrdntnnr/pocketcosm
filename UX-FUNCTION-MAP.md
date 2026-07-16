@@ -21,20 +21,22 @@ are unchanged.
 
 | Existing operation | UI v2 location |
 |---|---|
-| Bank selection | PLAY → Sound Browser → Bank |
-| Effect selection | PLAY → Sound Browser → Effect |
+| Sounds workflow choice | PLAY sound card → Sounds home |
+| Bank selection | Sounds home → Choose Effect → Bank |
+| Effect selection | Sounds home → Choose Effect → Effect |
 | Previous/next canonical effect | PLAY sound-card arrow buttons |
-| Four behavior variations | PLAY → Sound Browser → Variation |
-| Preset slots 1–16 and A/B bank | PLAY → Sound Browser → Preset |
+| Four behavior variations | Sounds home → Choose Effect → Behavior |
+| Preset slots 1–16 and A/B bank | Sounds home → Presets 1–16 |
 | Preset recall | Tap a preset slot |
-| Preset save | Sound Browser → Preset → Save Current |
+| Edit recalled preset parameters | Presets → Advanced Sound |
+| Preset save | Advanced Sound → Save Slot, or Presets → Save Current |
 | XY Evolution/Regenerate | PLAY |
 | Time, Space, Tone, Mix | PLAY |
 | Hold, Capture, Wet Only, Panic | PLAY |
-| Grain, tempo, pitch, pitch mix | Sound Browser → Advanced Sound |
-| Tone, onset, texture, density | Sound Browser → Advanced Sound |
+| Grain, tempo, pitch, pitch mix | Sounds home → Edit Current Sound |
+| Tone, onset, texture, density | Sounds home → Edit Current Sound |
 | Demo input, sync division, reverb style, MIDI clock | Advanced Sound |
-| Read-only reference audition | Advanced Sound or MENU → Library → Reference Sounds |
+| Read-only reference audition | Sounds home → Reference Sounds or MENU → Library → Reference Sounds |
 | Listening-led reference review and output evidence | Reference Sounds → Review Selected |
 
 ## Phrase layers

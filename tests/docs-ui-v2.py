@@ -25,6 +25,12 @@ def main():
         raise AssertionError("reference listening guide omits actual factory-row rendering")
     if "Review Selected" not in references or "Return to User Slot" not in references:
         raise AssertionError("reference guide omits the focused listening workflow")
+    for workflow in ("Sounds home", "Advanced Sound", "Save Slot",
+                     "Choose Effect", "every slot recalls its own effect"):
+        if workflow not in readme:
+            raise AssertionError(f"README lacks the preset editing model: {workflow}")
+    if "Bank → Effect → Variation → Preset" in readme:
+        raise AssertionError("README still presents global presets as children of an effect")
     for stale in ("Open **EDIT", "Open EDIT", "MOTION / MIDI", "MIX / PRINT",
                   "RECORDINGS Loop tab", "EXIT button in the top-right"):
         if stale in readme_words or stale in reference_words:
@@ -32,6 +38,8 @@ def main():
     for root in ("Play", "Loop", "Motion", "Mix"):
         if root not in assessment or root.upper() not in function_map:
             raise AssertionError(f"UX evidence does not cover {root}")
+    if "Presets are parallel to effect construction" not in assessment:
+        raise AssertionError("UX assessment does not explain the complete-preset model")
     print("UI v2 documentation consistency test passed")
 
 
