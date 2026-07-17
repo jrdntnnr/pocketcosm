@@ -11,10 +11,11 @@ def main():
     preflight = (ROOT / "tests/ambient-hardware-preflight.sh").read_text()
     session = (ROOT / "tests/ambient-hardware-session.sh").read_text()
     monitor = (ROOT / "tests/hardware-listening-monitor.sh").read_text()
+    launcher = (ROOT / "launch-pocketcosm.sh").read_text()
 
     if "set -euo pipefail" not in preflight or "set -euo pipefail" not in session:
         raise AssertionError("hardware workflow does not fail closed across pipelines")
-    for script in (preflight, (ROOT / "launch-pocketcosm.sh").read_text()):
+    for script in (preflight, launcher):
         if "pocketcosm_first_capture_pair" not in script:
             raise AssertionError("hardware workflow bypasses shared ALSA enumeration")
 
@@ -38,6 +39,18 @@ def main():
     if ("pgrep -x pd || true" not in session or "wc -l" not in session
             or '"$pd_count" -ne 1' not in session):
         raise AssertionError("session does not enforce exactly one Pd engine")
+    if "ui_count" not in session or '"$ui_count" -ne 1' not in session:
+        raise AssertionError("session does not enforce one Pocketcosm UI")
+    for evidence_behavior in ("monitor_status", "session_status", "failed-monitor-",
+                              "status=%s", "kernel.log"):
+        if evidence_behavior not in session:
+            raise AssertionError("failed hardware sessions do not retain evidence")
+    if "Pocketcosm UI exited during" not in monitor or "exit 3" not in monitor:
+        raise AssertionError("monitor cannot distinguish a UI exit from a Pd failure")
+    for diagnostic in ("Pd exited unexpectedly with status",
+                       "UI exited with status"):
+        if diagnostic not in launcher:
+            raise AssertionError("production launcher does not report process exit cause")
     for behavior in ("systemctl --user stop pocketcosm.service",
                      "systemctl --user start pocketcosm.service",
                      "POCKETCOSM_LISTENING_SESSION",

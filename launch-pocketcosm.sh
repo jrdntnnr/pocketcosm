@@ -127,10 +127,19 @@ ui_pid=$!
 while kill -0 "$ui_pid" 2>/dev/null; do
   if ! kill -0 "$pd_pid" 2>/dev/null; then
     kill "$ui_pid" 2>/dev/null || true
+    set +e
     wait "$pd_pid"
-    exit $?
+    pd_status=$?
+    set -e
+    printf 'Pocketcosm: Pd exited unexpectedly with status %s\n' "$pd_status" >&2
+    exit "$pd_status"
   fi
   sleep 1
 done
 
+set +e
 wait "$ui_pid"
+ui_status=$?
+set -e
+printf 'Pocketcosm: UI exited with status %s; stopping engine\n' "$ui_status" >&2
+exit "$ui_status"

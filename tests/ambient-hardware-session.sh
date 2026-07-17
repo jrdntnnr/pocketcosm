@@ -76,6 +76,22 @@ if [ "$pd_count" -ne 1 ]; then
   echo "Exactly one Pd engine did not start" >&2
   exit 1
 fi
+ui_count=0
+for _ in $(seq 1 40); do
+  ui_count=$({
+    pgrep -f '^/usr/bin/python3 /home/pi/pocketcosm/pocketcosm-ui.py$' || true
+  } | wc -l)
+  [ "$ui_count" -eq 1 ] && break
+  if ! kill -0 "$launcher_pid" 2>/dev/null; then
+    echo "Pocketcosm exited before its UI started; inspect $result_dir/application.log" >&2
+    exit 1
+  fi
+  sleep 0.25
+done
+if [ "$ui_count" -ne 1 ]; then
+  echo "Exactly one Pocketcosm UI did not start" >&2
+  exit 1
+fi
 if grep -Fq "no USB capture interface" "$result_dir/application.log"; then
   echo "Hardware session launched without a capture interface" >&2
   exit 1
@@ -92,11 +108,10 @@ fi
 "$project_dir/tests/hardware-listening-monitor.sh" "$duration" "$interval" \
   "$result_dir/resources.tsv" &
 monitor_pid=$!
-if ! wait "$monitor_pid"; then
-  monitor_pid=
-  echo "Hardware monitor stopped the session; logs are in $result_dir" >&2
-  exit 1
-fi
+set +e
+wait "$monitor_pid"
+monitor_status=$?
+set -e
 monitor_pid=
 
 kill "$launcher_pid" 2>/dev/null || true
@@ -104,15 +119,17 @@ wait "$launcher_pid" 2>/dev/null || true
 launcher_pid=
 
 journalctl -k --since "$start_time" --no-pager >"$result_dir/kernel.log" 2>&1 || true
+session_status=passed
+if [ "$monitor_status" -ne 0 ]; then
+  session_status="failed-monitor-$monitor_status"
+fi
 if grep -Eiq 'over[- ]?current|under[- ]?voltage|usb [0-9.-]+: USB disconnect' \
     "$result_dir/kernel.log"; then
-  echo "Hardware session detected a USB power or disconnect event; logs are in $result_dir" >&2
-  exit 1
+  session_status=failed-usb-or-power
 fi
 if grep -Eiq 'audio I/O stuck|audio (input|output) device.*(failed|error)|snd_pcm.*(failed|error)' \
     "$result_dir/application.log"; then
-  echo "Hardware session detected an audio-device failure; logs are in $result_dir" >&2
-  exit 1
+  session_status=failed-audio-device
 fi
 
 if [ -f "$review_path" ]; then
@@ -121,6 +138,12 @@ if [ -f "$review_path" ]; then
 else
   printf 'review_snapshot=missing\n' >>"$result_dir/session.txt"
 fi
+printf 'status=%s\n' "$session_status" >>"$result_dir/session.txt"
 printf 'completed=%s\n' "$(date --iso-8601=seconds)" >>"$result_dir/session.txt"
+
+if [ "$session_status" != passed ]; then
+  echo "Hardware session $session_status; evidence is in $result_dir" >&2
+  exit 1
+fi
 
 printf 'Controlled ambient hardware session completed: %s\n' "$result_dir"

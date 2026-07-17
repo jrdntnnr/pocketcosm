@@ -10,16 +10,26 @@ if [ "${#pd_pids[@]}" -ne 1 ]; then
   echo "Expected exactly one running Pd process, found ${#pd_pids[@]}" >&2
   exit 2
 fi
+mapfile -t ui_pids < <(pgrep -f '^/usr/bin/python3 /home/pi/pocketcosm/pocketcosm-ui.py$' || true)
+if [ "${#ui_pids[@]}" -ne 1 ]; then
+  echo "Expected exactly one running Pocketcosm UI, found ${#ui_pids[@]}" >&2
+  exit 2
+fi
 
 pd_pid=${pd_pids[0]}
+ui_pid=${ui_pids[0]}
 printf 'timestamp\telapsed_s\tpd_cpu_pct\tpd_rss_kb\tavailable_kb\tload1\ttemp_c\tthrottled\n' >"$output"
 start=$(date +%s)
 deadline=$((start + duration))
 while [ "$(date +%s)" -lt "$deadline" ]; do
   now=$(date +%s)
+  if ! kill -0 "$ui_pid" 2>/dev/null; then
+    echo "Pocketcosm UI exited during the hardware session" >&2
+    exit 3
+  fi
   if ! kill -0 "$pd_pid" 2>/dev/null; then
     echo "Pd exited during the hardware session" >&2
-    exit 1
+    exit 4
   fi
   cpu=$(ps -p "$pd_pid" -o %cpu= | awk '{print $1 + 0}')
   rss=$(awk '/^VmRSS:/ {print $2}' "/proc/$pd_pid/status")

@@ -642,7 +642,10 @@ space-delimited fields. The controlled session uses Bash `pipefail`, so a
 failed preflight cannot be masked by evidence logging and can never create
 hardware-review provenance. Approval sessions also reject uncommitted engine or
 harness changes while explicitly allowing the user's mutable `presets.txt`, so
-the archived commit identifies the code that was actually heard.
+the archived commit identifies the code that was actually heard. The monitor
+tracks the UI and Pd engine independently, distinguishes a clean UI exit from
+an engine failure, and archives kernel, review, recording, and status evidence
+even when a session ends early.
 
 The last successful enumeration identified the Sonicake Pocket Master as
 true-stereo 16-bit capture/playback at its sole advertised rate of 44.1 kHz;
