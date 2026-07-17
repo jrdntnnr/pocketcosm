@@ -88,6 +88,13 @@ wall-clock duration at the configured hardware rate, while probe-process,
 engine, UI, USB/power, memory, thermal, and audio-device failures invalidate
 the session. The item remains open until a full run completes on hardware.
 
+Hardware shakedown `20260717-173631` on commit `e19d271` completed 180
+seconds with five-second probes at 30, 90, and 155 seconds. All three files
+were valid 24-bit stereo at 44.1 kHz; maximum audio-versus-wall duration error
+was 9.142 ms and start-to-end error changed by 9.836 ms. Initial and final ALSA
+stream snapshots were identical, with no reported USB or audio-device failure.
+This validates the harness and bounded recorder path, not the hours-long gate.
+
 ## Performance workflow roadmap
 
 Pocketcosm is an effect instrument/pedal, not a dry signal with decorative
