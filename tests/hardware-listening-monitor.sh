@@ -18,6 +18,8 @@ fi
 
 pd_pid=${pd_pids[0]}
 ui_pid=${ui_pids[0]}
+probe_pid=${POCKETCOSM_HARDWARE_PROBE_PID:-}
+probe_complete=${POCKETCOSM_HARDWARE_PROBE_COMPLETE:-}
 printf 'timestamp\telapsed_s\tpd_cpu_pct\tpd_rss_kb\tavailable_kb\tload1\ttemp_c\tthrottled\n' >"$output"
 start=$(date +%s)
 deadline=$((start + duration))
@@ -30,6 +32,11 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
   if ! kill -0 "$pd_pid" 2>/dev/null; then
     echo "Pd exited during the hardware session" >&2
     exit 4
+  fi
+  if [ -n "$probe_pid" ] && ! kill -0 "$probe_pid" 2>/dev/null && \
+     { [ -z "$probe_complete" ] || [ ! -f "$probe_complete" ]; }; then
+    echo "Recording probes exited before completion" >&2
+    exit 5
   fi
   cpu=$(ps -p "$pd_pid" -o %cpu= | awk '{print $1 + 0}')
   rss=$(awk '/^VmRSS:/ {print $2}' "/proc/$pd_pid/status")

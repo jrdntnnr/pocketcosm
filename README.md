@@ -236,6 +236,13 @@ startup system volume, sample rate, and audio buffering can be set in
 is now configured at a validated 40 ms Pd buffer, down from the original 80
 ms; use 80 ms as the fallback if a long session develops crackles.
 
+For clock-drift qualification, `tests/hardware-clock-soak.sh` runs the committed
+production build for two hours by default (one hour minimum). It captures ALSA
+stream state at both ends and writes only three bounded 24-bit final-bus probes
+near the start, midpoint, and end. Probe frame counts are compared with wall
+time, while the normal resource, USB, power, UI, Pd, and audio-error guards stay
+active; this avoids a multi-gigabyte continuous test recording.
+
 Menu / Audio & System provides a repeatable input calibration pass: tap the
 meter strip, play the loudest representative source for ten seconds, and the
 screen reports NO SIGNAL, LOW, GOOD, or HOT. LOW/HOT results calculate a

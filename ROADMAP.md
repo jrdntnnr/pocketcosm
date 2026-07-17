@@ -80,6 +80,14 @@ workflows, and repeatable hardware tests over feature-count comparisons.
 - Measure physical round-trip latency rather than relying on configured buffer
   size and clean-start tests.
 
+The long-run harness is now bounded and evidence-producing:
+`tests/hardware-clock-soak.sh` requires at least one hour, defaults to two,
+captures ALSA stream state before and after, and records short final-bus probes
+near the start, midpoint, and end. Each 24-bit stereo probe is checked against
+wall-clock duration at the configured hardware rate, while probe-process,
+engine, UI, USB/power, memory, thermal, and audio-device failures invalidate
+the session. The item remains open until a full run completes on hardware.
+
 ## Performance workflow roadmap
 
 Pocketcosm is an effect instrument/pedal, not a dry signal with decorative

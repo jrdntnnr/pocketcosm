@@ -24,6 +24,7 @@ bash -n build-dsp.sh launch-pocketcosm.sh pocketcosm-audio-devices.sh restore-de
   tests/factory-reference-path.sh \
   tests/ambient-hardware-preflight.sh tests/ambient-hardware-session.sh \
   tests/hardware-listening-monitor.sh tests/hardware-device-parser.sh \
+  tests/hardware-clock-soak.sh tests/hardware-recording-probes.sh \
   tests/rendered-ambient-heroes.sh \
   tests/rendered-factory-references.sh \
   tests/rendered-ambient-hold.sh \
@@ -57,6 +58,8 @@ python3 -m py_compile tests/ambient_topology.py
 python3 -m py_compile tests/ambient_shimmer.py
 python3 -m py_compile tests/ambient_controls.py
 python3 -m py_compile tests/hardware_session.py
+python3 -m py_compile tests/hardware_clock_soak.py
+python3 -m py_compile tests/recording_probes.py
 python3 -m py_compile tests/calibration.py
 python3 -m py_compile tests/ambient_tail_gate.py
 python3 -m py_compile tests/ambient_capture.py
@@ -117,6 +120,7 @@ tests/ambient_topology.py
 tests/ambient_shimmer.py
 tests/ambient_controls.py
 tests/hardware_session.py
+tests/hardware_clock_soak.py
 tests/calibration.py
 tests/hardware-device-parser.sh
 tests/ambient_tail_gate.py
