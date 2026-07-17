@@ -108,7 +108,9 @@ Interface:
   particles, and MOSAIC keeps pitch injection deliberately restrained.
 - Loop: two independent true-stereo phrase layers with record, play, overdub,
   undo, reverse, pre/post routing, half-speed, fade, quantization, and
-  hold-to-clear. Mix adds equal-power A/B crossfade, independent gain/pan/mute,
+  hold-to-clear. The main Loop page always shows FREE or automatic bar length;
+  SOURCE ONLY temporarily solos the dry input for clean loop capture, then
+  restores the previous monitor mix. Mix adds equal-power A/B crossfade, independent gain/pan/mute,
   A-through-effects resampling, A+B bounce, and final-output recording. Loop /
   More retains quick access to layer tools and output recording. Menu / Library
   / Recordings opens the completed-WAV browser with metadata, protected preview,
@@ -275,6 +277,8 @@ Phrase looper:
 - True-stereo PRE/POST-FX recording and playback with two undo banks per layer
 - Independent record, overdub, play, undo, reverse, half-speed, fade,
   quantization, automatic bar length, and clear
+- FREE/AUTO length is visible beside the transport; SOURCE ONLY is a temporary
+  dry-input monitor solo and does not change the selected PRE/POST record route
 - Layer B can record INPUT, FX RETURN, the protected FINAL BUS, or raw LAYER A
 - Mix provides equal-power A/B crossfade, per-layer gain/pan/mute,
   one-cycle A-through-FX resampling, and A+B-to-B bounce

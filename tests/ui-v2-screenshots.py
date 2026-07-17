@@ -72,6 +72,7 @@ def main():
             "outmeter_l": -12.0, "outmeter_r": -10.0,
             "loop_valid": 1.0, "loop_play": 1.0,
             "loop_ms": 24000.0, "loop_phase": 0.42,
+            "loop_quantize": 2.0, "loop_bars": 1.0,
             "layer2_valid": 1.0, "layer2_play": 1.0,
             "layer2_ms": 16000.0, "layer2_phase": 0.61,
         })

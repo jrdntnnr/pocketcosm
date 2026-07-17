@@ -11,6 +11,7 @@ cd "$project_dir"
 
 bash -n build-dsp.sh launch-pocketcosm.sh restore-desktop-audio.sh \
   toggle-pocketcosm.sh tests/pd-load.sh tests/loop-quantize.sh tests/layer2-quantize.sh \
+  tests/loop-free-length.sh \
   tests/loop-persistence.sh tests/layer2-persistence.sh tests/preset-loop-isolation.sh \
   tests/cloud-events.sh tests/rendered-audio.sh \
   tests/rendered-variants.sh tests/rendered-loop-routes.sh tests/transitions.sh \
@@ -92,6 +93,7 @@ tests/event-engine.sh
 tests/output-recording.sh
 tests/loop-quantize.sh
 tests/layer2-quantize.sh
+tests/loop-free-length.sh
 tests/loop-persistence.sh
 tests/layer2-persistence.sh
 tests/rendered-layers.sh

@@ -38,7 +38,7 @@ workflows and belong behind Menu rather than beside performance controls.
 | Workspace | Immediate purpose | Secondary controls |
 | --- | --- | --- |
 | Play | Select or perform a sound; XY, Time, Space, Tone, Mix, Hold, Capture, Wet Only, Panic | Sounds home, effect builder, presets, and current-sound editor |
-| Loop | Select A/B; Record, Play, Overdub, Undo, Reverse, FX Route, Half Speed | Length, quantize, source, fade, clear, output record |
+| Loop | Select A/B; Record, Play, Overdub, Undo, Reverse, FX Route, Half Speed, Source Only; visible Free/Auto length | Quantize, source, fade, clear, output record |
 | Motion | Routes, gesture recording, and scene morphing | MIDI mapping is moved to Menu |
 | Mix | See and mute dry input, FX, both layers, and master in one signal-flow view | Per-channel gain, pan, routing, resample, bounce, recording |
 
@@ -54,8 +54,9 @@ contains sounds/presets, projects, output recordings, and reference sounds.
   Presets are parallel to effect construction because each slot recalls its
   own effect and settings; they are never presented as children of the effect
   currently being browsed.
-- Loop transport and the selected layer are visible together. Contextual tools
-  no longer compete with Record/Play/Overdub.
+- Loop transport, selected layer, FREE/AUTO length, and temporary SOURCE ONLY
+  monitoring are visible together. Contextual tools no longer compete with
+  Record/Play/Overdub.
 - Mix exposes five direct mute/monitor actions while each full-width channel
   card opens only that channel's controls.
 - Exit now takes three deliberate taps: Menu → Exit → Confirm.

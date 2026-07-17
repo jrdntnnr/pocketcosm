@@ -44,9 +44,10 @@ are unchanged.
 | Existing operation | UI v2 location |
 |---|---|
 | Select Layer A/B | LOOP |
-| Timeline, length, record/armed status | LOOP |
+| Timeline, Free/Auto length, record/armed status | LOOP |
 | Record, Play, Overdub | LOOP |
 | Undo, Reverse, Pre/Post FX, Half Speed | LOOP |
+| Temporary dry-source monitor solo | LOOP → Source Only |
 | Quantize and automatic bar length | LOOP → More |
 | Layer B record source | LOOP → More or MIX → Layer B |
 | Fade and hold-to-clear | LOOP → More |

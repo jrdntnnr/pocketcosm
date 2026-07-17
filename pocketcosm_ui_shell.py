@@ -231,10 +231,14 @@ def loop_controls(layer: int = 0) -> tuple[TouchControl, ...]:
         for index, label in enumerate(quick_labels)
     )
     status = TouchControl(
-        "loop_status", (18, 352, 604, 64),
+        "loop_status", (18, 352, 430, 64),
         "LAYER B" if layer else "LAYER A", "status",
     )
-    return controls + quick + (status,)
+    source_only = TouchControl(
+        "loop_source_only", (460, 352, 162, 64),
+        "SOURCE ONLY", "action",
+    )
+    return controls + quick + (status, source_only)
 
 
 def loop_tool_controls() -> tuple[TouchControl, ...]:

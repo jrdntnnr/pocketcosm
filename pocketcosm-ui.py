@@ -670,6 +670,7 @@ class PocketcosmUI:
         self.sound_browser_preset_bank = 0
         self.loop_view = 0
         self.loop_layer = "a"
+        self.loop_source_only_restore = None
         self.bank = 1
         self.bank_effect = [0, 0, 0, 0]
         self.effect_variation = [[0 for _ in effects] for effects in BANK_EFFECTS]
@@ -1155,6 +1156,23 @@ class PocketcosmUI:
         self.set_value("source_monitor", value)
         self.set_value("loop_monitor", value)
 
+    def toggle_loop_source_only(self):
+        """Solo the dry source while preserving the user's monitor mix."""
+        if self.loop_source_only_restore is None:
+            self.loop_source_only_restore = {
+                "source_monitor": self.state.get("source_monitor", 1.0),
+                "loop_monitor": self.state.get("loop_monitor", 1.0),
+                "bypass": self.state.get("bypass", 0.0),
+            }
+            self.set_value("source_monitor", 1.0)
+            self.set_value("loop_monitor", 0.0)
+            self.set_value("bypass", 1.0)
+            return
+        restore = self.loop_source_only_restore
+        self.loop_source_only_restore = None
+        for key, value in restore.items():
+            self.set_value(key, value)
+
     def performance_xy_spec(self):
         mode = int(self.state["mode"]) % len(XY_SPECS)
         variant = round(self.state.get("variant", 0))
@@ -1190,6 +1208,10 @@ class PocketcosmUI:
     def session_snapshot(self):
         """Persist user-set bases rather than instantaneous modulation output."""
         snapshot = dict(self.state)
+        # SOURCE ONLY is a temporary recording monitor solo. Recovery and
+        # project saves retain the user's underlying mix, not the solo state.
+        if self.loop_source_only_restore is not None:
+            snapshot.update(self.loop_source_only_restore)
         snapshot.update(self.motion_base)
         return snapshot
 
@@ -2059,6 +2081,16 @@ class PocketcosmUI:
         rec = self.state[keys["record"]] >= 0.5
         armed = self.state[keys["armed"]] >= 0.5
         playing = self.state[keys["play"]] >= 0.5 and not rec
+        qidx = min(range(len(LOOP_QUANTIZE)),
+                   key=lambda i: abs(LOOP_QUANTIZE[i][1] - self.state[keys["quantize"]]))
+        bidx = min(range(len(LOOP_BARS)),
+                   key=lambda i: abs(LOOP_BARS[i][1] - self.state[keys["bars"]]))
+        if bidx:
+            record_length = f"AUTO {LOOP_BARS[bidx][0]}"
+            record_hint = f"{record_length} · {LOOP_QUANTIZE[qidx][0]} BOUNDARY"
+        else:
+            record_length = "FREE LENGTH"
+            record_hint = "FREE LENGTH · MAX 60 SECONDS"
         progress = self.control_rect(controls["loop_progress"])
         pygame.draw.rect(self.screen, (194, 181, 148), progress, border_radius=6)
         fraction = self.loop_phase(keys)
@@ -2069,7 +2101,7 @@ class PocketcosmUI:
         self.panel_control(
             controls["loop_record"], active=rec or armed, color=RED,
             label="STOP" if rec else ("ARMED" if armed else "RECORD"),
-            sublabel="MAX 60 SECONDS",
+            sublabel=record_hint,
         )
         self.panel_control(controls["loop_play"], active=playing, color=GREEN)
         self.panel_control(
@@ -2093,7 +2125,14 @@ class PocketcosmUI:
         self.panel_control(
             controls["loop_status"], color=colors[layer],
             label=f"LAYER {'B' if layer else 'A'}  ·  {seconds:04.1f} SEC",
-            sublabel=f"{route}  ·  {speed}  ·  TAP MORE FOR LENGTH, SOURCE, FADE, AND CLEAR",
+            sublabel=f"{route}  ·  {speed}  ·  {record_length}",
+        )
+        self.panel_control(
+            controls["loop_source_only"],
+            active=self.loop_source_only_restore is not None,
+            color=TEAL,
+            label="SOURCE ONLY",
+            sublabel="MONITOR SOLO",
         )
 
     def loop_tools_page_v2(self):
@@ -3706,6 +3745,8 @@ class PocketcosmUI:
                     self.toggle(keys["halfspeed"])
                 elif control.key == "loop_quick_4":
                     self.router.push("loop_tools")
+                elif control.key == "loop_source_only":
+                    self.toggle_loop_source_only()
             return True
 
         if route in MOTION_ROUTES:

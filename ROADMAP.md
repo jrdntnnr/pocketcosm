@@ -569,6 +569,8 @@ control protocol, preset format, project format, or audio behavior.
   FX Route, and Half Speed the primary LOOP workflow
 - [x] Put Fade, Clear, quantization, automatic length, and record source in a
   touch-safe contextual layer panel
+- [x] Expose FREE/AUTO record length on the primary Loop transport and add a
+  reversible SOURCE ONLY monitor solo for clean phrase capture
 - [x] Consolidate dry input, FX return, Layer A, Layer B, and master output into
   MIX with understandable gain, pan, mute, route, and monitor state
 - [x] Keep input gain, output trim, system volume, bypass, Wet Only, resample,

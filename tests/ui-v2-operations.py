@@ -135,6 +135,24 @@ def main():
         # Layer transport, modifiers, and contextual tools.
         route(controller, "loop")
         controller.state["undo_valid"] = 1.0
+        controller.state.update({
+            "source_monitor": 0.0,
+            "loop_monitor": 1.0,
+            "bypass": 0.0,
+        })
+        source_only = center(by_key(loop_controls(0), "loop_source_only"))
+        controller.pointer_down(source_only)
+        if (controller.state["source_monitor"], controller.state["loop_monitor"],
+                controller.state["bypass"]) != (1.0, 0.0, 1.0):
+            raise SystemExit("v2 Loop SOURCE ONLY did not solo dry monitoring")
+        snapshot = controller.session_snapshot()
+        if (snapshot["source_monitor"], snapshot["loop_monitor"], snapshot["bypass"]) \
+                != (0.0, 1.0, 0.0):
+            raise SystemExit("v2 Loop SOURCE ONLY leaked into saved session state")
+        controller.pointer_down(source_only)
+        if (controller.state["source_monitor"], controller.state["loop_monitor"],
+                controller.state["bypass"]) != (0.0, 1.0, 0.0):
+            raise SystemExit("v2 Loop SOURCE ONLY did not restore the monitor mix")
         for key in ("loop_record", "loop_play", "loop_overdub",
                     "loop_quick_0", "loop_quick_1", "loop_quick_2", "loop_quick_3"):
             controller.pointer_down(center(by_key(loop_controls(0), key)))
