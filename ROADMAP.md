@@ -246,6 +246,15 @@ direct-loop, and true-bypass controls.
 - [ ] Perform an hours-long USB-input/output clock-drift and recording soak
 - [ ] Document the validated interface, sample rate, levels, latency, and known limits
 
+Short-run hardware evidence: controlled session `20260717-171112` on commit
+`219c1e2` completed 598 monitored seconds at the production 44.1 kHz / 40 ms
+configuration. Across 120 samples it measured 40.3% maximum Pd CPU, 218,896 KB
+maximum Pd RSS, 273,008 KB minimum available memory, and 60.6 C maximum CPU
+temperature, with no throttle flags, USB/kernel events, or reported audio-device
+failure. No source-specific review, output recording, playback confirmation, or
+latency measurement occurred, so this is short-run headroom evidence only and
+does not close the listening, physical-output, or hours-long drift gates.
+
 ### Phase 11: performance automation and modulation (complete)
 
 - [x] Add four assignable modulation routes with positive or inverted depth
