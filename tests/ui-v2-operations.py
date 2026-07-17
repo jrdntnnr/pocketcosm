@@ -8,6 +8,7 @@ import os
 import pathlib
 import sys
 import tempfile
+import time
 
 os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
 os.environ["SDL_VIDEODRIVER"] = "dummy"
@@ -295,6 +296,10 @@ def main():
         controller.pointer_down(center(by_key(reference_controls(), "reference_2")))
         if references != [0, 2]:
             raise SystemExit("v2 Reference selection did not dispatch")
+        controller.reference_audition_started = time.monotonic() - 42
+        controller.pointer_down(center(by_key(reference_controls(), "reference_2")))
+        if controller.reference_elapsed() > 1:
+            raise SystemExit("v2 Reference recall did not restart its listening arc")
         controller.pointer_down(center(by_key(reference_controls(), "reference_review")))
         if controller.router.current != "reference_review":
             raise SystemExit("v2 Reference review did not open")

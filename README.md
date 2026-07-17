@@ -143,6 +143,9 @@ Interface:
   motion companions. Tap a named reference to audition it; the bank remains
   read-only. Review Selected opens a one-question-at-a-time listening workflow,
   can record final-output evidence, and restores the pre-audition user slot.
+  Each candidate supplies its intended source and role plus a live 0–10,
+  10–30, 30–60, and 60+ second milestone, so attack, development, evolution,
+  and afterglow are judged as one arc rather than from a short first impression.
 - Menu / Library / Projects contains named sessions that capture control state, tempo,
   motion, preset companion files, all preset-loop assets, and both active loop
   layers. The touchscreen browser supports New, Load, Save, Rename, Duplicate,

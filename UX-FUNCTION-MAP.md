@@ -69,6 +69,10 @@ are unchanged.
 | Detailed meters and peak reset | MENU → Audio & System |
 | Dry/direct monitoring, bypass, mute | MENU → Audio & System |
 
+Reference listening shows the selected sound's source, role, elapsed audition
+time, and current 0–60+ second milestone under **Library → Reference Sounds →
+Review**, alongside evidence recording and explicit Pass/Needs Work decisions.
+
 ## Motion and external control
 
 | Existing operation | UI v2 location |

@@ -48,7 +48,11 @@ from pocketcosm_projects import PROJECT_STATE_KEYS, ProjectError, ProjectManager
 from pocketcosm_recovery import AutosaveScheduler, RecoveryJournal
 from pocketcosm_recordings import RecordingError, RecordingLibrary
 from pocketcosm_midi import MIDI_DESTINATIONS, MidiMappingEngine, MidiMappingStore
-from pocketcosm_listening import ListeningReviewStore, REFERENCE_REVIEWS
+from pocketcosm_listening import (
+    ListeningReviewStore,
+    REFERENCE_REVIEWS,
+    listening_arc_stage,
+)
 from pocketcosm_ui_shell import (
     MOTION_ROUTES,
     ROOT_ROUTES,
@@ -681,6 +685,7 @@ class PocketcosmUI:
         self.reference_criterion_index = 0
         self.reference_reset_confirm_until = 0.0
         self.reference_review_message = ""
+        self.reference_audition_started = None
         self.listening_session_id = os.environ.get(
             "POCKETCOSM_LISTENING_SESSION", ""
         ).strip()[:64]
@@ -1228,6 +1233,7 @@ class PocketcosmUI:
         if not 0 <= slot < REFERENCE_PRESET_COUNT:
             return False
         self.reference_review_index = slot
+        self.reference_audition_started = time.monotonic()
         self.set_value("preset_slot", slot)
         self.set_value("ambient_seed", REFERENCE_SEEDS[slot])
         self.action_value("reference_recall", slot)
@@ -1250,6 +1256,15 @@ class PocketcosmUI:
         self.flash("preset_recall")
         self.pending_motion_recall = (slot, time.monotonic() + 0.12)
         self.reference_mode = False
+        self.reference_audition_started = None
+
+    def reference_elapsed(self):
+        if self.reference_audition_started is None:
+            return 0
+        return max(0, int(time.monotonic() - self.reference_audition_started))
+
+    def reference_arc(self):
+        return listening_arc_stage(self.current_reference_review(), self.reference_elapsed())
 
     def current_reference_review(self):
         return REFERENCE_REVIEWS[self.reference_review_index % len(REFERENCE_REVIEWS)]
@@ -2552,9 +2567,13 @@ class PocketcosmUI:
                                sublabel=detail)
         review = REFERENCE_REVIEWS[selected]
         summary = self.listening_store.summary(review["slug"])
+        elapsed = self.reference_elapsed()
+        arc = listening_arc_stage(review, elapsed)
+        clock = f"{elapsed // 60:02d}:{elapsed % 60:02d}"
         self.panel_control(controls["reference_review"], color=ORANGE,
                            label=f"REVIEW {review['name']}",
-                           sublabel=f"{summary['passed']}/{summary['total']} PASS  ·  ONE CHECK AT A TIME")
+                           sublabel=(f"LISTEN {clock}  ·  {arc['window']} {arc['label']}  ·  "
+                                     f"{summary['passed']}/{summary['total']} PASS"))
         self.panel_control(controls["reference_current"], color=PURPLE,
                            label=f"RETURN TO USER SLOT {self.reference_return_slot + 1}",
                            sublabel="RESTORE THE PRE-AUDITION PRESET")
@@ -2568,32 +2587,37 @@ class PocketcosmUI:
         criterion, prompt = prompts[self.reference_criterion_index]
         result = self.listening_store.result(review["slug"], criterion)
         summary = self.listening_store.summary(review["slug"])
+        elapsed = self.reference_elapsed()
+        arc = listening_arc_stage(review, elapsed)
+        clock = f"{elapsed // 60:02d}:{elapsed % 60:02d}"
 
         self.panel_control(controls["review_back"], color=BLUE)
         self.panel_control(controls["review_previous"], color=BLUE,
                            label="<", sublabel="PREVIOUS CHECK")
         self.panel_control(controls["review_next"], color=BLUE,
                            label=">", sublabel="NEXT CHECK")
-        self.text(review["name"], (320, 78), "display", 19, INK, "center")
-        self.text(f"SOURCE · {review['source']}", (320, 106), "body", 11,
+        self.text(review["name"], (320, 74), "display", 19, INK, "center")
+        self.text(f"SOURCE · {review['source']}", (320, 97), "body", 11,
                   SECONDARY, "center")
-        self.text(f"ROLE · {review['role']}", (320, 126), "body", 11,
+        self.text(f"ROLE · {review['role']}", (320, 116), "body", 11,
                   SECONDARY, "center")
         session_label = (f"HARDWARE SESSION · {self.listening_session_id}"
                          if self.listening_session_id else
                          "DEMO REVIEW · RESULTS CANNOT APPROVE")
-        self.text(session_label, (320, 144), "bold", 10,
+        self.text(session_label, (320, 135), "bold", 10,
                   GREEN if self.listening_session_id else RED, "center")
-        self.led(f"CHECK {self.reference_criterion_index + 1}/{len(prompts)}",
-                 (320, 166), 12, "center")
-        self.text(criterion, (320, 196), "display", 20, INK, "center")
+        self.led(f"LISTEN {clock}  ·  {arc['window']}  ·  {arc['label']}",
+                 (320, 157), 12, "center")
+        self.text(arc["prompt"], (320, 178), "bold", 11, SECONDARY, "center")
+        self.text(f"CHECK {self.reference_criterion_index + 1}/{len(prompts)}  ·  {criterion}",
+                  (320, 204), "display", 17, INK, "center")
         self.text(prompt, (320, 228), "bold", 13, SECONDARY, "center")
         status = "PASS" if result == "pass" else "NEEDS WORK" if result == "revise" else "PENDING"
-        self.led(status, (320, 260), 14, "center")
+        self.led(status, (320, 253), 14, "center")
         summary_text = ("HARDWARE APPROVED" if summary["approved"] else
                         "ALL PASS · HARDWARE SESSION REQUIRED" if summary["all_pass"] else
                         f"{summary['passed']} PASS  ·  {summary['revise']} NEEDS WORK")
-        self.text(self.reference_review_message or summary_text, (320, 282),
+        self.text(self.reference_review_message or summary_text, (320, 278),
                   "body", 11, SECONDARY, "center")
 
         self.panel_control(controls["review_revise"], active=result == "revise",

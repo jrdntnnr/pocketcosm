@@ -520,6 +520,10 @@ Cathedral), `21ab38e-20260716-153620` (Tape Nebula), and
 `21ab38e-20260716-153743` (Slow Constellation). All four pass objective safety,
 evolution, spatial, character-bound, and cross-reference distinction checks.
 They remain candidates until the documented hardware listening protocol passes.
+Each candidate now also carries an explicit source, musical role, and four-stage
+0–10 / 10–30 / 30–60 / 60+ second listening arc. Reference recall resets a
+live timer, and the touchscreen review names the expected milestone at every
+point instead of allowing attack-only approval.
 The touchscreen now provides a focused Review Selected route with one criterion
 at a time, explicit Pass/Needs Work decisions, final-output recording, and
 restoration of the pre-audition user slot. Decisions are atomically persisted;

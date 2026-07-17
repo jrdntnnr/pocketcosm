@@ -8,6 +8,7 @@ import os
 import pathlib
 import sys
 import tempfile
+import time
 
 os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
 os.environ["SDL_VIDEODRIVER"] = "dummy"
@@ -108,7 +109,8 @@ def main():
             ("recording-name", "play", ("menu", "library", "recordings", "recording_name"),
              {"recording_name_mode": True, "recording_name_text": "AMBIENT TAKE"}),
             ("reference", "play", ("menu", "library", "reference"), {}),
-            ("reference-review", "play", ("menu", "library", "reference", "reference_review"), {}),
+            ("reference-review", "play", ("menu", "library", "reference", "reference_review"),
+             {"reference_audition_started": time.monotonic() - 37}),
             ("help", "play", ("menu", "help"), {}),
             ("exit", "play", ("menu", "exit_confirm"), {}),
         ]

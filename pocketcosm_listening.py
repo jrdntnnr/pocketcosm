@@ -15,6 +15,12 @@ REFERENCE_REVIEWS = (
         "name": "INFINITE GLASS",
         "source": "BRIGHT MAJOR / ADD9 CHORD",
         "role": "HARMONIC BED + TRANSITION WASH",
+        "arc": (
+            (0, "INPUT", "PLAY ONE BRIGHT CHORD; HEAR THE ATTACK ENTER MEMORY"),
+            (10, "DISSOLVE", "DRY EDGES MELT AS HARMONICS BEGIN TO WIDEN"),
+            (30, "EVOLVE", "NEW SWELLS AND STEREO MOTION APPEAR WITHOUT REPLAY"),
+            (60, "AFTERGLOW", "THE BED STAYS MUSICAL AFTER THE SOURCE IS SILENT"),
+        ),
         "prompts": (
             ("TRANSFORMATION", "ATTACK DISSOLVES INTO A HARMONIC CLOUD"),
             ("EVOLUTION", "STILL CHANGING AT 30–60 SECONDS"),
@@ -30,6 +36,12 @@ REFERENCE_REVIEWS = (
         "name": "DARK CATHEDRAL",
         "source": "LOW FIFTH / SPARSE BARITONE NOTES",
         "role": "DARK DRONE BENEATH A PERFORMANCE",
+        "arc": (
+            (0, "SEED", "PLAY A LOW FIFTH, THEN LEAVE SPACE AROUND IT"),
+            (10, "DESCEND", "PITCH IDENTITY SINKS INTO A WIDE DARK FIELD"),
+            (30, "CYCLE", "SHADOWS EXCHANGE SIDES WITHOUT REVEALING A LOOP"),
+            (60, "DRONE", "THE DRONE STAYS ACTIVE WITHOUT MUD OR MASKING"),
+        ),
         "prompts": (
             ("TRANSFORMATION", "PITCH IDENTITY SINKS INTO A DARK CYCLE"),
             ("EVOLUTION", "DRONE KEEPS CHANGING WITHOUT A SHORT LOOP"),
@@ -44,6 +56,12 @@ REFERENCE_REVIEWS = (
         "name": "TAPE NEBULA",
         "source": "SHORT MELODIC PHRASE / DRUMLESS SAMPLE",
         "role": "RECOGNIZABLE TRANSFORMED ACCOMPANIMENT",
+        "arc": (
+            (0, "PHRASE", "PLAY ONE SHORT DRUMLESS MELODIC PHRASE"),
+            (10, "RETURNS", "RECOGNIZABLE FRAGMENTS RETURN AT NEW SPEEDS"),
+            (30, "OVERLAP", "LAYERS KEEP RECOMBINING WITHOUT RANDOM GLITCH"),
+            (60, "COMPANION", "THE NEBULA FEELS LIKE AN EVOLVING ACCOMPANIMENT"),
+        ),
         "prompts": (
             ("TRANSFORMATION", "RECOGNIZABLE FRAGMENTS RETURN AT NEW SPEEDS"),
             ("EVOLUTION", "OVERLAPS KEEP CHANGING WITHOUT A SHORT LOOP"),
@@ -58,6 +76,12 @@ REFERENCE_REVIEWS = (
         "name": "SLOW CONSTELLATION",
         "source": "SPARSE PIANO / GUITAR / MALLET ATTACKS",
         "role": "LARGE NEGATIVE-SPACE TEXTURE",
+        "arc": (
+            (0, "SEED", "PLAY THREE OR FOUR SPARSE ATTACKS, THEN STOP"),
+            (10, "DISTANCE", "SELECTED ATTACKS RETURN FAR APART IN STEREO"),
+            (30, "SPACE", "QUIET GAPS AND NEW MOTION CREATE NEGATIVE SPACE"),
+            (60, "AFTERIMAGE", "DISTANT FRAGMENTS KEEP CHANGING AFTER SILENCE"),
+        ),
         "prompts": (
             ("TRANSFORMATION", "SELECTED ATTACKS RETURN AS DISTANT FRAGMENTS"),
             ("EVOLUTION", "SPARSE EVENTS KEEP CHANGING AFTER SILENCE"),
@@ -70,6 +94,28 @@ REFERENCE_REVIEWS = (
 )
 REFERENCE_BY_SLUG = {review["slug"]: review for review in REFERENCE_REVIEWS}
 VALID_RESULTS = ("pass", "revise")
+
+
+def listening_arc_stage(review, elapsed):
+    """Return the active documented listening milestone for elapsed seconds."""
+    stages = review.get("arc", ())
+    if not stages:
+        raise ValueError("reference sound has no listening arc")
+    elapsed = max(0.0, float(elapsed))
+    index = 0
+    for candidate, (start, _label, _prompt) in enumerate(stages):
+        if elapsed < start:
+            break
+        index = candidate
+    start, label, prompt = stages[index]
+    end = stages[index + 1][0] if index + 1 < len(stages) else None
+    window = f"{start}-{end} SEC" if end is not None else f"{start}+ SEC"
+    return {
+        "index": index,
+        "window": window,
+        "label": label,
+        "prompt": prompt,
+    }
 
 
 class ListeningReviewStore:

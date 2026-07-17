@@ -10,7 +10,27 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from pocketcosm_listening import ListeningReviewStore, REFERENCE_REVIEWS
+from pocketcosm_listening import (
+    ListeningReviewStore,
+    REFERENCE_REVIEWS,
+    listening_arc_stage,
+)
+
+
+for review in REFERENCE_REVIEWS:
+    if not review.get("source") or not review.get("role"):
+        raise SystemExit(f"{review.get('name', 'reference')} lacks source or role guidance")
+    arc = review.get("arc", ())
+    if tuple(stage[0] for stage in arc) != (0, 10, 30, 60):
+        raise SystemExit(f"{review['name']} lacks the required 0-10-30-60 second arc")
+    if any(not label or not prompt for _start, label, prompt in arc):
+        raise SystemExit(f"{review['name']} has an undocumented listening milestone")
+    expected = ((0, "0-10 SEC"), (1, "10-30 SEC"),
+                (2, "30-60 SEC"), (3, "60+ SEC"))
+    for elapsed, (index, window) in zip((-2, 10, 30, 60), expected):
+        stage = listening_arc_stage(review, elapsed)
+        if stage["index"] != index or stage["window"] != window:
+            raise SystemExit(f"{review['name']} selects the wrong arc at {elapsed} seconds")
 
 
 with tempfile.TemporaryDirectory(prefix="pocketcosm-listening-") as directory:
