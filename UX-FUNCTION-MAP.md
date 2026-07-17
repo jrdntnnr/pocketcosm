@@ -66,7 +66,7 @@ are unchanged.
 | Output trim and system volume | MIX → Master Output |
 | Master mute, bypass, output recording | MIX → Master Output |
 | One-tap input, Wet Only, Layer A/B, and master mutes | MIX channel-row quick buttons |
-| Detailed meters and peak reset | MENU → Audio & System |
+| Detailed meters and guided 10-second input calibration | MENU → Audio & System → meter strip |
 | Dry/direct monitoring, bypass, mute | MENU → Audio & System |
 
 Reference listening shows the selected sound's source, role, elapsed audition

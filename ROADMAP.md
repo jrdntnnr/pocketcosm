@@ -254,6 +254,12 @@ temperature, with no throttle flags, USB/kernel events, or reported audio-device
 failure. No source-specific review, output recording, playback confirmation, or
 latency measurement occurred, so this is short-run headroom evidence only and
 does not close the listening, physical-output, or hours-long drift gates.
+The v2 Audio & System screen now restores the repeatable calibration workflow
+lost during the UI refactor: a ten-second representative-source peak pass
+classifies NO SIGNAL / LOW / GOOD / HOT, targets -12 dBFS within a -18 to -6
+dBFS safe window, requires confirmation before applying bounded 0.05x–8x gain,
+and atomically journals measured and applied settings. The Phase 10 calibration
+item remains open until representative hardware sources are actually measured.
 
 ### Phase 11: performance automation and modulation (complete)
 

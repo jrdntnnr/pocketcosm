@@ -83,6 +83,7 @@ def main():
             "POCKETCOSM_MIDI_MAPPINGS": str(temporary / "midi.json"),
             "POCKETCOSM_RECOVERY_ROOT": str(temporary / "recovery"),
             "POCKETCOSM_LISTENING_REVIEWS": str(temporary / "listening.json"),
+            "POCKETCOSM_CALIBRATION_PATH": str(temporary / "calibration.json"),
         })
         ui = load_ui()
         controller = ui.PocketcosmUI()
@@ -223,8 +224,17 @@ def main():
         old_source = controller.state["source_monitor"]
         controller.pointer_down(center(by_key(audio_setup_controls(), "audio_action_0")))
         controller.pointer_down(center(by_key(audio_setup_controls(), "audio_meters")))
-        if controller.state["source_monitor"] == old_source or controller.peak_hold["in"] != -100:
+        if (controller.state["source_monitor"] == old_source
+                or controller.peak_hold["in"] != -100
+                or controller.calibration_started is None):
             raise SystemExit("v2 Audio monitor/reset actions did not dispatch")
+        controller.peak_hold["in"] = -30.0
+        result = controller.finish_input_calibration()
+        recommended = result["recommended_gain"]
+        controller.pointer_down(center(by_key(audio_setup_controls(), "audio_meters")))
+        if (not result["applied"]
+                or abs(controller.state["input_gain"] - recommended) > 1e-6):
+            raise SystemExit("v2 Audio calibration recommendation did not apply")
 
         # Every project action is reachable from its action sheet.
         controller.projects = [{"id": "project-1", "name": "PROJECT ONE", "updated": "2026-07-16"}]

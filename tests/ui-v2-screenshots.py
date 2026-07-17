@@ -100,7 +100,14 @@ def main():
             ("menu", "play", ("menu",), {}),
             ("library", "play", ("menu", "library"), {}),
             ("midi", "play", ("menu", "midi_setup"), {}),
-            ("audio", "play", ("menu", "audio_setup"), {}),
+            ("audio", "play", ("menu", "audio_setup"), {
+                "peak_hold": {"in": -26.4, "out": -11.2},
+                "calibration_result": {
+                    "status": "LOW", "action": "apply", "peak_dbfs": -26.4,
+                    "input_gain": 0.8, "recommended_gain": 4.2,
+                    "clipped": False, "applied": False, "evidence_saved": True,
+                },
+            }),
             ("projects", "play", ("menu", "library", "projects"), {}),
             ("project-actions", "play", ("menu", "library", "projects", "project_actions"), {}),
             ("project-name", "play", ("menu", "library", "projects", "project_name"),

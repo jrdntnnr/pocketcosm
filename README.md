@@ -236,6 +236,13 @@ startup system volume, sample rate, and audio buffering can be set in
 is now configured at a validated 40 ms Pd buffer, down from the original 80
 ms; use 80 ms as the fallback if a long session develops crackles.
 
+Menu / Audio & System provides a repeatable input calibration pass: tap the
+meter strip, play the loudest representative source for ten seconds, and the
+screen reports NO SIGNAL, LOW, GOOD, or HOT. LOW/HOT results calculate a
+bounded correction toward -12 dBFS but require a second tap before changing
+INPUT GAIN; applied and unapplied measurements are atomically recorded under
+`~/.local/share/pocketcosm/calibration.json`.
+
 The currently connected Sonicake Pocket Master advertises stereo 16-bit
 capture and playback at 44.1 kHz only, so this unit's local `config.env` uses
 44.1 kHz. The automated offline audio fixtures remain 48 kHz; that render rate

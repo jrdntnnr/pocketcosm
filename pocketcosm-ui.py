@@ -48,6 +48,7 @@ from pocketcosm_projects import PROJECT_STATE_KEYS, ProjectError, ProjectManager
 from pocketcosm_recovery import AutosaveScheduler, RecoveryJournal
 from pocketcosm_recordings import RecordingError, RecordingLibrary
 from pocketcosm_midi import MIDI_DESTINATIONS, MidiMappingEngine, MidiMappingStore
+from pocketcosm_calibration import CalibrationJournal, assess_input_peak
 from pocketcosm_listening import (
     ListeningReviewStore,
     REFERENCE_REVIEWS,
@@ -94,6 +95,8 @@ DEFAULT_PROJECT_ROOT = pathlib.Path(__file__).with_name("projects")
 DEFAULT_MIDI_MAPPING_PATH = pathlib.Path(__file__).with_name("midi-mappings.json")
 DEFAULT_RECOVERY_ROOT = pathlib.Path(__file__).with_name("recovery")
 DEFAULT_LISTENING_REVIEW_PATH = pathlib.Path.home() / ".local/share/pocketcosm/listening-reviews.json"
+DEFAULT_CALIBRATION_PATH = pathlib.Path.home() / ".local/share/pocketcosm/calibration.json"
+INPUT_CALIBRATION_SECONDS = 10.0
 MIN_RECORD_START_FREE = 64 * 1024 * 1024
 MIN_RECORD_CONTINUE_FREE = 32 * 1024 * 1024
 
@@ -711,6 +714,12 @@ class PocketcosmUI:
         self.unmuted_master = self.state["master_volume"]
         self.previous = dict(self.state)
         self.peak_hold = {"in": -100.0, "out": -100.0}
+        self.calibration_started = None
+        self.calibration_clipped = False
+        self.calibration_result = None
+        self.calibration_journal = CalibrationJournal(
+            os.environ.get("POCKETCOSM_CALIBRATION_PATH", DEFAULT_CALIBRATION_PATH)
+        )
         self.recording_dir = pathlib.Path(
             os.environ.get("POCKETCOSM_RECORDING_DIR", DEFAULT_RECORDING_DIR)
         ).expanduser()
@@ -1050,6 +1059,67 @@ class PocketcosmUI:
     def output_record_time(self):
         seconds = max(0, round(self.state.get("output_record_seconds", 0)))
         return f"{seconds // 60:02d}:{seconds % 60:02d}"
+
+    def start_input_calibration(self):
+        self.peak_hold["in"] = -100.0
+        self.calibration_started = time.monotonic()
+        self.calibration_clipped = False
+        self.calibration_result = None
+
+    def finish_input_calibration(self):
+        if self.calibration_started is None:
+            return None
+        result = assess_input_peak(
+            self.peak_hold["in"], self.state["input_gain"], self.calibration_clipped
+        )
+        result["applied"] = False
+        result["evidence_saved"] = True
+        try:
+            self.calibration_journal.record(result)
+        except OSError:
+            result["evidence_saved"] = False
+        self.calibration_started = None
+        self.calibration_result = result
+        return result
+
+    def activate_input_calibration(self):
+        if self.calibration_started is not None:
+            return
+        result = self.calibration_result
+        if (result is not None and result.get("action") == "apply"
+                and not result.get("applied")):
+            gain = float(result["recommended_gain"])
+            self.set_value("input_gain", gain)
+            result["applied"] = True
+            result["evidence_saved"] = True
+            try:
+                self.calibration_journal.record(result, applied=True)
+            except OSError:
+                result["evidence_saved"] = False
+            return
+        self.start_input_calibration()
+
+    def input_calibration_guide(self, now=None):
+        now = time.monotonic() if now is None else float(now)
+        if self.calibration_started is not None:
+            remaining = max(0, math.ceil(
+                INPUT_CALIBRATION_SECONDS - (now - self.calibration_started)
+            ))
+            return ORANGE, f"CALIBRATING {remaining} SEC  ·  PLAY LOUDEST SOURCE"
+        result = self.calibration_result
+        if result is None:
+            return TEAL, "TAP TO CALIBRATE  ·  PLAY LOUDEST SOURCE FOR 10 SEC"
+        status = result["status"]
+        peak = result["peak_dbfs"]
+        saved = "" if result.get("evidence_saved", True) else "  ·  NOT SAVED"
+        if result.get("applied"):
+            return BLUE, f"APPLIED {result['recommended_gain']:.2f}x  ·  TAP TO VERIFY{saved}"
+        if result["action"] == "apply":
+            return (RED if status == "HOT" else ORANGE,
+                    f"{status}  PK {peak:.1f}  ·  TAP APPLY {result['recommended_gain']:.2f}x{saved}")
+        if result["action"] == "retry":
+            return RED, f"NO SIGNAL  ·  CHECK SOURCE AND TAP TO RETRY{saved}"
+        return GREEN, f"GOOD  PK {peak:.1f}  ·  KEEP {result['input_gain']:.2f}x  ·  TAP RETEST{saved}"
 
     def refresh_recordings(self, preferred=None):
         self.recordings = self.recording_library.list()
@@ -1662,6 +1732,9 @@ class PocketcosmUI:
                         self.peak_hold["in"] = max(self.peak_hold["in"], value)
                     elif key in ("outmeter_l", "outmeter_r"):
                         self.peak_hold["out"] = max(self.peak_hold["out"], value)
+                    elif (key == "clip" and value >= 0.5
+                          and self.calibration_started is not None):
+                        self.calibration_clipped = True
                     if key in ("mode", "variant"):
                         mode = int(self.state["mode"]) % len(ENGINE_NAMES)
                         self.sub[mode] = max(0, min(2, round(self.state["variant"])))
@@ -2427,8 +2500,10 @@ class PocketcosmUI:
         self.panel_control(controls["audio_back"], color=BLUE)
         meter_control = controls["audio_meters"]
         rect = self.control_rect(meter_control)
-        self.panel_control(meter_control, color=TEAL, label="",
-                           sublabel="TAP TO RESET PEAK HOLD")
+        guide_color, guide = self.input_calibration_guide()
+        self.panel_control(meter_control, color=guide_color, label="",
+                           active=self.calibration_started is not None,
+                           sublabel=guide)
         self.text("IN", (rect.x + 18, rect.y + 19), "bold", 11, SECONDARY, "midleft")
         self.meter(pygame.Rect(rect.x + 48, rect.y + 12, 220, 10),
                    max(self.state["inmeter_l"], self.state["inmeter_r"]), TEAL, shade(TEAL, -0.2))
@@ -4152,7 +4227,7 @@ class PocketcosmUI:
             if control.key == "audio_back":
                 self.router.back()
             elif control.key == "audio_meters":
-                self.peak_hold = {"in": -100.0, "out": -100.0}
+                self.activate_input_calibration()
             elif control.key in ("audio_input", "audio_output", "audio_volume"):
                 spec = {
                     "audio_input": LEVEL_SLIDERS[0],
@@ -4968,6 +5043,9 @@ class PocketcosmUI:
     def update(self):
         now = time.monotonic()
         self.update_motion(now)
+        if (self.calibration_started is not None
+                and now - self.calibration_started >= INPUT_CALIBRATION_SECONDS):
+            self.finish_input_calibration()
         if self.press_target in ("clear", "layer2_clear"):
             self.clear_progress = min(1.0, (now - self.press_started) / 1.2)
             if self.clear_progress >= 1.0:

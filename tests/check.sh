@@ -31,6 +31,7 @@ bash -n build-dsp.sh launch-pocketcosm.sh pocketcosm-audio-devices.sh restore-de
   tests/layer2-undo.sh tests/project-persistence.sh tests/recording-preview.sh
 python3 -m py_compile pocketcosm-ui.py
 python3 -m py_compile pocketcosm_ui_shell.py
+python3 -m py_compile pocketcosm_calibration.py
 python3 -m py_compile tests/ui-v2.py
 python3 -m py_compile tests/ui-v2-screenshots.py
 python3 -m py_compile tests/ui-v2-operations.py
@@ -56,6 +57,7 @@ python3 -m py_compile tests/ambient_topology.py
 python3 -m py_compile tests/ambient_shimmer.py
 python3 -m py_compile tests/ambient_controls.py
 python3 -m py_compile tests/hardware_session.py
+python3 -m py_compile tests/calibration.py
 python3 -m py_compile tests/ambient_tail_gate.py
 python3 -m py_compile tests/ambient_capture.py
 python3 -m py_compile tests/ambient_energy.py
@@ -115,6 +117,7 @@ tests/ambient_topology.py
 tests/ambient_shimmer.py
 tests/ambient_controls.py
 tests/hardware_session.py
+tests/calibration.py
 tests/hardware-device-parser.sh
 tests/ambient_tail_gate.py
 tests/ambient_capture.py
