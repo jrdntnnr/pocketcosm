@@ -1,0 +1,123 @@
+#!/bin/bash
+set -eu
+
+duration=${1:-600}
+interval=${2:-5}
+case "$duration:$interval" in
+  *[!0-9:]*|:*|*:) echo "Usage: $0 [duration_seconds] [sample_interval]" >&2; exit 2 ;;
+esac
+if [ "$duration" -lt 60 ] || [ "$interval" -lt 1 ]; then
+  echo "Hardware session requires at least 60 seconds and a positive interval" >&2
+  exit 2
+fi
+
+project_dir="$(cd "$(dirname "$0")/.." && pwd)"
+stamp=$(date +%Y%m%d-%H%M%S)
+result_dir="$project_dir/test-results/hardware/$stamp"
+mkdir -p "$result_dir"
+mkdir -p "$result_dir/recordings"
+start_time=$(date --iso-8601=seconds)
+review_path=${POCKETCOSM_LISTENING_REVIEWS:-$HOME/.local/share/pocketcosm/listening-reviews.json}
+service_was_active=0
+desktop_audio_stopped=0
+launcher_pid=
+monitor_pid=
+
+printf 'session_id=%s\nstarted=%s\nreview_path=%s\n' \
+  "$stamp" "$start_time" "$review_path" >"$result_dir/session.txt"
+
+cleanup() {
+  trap - EXIT INT TERM
+  [ -n "$monitor_pid" ] && kill "$monitor_pid" 2>/dev/null || true
+  [ -n "$launcher_pid" ] && kill "$launcher_pid" 2>/dev/null || true
+  [ -n "$monitor_pid" ] && wait "$monitor_pid" 2>/dev/null || true
+  [ -n "$launcher_pid" ] && wait "$launcher_pid" 2>/dev/null || true
+  if [ "$service_was_active" -eq 1 ]; then
+    systemctl --user start pocketcosm.service 2>/dev/null || true
+  elif [ "$desktop_audio_stopped" -eq 1 ]; then
+    "$project_dir/restore-desktop-audio.sh" >/dev/null 2>&1 || true
+  fi
+}
+trap cleanup EXIT INT TERM
+
+if systemctl --user is-active --quiet pocketcosm.service; then
+  service_was_active=1
+  systemctl --user stop pocketcosm.service
+fi
+
+"$project_dir/tests/ambient-hardware-preflight.sh" | tee "$result_dir/preflight.txt"
+
+systemctl --user stop xdg-desktop-portal.service xdg-desktop-portal-wlr.service \
+  pipewire-pulse.service pipewire-pulse.socket pipewire.service pipewire.socket \
+  wireplumber.service 2>/dev/null || true
+desktop_audio_stopped=1
+sleep 2
+
+POCKETCOSM_LISTENING_SESSION="$stamp" \
+POCKETCOSM_LISTENING_REVIEWS="$review_path" \
+POCKETCOSM_RECORDING_DIR="$result_dir/recordings" \
+  "$project_dir/launch-pocketcosm.sh" >"$result_dir/application.log" 2>&1 &
+launcher_pid=$!
+
+pd_count=0
+for _ in $(seq 1 40); do
+  pd_count=$(pgrep -x pd | wc -l)
+  [ "$pd_count" -eq 1 ] && break
+  if ! kill -0 "$launcher_pid" 2>/dev/null; then
+    echo "Pocketcosm exited during startup; inspect $result_dir/application.log" >&2
+    exit 1
+  fi
+  sleep 0.25
+done
+if [ "$pd_count" -ne 1 ]; then
+  echo "Exactly one Pd engine did not start" >&2
+  exit 1
+fi
+if grep -Fq "no USB capture interface" "$result_dir/application.log"; then
+  echo "Hardware session launched without a capture interface" >&2
+  exit 1
+fi
+
+{
+  for stream in /proc/asound/card*/stream*; do
+    [ -r "$stream" ] || continue
+    printf '%s\n' "--- $stream ---"
+    cat "$stream"
+  done
+} >"$result_dir/asound-streams.txt"
+
+"$project_dir/tests/hardware-listening-monitor.sh" "$duration" "$interval" \
+  "$result_dir/resources.tsv" &
+monitor_pid=$!
+if ! wait "$monitor_pid"; then
+  monitor_pid=
+  echo "Hardware monitor stopped the session; logs are in $result_dir" >&2
+  exit 1
+fi
+monitor_pid=
+
+kill "$launcher_pid" 2>/dev/null || true
+wait "$launcher_pid" 2>/dev/null || true
+launcher_pid=
+
+journalctl -k --since "$start_time" --no-pager >"$result_dir/kernel.log" 2>&1 || true
+if grep -Eiq 'over[- ]?current|under[- ]?voltage|usb [0-9.-]+: USB disconnect' \
+    "$result_dir/kernel.log"; then
+  echo "Hardware session detected a USB power or disconnect event; logs are in $result_dir" >&2
+  exit 1
+fi
+if grep -Eiq 'audio I/O stuck|audio (input|output) device.*(failed|error)|snd_pcm.*(failed|error)' \
+    "$result_dir/application.log"; then
+  echo "Hardware session detected an audio-device failure; logs are in $result_dir" >&2
+  exit 1
+fi
+
+if [ -f "$review_path" ]; then
+  cp "$review_path" "$result_dir/listening-reviews.json"
+  printf 'review_snapshot=listening-reviews.json\n' >>"$result_dir/session.txt"
+else
+  printf 'review_snapshot=missing\n' >>"$result_dir/session.txt"
+fi
+printf 'completed=%s\n' "$(date --iso-8601=seconds)" >>"$result_dir/session.txt"
+
+printf 'Controlled ambient hardware session completed: %s\n' "$result_dir"

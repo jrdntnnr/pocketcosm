@@ -98,9 +98,9 @@ def main():
         raise SystemExit("fixed MIDI readers bypass custom-map gating")
     if "pt-midi-legacy-cc 11" not in expression_patch:
         raise SystemExit("expression CC bypasses custom-map gating")
-    if ("event_direction midi_custom" not in bridge
+    if ("event_direction midi_custom ambient_capture" not in bridge
             or "connect 2 38 170" not in bridge
-            or "connect 2 39 166" not in bridge):
+            or "connect 2 44 166" not in bridge):
         raise SystemExit("midi_custom UI routing is not connected to its own outlet")
 
     print("MIDI learn test passed")

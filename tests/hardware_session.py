@@ -1,0 +1,53 @@
+#!/usr/bin/env python3
+"""Static safety contract for the controlled hardware listening workflow."""
+
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def main():
+    preflight = (ROOT / "tests/ambient-hardware-preflight.sh").read_text()
+    session = (ROOT / "tests/ambient-hardware-session.sh").read_text()
+    monitor = (ROOT / "tests/hardware-listening-monitor.sh").read_text()
+
+    for guard in ("pgrep -x pd", "pocketcosm-engine.lock", "flock -n",
+                  "MemAvailable", "thermal_zone0/temp", "get_throttled",
+                  "over[- ]?current", "under[- ]?voltage",
+                  "no stereo capture interface", "-c 2", "S16_LE",
+                  "validated_capture"):
+        if guard not in preflight:
+            raise AssertionError(f"hardware preflight lacks guard: {guard}")
+    if '"$project_dir/launch-pocketcosm.sh"' not in session:
+        raise AssertionError("controlled session bypasses the production launcher")
+    if '"$project_dir/tests/hardware-listening-monitor.sh"' not in session:
+        raise AssertionError("controlled session does not attach the resource monitor")
+    if "test-results/hardware" not in session or "kernel.log" not in session:
+        raise AssertionError("hardware evidence is not persisted across a reboot")
+    for stop in ("CPU reached", "active firmware flags", "120 MB RAM"):
+        if stop not in monitor:
+            raise AssertionError(f"resource monitor lacks emergency stop: {stop}")
+    if "pgrep -x pd | wc -l" not in session or '"$pd_count" -ne 1' not in session:
+        raise AssertionError("session does not enforce exactly one Pd engine")
+    for behavior in ("systemctl --user stop pocketcosm.service",
+                     "systemctl --user start pocketcosm.service",
+                     "POCKETCOSM_LISTENING_SESSION",
+                     "POCKETCOSM_LISTENING_REVIEWS",
+                     "POCKETCOSM_RECORDING_DIR",
+                     "listening-reviews.json", "asound-streams.txt",
+                     "no USB capture interface", "USB disconnect",
+                     "audio I/O stuck"):
+        if behavior not in session:
+            raise AssertionError(f"hardware session lacks evidence binding: {behavior}")
+    if "trap cleanup EXIT INT TERM" not in session:
+        raise AssertionError("hardware session cannot restore prior service state on failure")
+    if session.index("trap cleanup EXIT INT TERM") > session.index("ambient-hardware-preflight.sh"):
+        raise AssertionError("hardware preflight can fail before service restoration is armed")
+    if session.index("systemctl --user stop pocketcosm.service") > session.index("ambient-hardware-preflight.sh"):
+        raise AssertionError("hardware preflight runs while the normal engine may still be active")
+    print("Controlled hardware-session safety test passed")
+
+
+if __name__ == "__main__":
+    main()

@@ -20,6 +20,7 @@ import random
 PARAM_KEYS = (
     "grain", "delay", "bpm", "pitch", "pitchmix", "texture",
     "density", "onset", "tone", "feedback", "space", "mix",
+    "ambient_time", "ambient_evolution", "ambient_regenerate",
 )
 
 PARAM_SPECS = {
@@ -35,11 +36,14 @@ PARAM_SPECS = {
     "feedback": (0.0, 0.97, "lin"),
     "space": (0.0, 1.0, "lin"),
     "mix": (0.0, 1.0, "lin"),
+    "ambient_time": (0.0, 1.0, "lin"),
+    "ambient_evolution": (0.0, 1.0, "lin"),
+    "ambient_regenerate": (0.0, 1.0, "lin"),
 }
 
 ROUTE_SOURCES = ("OFF", "LFO 1", "LFO 2", "ENVELOPE", "RANDOM")
 ROUTE_TARGETS = (
-    "SHAPE", "ACTIVITY", "REPEATS", "PITCH", "FEEDBACK",
+    "EVOLUTION", "REGENERATE", "TIME", "PITCH", "FEEDBACK",
     "MIX", "SPACE", "TONE", "GRAIN", "MEMORY",
 )
 LFO_DIVISIONS = (
@@ -76,6 +80,19 @@ def denormalized(key, amount):
     if curve == "log":
         return low * ((high / low) ** amount)
     return low + amount * (high - low)
+
+
+def mirror_ambient(values, key, value):
+    """Keep legacy WARP controls moving with semantic ambient modulation."""
+    amount = clamp(value)
+    if key == "ambient_time":
+        values["grain"] = 40.0 + amount * 960.0
+        values["delay"] = 20.0 + amount * 1780.0
+    elif key == "ambient_evolution":
+        values["density"] = amount
+        values["texture"] = 0.12 + amount * 0.83
+    elif key == "ambient_regenerate":
+        values["feedback"] = min(0.97, amount)
 
 
 def interpolate_values(left, right, amount):
@@ -164,7 +181,10 @@ class MotionEngine:
 
     def capture_scene(self, name, state):
         name = "B" if name == "B" else "A"
-        scene = {key: float(state[key]) for key in PARAM_KEYS}
+        scene = {
+            key: float(state.get(key, denormalized(key, 0.5)))
+            for key in PARAM_KEYS
+        }
         for key in ("mode", "variant", "effect_variation", "subdivision", "reverb_style"):
             if key in state:
                 scene[key] = float(state[key])
@@ -173,7 +193,10 @@ class MotionEngine:
     def scene_base(self, fallback):
         left, right = self.scenes["A"], self.scenes["B"]
         if left is None or right is None:
-            return {key: float(fallback[key]) for key in PARAM_KEYS}
+            return {
+                key: float(fallback.get(key, denormalized(key, 0.5)))
+                for key in PARAM_KEYS
+            }
         amount = self.expression_value if (
             self.expression_seen and EXPRESSION_TARGETS[self.expression_target] == "MORPH"
         ) else self.morph
@@ -286,6 +309,7 @@ class MotionEngine:
             else:
                 value = low + (high - low) * amount
             values[key] = value
+            mirror_ambient(values, key, value)
 
     @staticmethod
     def _axis_amount(values, axis):
@@ -302,11 +326,14 @@ class MotionEngine:
             self._xy_axis(values, axis, clamp(amount))
             return
         key = {
-            "REPEATS": "feedback", "PITCH": "pitch", "FEEDBACK": "feedback",
+            "EVOLUTION": "ambient_evolution", "REGENERATE": "ambient_regenerate",
+            "TIME": "ambient_time", "REPEATS": "feedback",
+            "PITCH": "pitch", "FEEDBACK": "feedback",
             "MIX": "mix", "SPACE": "space", "TONE": "tone",
             "GRAIN": "grain", "MEMORY": "delay",
         }[target]
         values[key] = denormalized(key, normalized(key, values[key]) + delta * 0.5)
+        mirror_ambient(values, key, values[key])
 
     def tick(self, now, base, bpm, input_db, xy_specs):
         """Return smoothed effective parameters for the current control frame."""
@@ -423,8 +450,16 @@ class MotionPresetStore:
         slots = data.get("slots", {}) if isinstance(data, dict) else {}
         self.slots = slots if isinstance(slots, dict) else {}
 
-    def save_slot(self, slot, engine):
-        self.slots[str(max(0, min(15, int(slot))))] = engine.to_dict()
+    def save_slot(self, slot, engine, ambient=None):
+        payload = engine.to_dict()
+        if isinstance(ambient, dict):
+            payload["ambient"] = {
+                key: float(ambient[key])
+                for key in ("ambient_capture", "ambient_time", "ambient_evolution",
+                            "ambient_regenerate", "ambient_seed")
+                if key in ambient
+            }
+        self.slots[str(max(0, min(15, int(slot))))] = payload
         self.path.parent.mkdir(parents=True, exist_ok=True)
         temporary = self.path.with_suffix(self.path.suffix + ".tmp")
         temporary.write_text(json.dumps({"version": 1, "slots": self.slots}, indent=2) + "\n")
@@ -433,3 +468,17 @@ class MotionPresetStore:
     def load_slot(self, slot, engine):
         data = self.slots.get(str(max(0, min(15, int(slot)))))
         return engine.load_dict(data) if data is not None else False
+
+    def load_ambient_slot(self, slot):
+        data = self.slots.get(str(max(0, min(15, int(slot)))))
+        ambient = data.get("ambient", {}) if isinstance(data, dict) else {}
+        if not isinstance(ambient, dict):
+            return {}
+        result = {}
+        for key in ("ambient_capture", "ambient_time", "ambient_evolution",
+                    "ambient_regenerate", "ambient_seed"):
+            try:
+                result[key] = float(ambient[key])
+            except (KeyError, TypeError, ValueError):
+                pass
+        return result

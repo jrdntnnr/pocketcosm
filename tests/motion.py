@@ -21,6 +21,8 @@ def base_state():
         "grain": 220.0, "delay": 480.0, "bpm": 100.0, "pitch": 0.0,
         "pitchmix": 0.0, "texture": 0.55, "density": 0.5, "onset": 0.5,
         "tone": 110.0, "feedback": 0.45, "space": 0.3, "mix": 0.82,
+        "ambient_time": 0.2, "ambient_evolution": 0.5,
+        "ambient_regenerate": 0.45,
     }
 
 
@@ -33,13 +35,15 @@ def main():
     if engine.active:
         raise SystemExit("motion must default to an inactive, sound-preserving state")
 
-    # A tempo-synced LFO routed to Shape must alter the entire macro while
+    # A tempo-synced LFO routed to Evolution must alter the semantic macro while
     # retaining valid parameter ranges.
     engine.routes[0] = {"source": 1, "target": 0, "depth": 0.8}
-    values_a = engine.tick(10.0, base_state(), 120, -30, load_ui().XY_SPECS[0])
-    values_b = engine.tick(10.5, base_state(), 120, -30, load_ui().XY_SPECS[0])
+    values_a = engine.tick(10.0, base_state(), 120, -30, load_ui().AMBIENT_XY_SPEC)
+    values_b = engine.tick(10.5, base_state(), 120, -30, load_ui().AMBIENT_XY_SPEC)
+    if abs(values_b["ambient_evolution"] - values_a["ambient_evolution"]) < 0.01:
+        raise SystemExit("tempo LFO did not move the Evolution macro")
     if abs(values_b["texture"] - values_a["texture"]) < 0.01:
-        raise SystemExit("tempo LFO did not move the Shape macro")
+        raise SystemExit("Evolution modulation did not mirror to legacy WARP")
     for key, value in values_b.items():
         low, high, _ = motion.PARAM_SPECS[key]
         if not low <= value <= high:
@@ -83,7 +87,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="pocketcosm-motion-") as temp:
         path = pathlib.Path(temp) / "motion-presets.json"
         store = motion.MotionPresetStore(path)
-        store.save_slot(7, engine)
+        store.save_slot(7, engine, {"ambient_seed": 4242, "ambient_evolution": 0.73})
         restored = motion.MotionEngine()
         if not store.load_slot(7, restored):
             raise SystemExit("motion companion preset did not reload")
@@ -91,6 +95,9 @@ def main():
             raise SystemExit("motion expression assignment was not preserved")
         if len(restored.gesture) != len(engine.gesture):
             raise SystemExit("motion gesture was not preserved")
+        ambient = store.load_ambient_slot(7)
+        if ambient != {"ambient_evolution": 0.73, "ambient_seed": 4242.0}:
+            raise SystemExit(f"ambient preset seed was not preserved: {ambient}")
         if not path.exists() or path.with_suffix(".json.tmp").exists():
             raise SystemExit("motion companion preset was not written atomically")
 

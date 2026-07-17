@@ -22,6 +22,8 @@ PROJECT_STATE_KEYS = (
     "source_monitor", "loop_monitor", "mod_depth", "mod_rate", "grain",
     "delay", "bpm", "pitch", "pitchmix", "texture", "density", "onset",
     "tone", "feedback", "space", "mix", "preset_slot", "loop_play",
+    "ambient_capture", "ambient_time", "ambient_evolution",
+    "ambient_regenerate", "ambient_seed",
     "loop_reverse", "loop_route", "loop_halfspeed", "loop_quantize",
     "loop_bars", "loop_valid", "loop_gain", "loop_pan", "loop_mute",
     "layer2_play", "layer2_reverse", "layer2_route", "layer2_halfspeed",

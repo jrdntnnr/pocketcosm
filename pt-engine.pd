@@ -34,3 +34,4 @@
 #X obj 610 90 pt-recording-preview;
 #X obj 610 125 pt-midi-events;
 #X obj 610 160 pt-midi-control;
+#X obj 610 195 pt-ambient-core;

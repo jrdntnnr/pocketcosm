@@ -1,7 +1,7 @@
-# Pocketcosm DSP roadmap
+# Pocketcosm product roadmap
 
-The project now prioritizes sound quality, stability, and repeatable hardware
-tests over feature-count comparisons.
+The project now prioritizes sound quality, stability, usable performance
+workflows, and repeatable hardware tests over feature-count comparisons.
 
 ## Completed in the July 2026 rebuild
 
@@ -9,7 +9,7 @@ tests over feature-count comparisons.
 - Replaced the homemade Cloud engine with Mutable Instruments Clouds DSP
 - Exposed Granular, Stretch, and Spectral Cloud variants
 - Preserved stereo input through the main effect path
-- Added configurable input trim and explicit 48 kHz operation
+- Added configurable input trim and explicit hardware-native sample-rate selection
 - Removed the global 14x wet makeup gain
 - Replaced repeated hard clipping with soft saturation
 - Added equal-power dry/wet mixing
@@ -305,3 +305,339 @@ direct-loop, and true-bypass controls.
 - [x] Display incoming MIDI activity and provide conflict/reset controls
 
 No parity percentage should be published without controlled listening tests.
+
+## Ambient master-processor rebuild
+
+Feature breadth is frozen while the sound engine is rebuilt around continuous,
+cinematic transformation. Existing looping, projects, recovery, recording, and
+MIDI remain available, but do not define completion for these phases.
+
+### Phase 17: multi-voice Ambient Core
+
+- [x] Add a 30–60 second true-stereo rolling reservoir
+- [x] Layer six to eight independently enveloped foreground, drifting, and
+  sustained voices with 80 ms–6 second fragment times
+- [x] Use onset- and energy-aware input capture instead of unconditional replacement
+- [x] Route HAZE through the new core while retaining the current WARP processor
+- [x] Render the current reference chord followed by at least 60 seconds of autonomous tail
+
+Historical baseline: `tests/rendered-ambient-core.sh` recorded 64.85 seconds from
+the old three-second demo source. Its 50–60 second wet-only window measures -49.53 dBFS,
+0.29 stereo correlation, and 0.22 similarity to the preceding analysis window,
+with no clipping. That render predates the corrected regeneration limiter and
+new evolution/topology work, so it no longer closes the current render gate.
+The protected writer stops weak regeneration as well as silence from erasing
+captured audio, while a short signal-path render verifies every stage from the
+PRE-FX input bus to the protected output.
+Current ambient render fixtures instead inject a deterministic true-stereo
+A2–E3–A3–B3 add9 chord with a bounded three-second envelope through the normal
+PRE-FX bus. `tests/ambient_render_fixture.py` rejects the former noise/sine demo
+stimulus. The 2026-07-16 BLOOM evidence in
+`test-results/renders/21ab38e-20260716-141036` runs 64.9 seconds; its 50–60
+second wet-only window measures -59.78 dBFS with 0.07466 stereo correlation,
+0.00262 similarity to the preceding late window, and no clipping.
+`tests/rendered-ambient-heroes.sh` now defaults to isolated, reduced-priority
+execution with explicit per-hero selection, thermal/memory guards, a five-second
+cool-down, and persistent commit-tagged evidence. Cross-hero distinction runs
+only for an explicitly requested complete set; begin with `bloom` rather than a
+five-render batch on the 1 GB Pi.
+Reservoir input now combines the sustained energy detector with a retriggerable
+1.2-second onset window, retaining the decay after an attack falls back below
+the sustained threshold without bypassing CAPTURE or Hold;
+`tests/ambient_capture.py` verifies that authority and signal order.
+Available scan history now follows time actually written into the protected
+reservoir rather than elapsed application time. Voice ages are clamped to that
+history while it grows, preventing long-age profiles such as TUNNEL from
+requesting unwritten memory and deadlocking before they can establish
+regeneration. The current generic Ambient Core regression measures -47.41,
+-48.51, and -48.47 dBFS in its 10/30/50-second windows with no clipping.
+
+### Phase 18: protected stereo regeneration and infinite Hold
+
+- [x] Replace the mono global feedback return with cross-coupled stereo regeneration
+- [x] Separate processor feedback from ambient REGENERATE
+- [x] Put high-pass damping, tone shaping, saturation, and energy control inside the loop
+- [x] Make 100% regeneration and latched Hold stable operating states with a panic clear
+- [x] Sustain a ten-minute wet-only render without runaway level or stereo collapse
+
+Implementation note: the soak test now records three ten-second windows instead
+of a continuous 116 MB WAV, runs without an audio device, and refuses to start
+while another Pd process exists. The hardware soak remains deliberately open
+after an abrupt Pi reboot during the earlier concurrent-process test.
+The Hold runner now also uses reduced priority, start/runtime thermal and memory
+guards, persistent commit-tagged logs, and crash-resilient copies of the early
+and middle windows as soon as each closes. `tests/ambient_hold_safety.py`
+verifies that harness; only a normal exit plus all three analyzed windows can
+close the ten-minute gate.
+The legacy/WARP path now also returns through a filtered, softly saturated
+left/right cross-coupling matrix; `tests/stereo-regeneration.py` verifies that
+the old mono return is no longer consumed and that the matrix preserves stereo
+independence without adding loop gain.
+The Ambient Core limiter now interprets Pd `env~` correctly: 91 is -9 dBFS.
+The previous `-9` comparison attenuated almost every regeneration return by
+tens of decibels; `tests/ambient_energy.py` locks the corrected unity-below-
+threshold transfer curve. All prior ambient renders are therefore historical,
+not current stability evidence.
+Both saturation stages inside regeneration are normalized to unity small-signal
+gain, so they bend peaks without imposing a 10–20% loss on every quiet Hold
+pass. The corrected limiter and saturation transfer curves are jointly guarded
+by `tests/ambient_energy.py`. Hold now freezes the established reservoir before
+weak regeneration can overwrite it, while normal REGENERATE retains a lower
+refresh threshold. The completed 2026-07-16 evidence in
+`test-results/hold/21ab38e-20260716-142705` measures -29.35 dBFS early, -48.57
+dBFS at five minutes, and -44.10 dBFS at ten minutes, with no clipping and
+stereo correlations of 0.48654, -0.06872, and 0.18484 respectively.
+REGENERATE now spans a curved 5%–99.5% loop gain instead of the former narrow
+58%–99.5% interval, giving the XY surface a genuine transition from isolated
+returns through connected ambience to near-infinite evolution. Hold remains a
+separate 99.9% state. The control-law endpoints and monotonicity share the same
+transfer-curve regression test.
+The TUNNEL and MOSAIC feedback matrices were reduced from a 1.02 coherent sum
+to exactly unity before the protected gain. All four topologies are therefore
+contractive even at Hold's 0.999 setting instead of relying on the limiter to
+arrest slow growth; `tests/ambient_topology.py` verifies this worst-case bound.
+
+### Phase 19: perceptual evolution
+
+- [x] Add correlated, seeded random walks for scan, duration, pan, diffusion, and pitch
+- [x] Give voices independent birth, development, and decay trajectories
+- [x] Prefer configurable musical pitch sets over unrestricted random transposition
+- [ ] Keep evolving after source silence without exposing a short periodic cycle
+- [x] Add EVOLUTION as a semantic macro and persist its deterministic seed
+
+The optional ambient block in `motion-presets.json` preserves the semantic
+controls and seed without changing the established 30-value user preset format.
+`pt-ambient-arc.pd` adds three shared, seeded trajectories built from
+incommensurate multi-minute periods. They continuously reshape scan age, voice
+duration, pan, and energy; reseeding now also resets reflected random-walk state
+instead of inheriting an unrelated prior trajectory. The control-level bounds,
+determinism, seed separation, and absence of a 30–180 second common repeat are
+checked by `tests/ambient_scheduler.py`; audible non-repetition remains a
+listening/render gate. Scheduler cadence now consumes semantic EVOLUTION
+directly, so project, MIDI, motion, and touch changes do not depend on a legacy
+Density mirror to reach the engine.
+
+### Phase 20: cinematic regenerative space
+
+- [x] Place stereo diffusion before and inside the regeneration path
+- [x] Integrate a long modulated FDN/plate space with frequency-dependent decay
+- [x] Add sparse shimmer/downshift injection and attack ducking
+- [x] Preserve tails through processor changes and buffered bypass
+- [x] Validate mono compatibility, moving stereo energy, and bounded low-frequency buildup
+
+Tail preservation is energy-aware rather than timer-based: changing away from
+an Ambient Core hero leaves its DSP running while the measured wet field is
+audible, and suspends it only after eight continuous seconds below the tail
+threshold. Infinite/Hold remains alive while the hero is selected; changing
+away preserves all already-audible voice and space decay without secretly
+scheduling the old processor forever. `tests/ambient_tail_gate.py` prevents
+regression to either an immediate mute or the former fixed 16-second cutoff.
+All level decisions now use linked left/right envelopes rather than a pre-
+detection mono sum. Anti-phase or very wide material therefore cannot evade
+regeneration limiting, suppress onset/capture, bypass attack ducking, or make an
+audible tail appear silent. `tests/stereo_detection.py` guards the wiring and
+anti-phase invariant. The current BLOOM reference render reports 3.749 dB mono
+loss, 1.476 dB of moving stereo balance, and only 0.00105 of late energy below
+120 Hz.
+
+### Phase 21: five hero processors
+
+- [ ] BLOOM: attacks dissolve into swelling harmonic clouds
+- [ ] TUNNEL: dark cyclical material becomes an indefinitely evolving drone
+- [ ] MOSAIC: recognizable material overlaps at multiple speeds
+- [ ] CONSTELLATION: sparse onset fragments drift through a large stereo field
+- [ ] WARP: retain and improve the strongest existing pitch/filter delay behavior
+- [x] Give each processor a distinct memory/regeneration topology rather than macro-only variants
+
+The four Ambient Core profiles now combine distinct cadence, fragment bounds,
+memory-age ranges, musical pitch sets, feedback matrices, filter limits, and
+independently modulated left/right long and short regeneration taps. Those tap
+times drift on the shared multi-minute arc and remain below the 900 ms topology
+memory limit. Pitch injection is also profile-aware: BLOOM rises harmonically,
+TUNNEL injects only a restrained downshifted shadow, CONSTELLATION opposes up
+and down particles across stereo, and MOSAIC keeps injection low enough to
+preserve recognizable material. `tests/ambient_topology.py` and
+`tests/ambient_shimmer.py` check those structural identities. The five
+sound-character boxes remain open until the profiles pass listening rather
+than merely structural distinction.
+
+The corrected 2026-07-16 isolated hero renders are stored at
+`test-results/renders/21ab38e-20260716-144706` (BLOOM),
+`21ab38e-20260716-145100` (TUNNEL), `21ab38e-20260716-145427` (MOSAIC),
+`21ab38e-20260716-145816` (CONSTELLATION), and
+`21ab38e-20260716-150355` (WARP). All five pass the automated safety and
+cross-hero distinction gates. Profile-aware reservoir protection keeps the
+four Ambient Core tails from being overwritten at their different operating
+levels. WARP receives a four-times audible-path makeup after, rather than
+inside, its legacy regeneration tap; this raises its rendered output by about
+12 dB without increasing feedback gain or affecting PATTERN. The eight
+Multi Delay variations still pass their rendered safety/distinction test.
+WARP develops later than the Ambient Core profiles in the current fixture, so
+its attack timing and musical usefulness remain explicit hardware-listening
+questions rather than closed automated claims.
+
+The factory-reference path now supplements the generic chord with four
+deterministic source-specific fixtures and recalls the exact read-only candidate
+rows. It exposed and fixed a TUNNEL startup deadlock caused by requesting more
+history than had been written, and a BLOOM configuration that gradually
+replaced its chord with high-frequency plate residue. BLOOM now protects its
+writer above that floor and uses independently moving, oppositely signed delay
+taps whose absolute coefficient sum remains unity. These changes improve the
+actual processor behavior; they are not test-only substitutions.
+
+### Phase 22: ambient performance controls
+
+- [x] Center the primary workflow on CAPTURE, TIME, EVOLUTION, REGENERATE,
+  SPACE, TONE, and MIX
+- [x] Map the XY pad to a dramatic EVOLUTION × REGENERATE performance surface
+- [x] Keep advanced routing, motion, and MIDI on secondary pages
+- [x] Make wet-only performance, latched Hold, and panic clear immediately accessible
+- [x] Keep every primary touchscreen target within the established safe bounds
+
+Every primary control now terminates in the Ambient Core itself rather than
+only updating the compatibility engine. In particular, TONE drives separate
+smoothed cutoffs for the audible field and its regeneration loop, while
+semantic EVOLUTION directly controls scheduler cadence. This integration is
+guarded by `tests/ambient_controls.py` in addition to the touchscreen test.
+
+Evidence: `tests/ambient-ui.py` exercises the same 640×480 rectangles and touch
+handler used by the device. It verifies semantic faders, the XY surface, Hold,
+Capture, Wet Only, Panic, legacy WARP mirroring, and all established safe bounds.
+
+### Phase 23: listening-led factory preset replacement
+
+- [ ] Approve Infinite Glass, Dark Cathedral, Tape Nebula, and Slow Constellation first
+- [ ] Expand to 16 presets only after the four reference sounds pass listening
+- [ ] Give each preset a documented source type, musical role, and 30–60 second arc
+- [ ] Retain WARP quality and keep user presets backward compatible
+- [ ] Require hardware listening approval in addition to automated safety measurements
+
+The first four candidates now have source-specific dry/wet audition fixtures,
+actual factory-row renders, and explicit 10/30/50-second character reports.
+Current evidence is stored under `test-results/factory-renders/` at
+`21ab38e-20260716-153315` (Infinite Glass), `21ab38e-20260716-153458` (Dark
+Cathedral), `21ab38e-20260716-153620` (Tape Nebula), and
+`21ab38e-20260716-153743` (Slow Constellation). All four pass objective safety,
+evolution, spatial, character-bound, and cross-reference distinction checks.
+They remain candidates until the documented hardware listening protocol passes.
+The touchscreen now provides a focused Review Selected route with one criterion
+at a time, explicit Pass/Needs Work decisions, final-output recording, and
+restoration of the pre-audition user slot. Decisions are atomically persisted;
+partial reviews, demo-mode passes, and render metrics cannot mark a sound
+approved. Every approving criterion must carry provenance from the controlled
+hardware launcher, which archives the review snapshot, ALSA stream state,
+resource/kernel/application logs, and final-output recordings together.
+
+### Phase 24: function-preserving touchscreen UX/UI refactor
+
+The 640×480 interface must stop presenting every feature at the same visual and
+interaction priority. This phase changes navigation, hierarchy, affordances,
+and touch ergonomics without removing functions or changing the Pure Data
+control protocol, preset format, project format, or audio behavior.
+
+#### Phase 24.1: application shell and navigation
+
+- [x] Replace the five equal global destinations with four performance
+  workspaces: PLAY, LOOP, MOTION, and MIX
+- [x] Add a persistent compact status header for the current sound, project,
+  input/output activity, clipping, Hold/Capture state, and output recording
+- [x] Add a full-screen MENU for Library, MIDI, audio/system setup, help, and Exit
+- [x] Move Exit out of the permanent performance header and require confirmation
+  or a deliberate hold
+- [x] Replace numeric page/subpage/modal flags with a route stack that provides
+  consistent Back, Cancel, and return-to-performance behavior
+
+#### Phase 24.2: Play and sound selection
+
+- [x] Keep the XY performance surface, TIME, SPACE, TONE, MIX, Hold, Capture,
+  Wet Only, and Panic immediately accessible on PLAY
+- [x] Replace simultaneous bank/effect/variation rows with a Sounds home that
+  separates current-sound editing, global presets, effect construction, and
+  references; use Bank → Effect → Behavior only inside the effect builder
+- [x] Keep the current sound identity and navigation breadcrumb visible while
+  browsing, with one-tap return to PLAY
+- [x] Move Grain, Pitch, Pitch Mix, Onset, Texture, Density, reverb style, and
+  other detailed controls into a clearly labelled Advanced Sound view
+- [x] Replace the generic Advanced Sound parameter grid with distinct editors
+  for all 11 canonical effects, omitting controls that do not feed that effect
+- [x] Keep demo input, reference audition, tempo subdivision, and MIDI clock
+  available without competing with live performance controls
+
+#### Phase 24.3: Loop and unified signal flow
+
+- [x] Make Layer A/B selection, timeline, Record, Play, Overdub, Undo, Reverse,
+  FX Route, and Half Speed the primary LOOP workflow
+- [x] Put Fade, Clear, quantization, automatic length, and record source in a
+  touch-safe contextual layer panel
+- [x] Consolidate dry input, FX return, Layer A, Layer B, and master output into
+  MIX with understandable gain, pan, mute, route, and monitor state
+- [x] Keep input gain, output trim, system volume, bypass, Wet Only, resample,
+  bounce, and final-output recording available from MIX or its contextual tools
+- [x] Remove button styling from informational or inactive routing labels
+
+#### Phase 24.4: Motion, Library, MIDI, and project tools
+
+- [x] Keep Routes, Gesture, and Scenes together as the creative MOTION workspace
+- [x] Move MIDI learn and mapping management to MENU / MIDI instead of treating
+  setup as a Motion performance mode
+- [x] Group sounds/presets, projects, recordings, and reference sounds under
+  MENU / Library with consistent list selection and action sheets
+- [x] Preserve all create, load, save, rename, duplicate, import, export,
+  preview, refresh, and confirmed-delete operations
+- [x] Preserve the touchscreen keyboard while giving it consistent modal Back,
+  Cancel, and confirmation behavior
+
+#### Phase 24.5: visual system, touch ergonomics, and verification
+
+- [x] Use distinct visual components for actions, selections, sliders, status,
+  navigation, and destructive controls instead of rendering all as lamps
+- [x] Reserve red for recording, faults, and destructive actions; reserve bank
+  colors for sound identity; never rely on color alone for state
+- [x] Use at least 52 px regular touch targets and 60–72 px primary transport
+  targets on the physical PocketTerm display, with readable critical labels
+- [x] Make one control definition own both rendering and hit testing so visible
+  controls and touch activation cannot diverge
+- [x] Add headless screenshots for every route, automated target-size/overlap
+  audits, navigation-state tests, and touch tests for every preserved operation
+- [ ] Verify on-device that common performance tasks require fewer decisions and
+  no more taps than the old UI, except deliberate access to advanced/setup tools
+- [ ] Complete a real-device touch and readability session before declaring the
+  refactor finished
+
+Phase 24 is complete only when every existing UI operation has an explicit new
+location, the old state/protocol compatibility tests still pass, all new route
+and touch tests pass, and the redesigned screens have been exercised on the
+PocketTerm touchscreen. A cosmetic reskin or bounds-only test does not close
+this phase.
+
+Software evidence now covers all 31 v2 routes, the shared 52 px touch minimum,
+route ancestry, every migrated operation family, and the retained project,
+recording, MIDI, motion, recovery, layer, bank, and ambient UI compatibility
+tests. Blank-area touches are also isolated from the compatibility-only legacy
+pages, so hidden controls cannot receive v2 input. Real-device approval remains
+open; hardware cooling is explicitly outside this UX phase's scope.
+
+### Rebuild completion gates
+
+- [ ] A note or chord produces at least one minute of audible non-obvious evolution
+- [ ] Infinite mode remains stable and musically active for ten minutes
+- [ ] Wet-only output functions as an instrument rather than decorated dry audio
+- [ ] Stereo motion remains independent without destructive mono collapse
+- [ ] New input integrates without abruptly erasing the established atmosphere
+- [ ] Production buffering runs without dropouts and with measured CPU headroom
+- [ ] No phase is called sonically complete from waveform metrics alone
+
+Hardware evidence is gathered with `tests/ambient-hardware-session.sh`. The
+wrapper uses the production launcher and shared engine lock, rejects current
+USB power/undervoltage events, records persistent application/kernel/resource
+logs, enforces exactly one Pd process, and stops early on active throttling,
+80 C CPU temperature, or critically low available memory. It is a safety
+harness, not evidence that the listening gates have passed.
+
+The last successful enumeration identified the Sonicake Pocket Master as
+true-stereo 16-bit capture/playback at its sole advertised rate of 44.1 kHz;
+the local `config.env` correctly selects 44.1 kHz and a 40 ms Pd buffer. The
+controlled launcher now revalidates a real stereo capture stream on every
+session and refuses to create approval provenance when no capture interface is
+present. Offline regression fixtures remain 48 kHz by design. Playback routing,
+levels, latency, and long-session stability remain unapproved hardware gates.

@@ -48,6 +48,36 @@ from pocketcosm_projects import PROJECT_STATE_KEYS, ProjectError, ProjectManager
 from pocketcosm_recovery import AutosaveScheduler, RecoveryJournal
 from pocketcosm_recordings import RecordingError, RecordingLibrary
 from pocketcosm_midi import MIDI_DESTINATIONS, MidiMappingEngine, MidiMappingStore
+from pocketcosm_listening import ListeningReviewStore, REFERENCE_REVIEWS
+from pocketcosm_ui_shell import (
+    MOTION_ROUTES,
+    ROOT_ROUTES,
+    SOUND_ROUTES,
+    RouteStack,
+    TouchControl,
+    advanced_sound_controls,
+    audio_setup_controls,
+    browser_header_controls,
+    controls_at,
+    exit_controls,
+    library_controls,
+    loop_controls,
+    loop_tool_controls,
+    menu_controls,
+    midi_controls,
+    mix_controls,
+    mix_detail_controls,
+    motion_controls,
+    project_action_controls,
+    project_controls,
+    recording_controls,
+    reference_controls,
+    reference_review_controls,
+    play_controls,
+    shell_controls,
+    sound_browser_controls,
+    sound_home_controls,
+)
 
 
 WIDTH, HEIGHT = 640, 480
@@ -59,6 +89,7 @@ DEFAULT_MOTION_PRESET_PATH = pathlib.Path(__file__).with_name("motion-presets.js
 DEFAULT_PROJECT_ROOT = pathlib.Path(__file__).with_name("projects")
 DEFAULT_MIDI_MAPPING_PATH = pathlib.Path(__file__).with_name("midi-mappings.json")
 DEFAULT_RECOVERY_ROOT = pathlib.Path(__file__).with_name("recovery")
+DEFAULT_LISTENING_REVIEW_PATH = pathlib.Path.home() / ".local/share/pocketcosm/listening-reviews.json"
 MIN_RECORD_START_FREE = 64 * 1024 * 1024
 MIN_RECORD_CONTINUE_FREE = 32 * 1024 * 1024
 
@@ -109,7 +140,7 @@ BANK_NAMES = ("MICRO LOOP", "GRANULES", "GLITCH", "MULTI DELAY")
 BANK_COLORS = (GREEN, TEAL, PURPLE, BLUE)
 BANK_EFFECTS = (
     (("MOSAIC", 5, 0), ("SEQ", 5, 1), ("GLIDE", 5, 2)),
-    (("HAZE", 0, 0), ("TUNNEL", 0, 1), ("STRUM", 0, 2)),
+    (("BLOOM", 0, 0), ("TUNNEL", 0, 1), ("CONSTELLATION", 0, 2)),
     (("BLOCKS", 1, 0), ("INTERRUPT", 1, 1), ("ARP", 2, 0)),
     (("PATTERN", 4, 0), ("WARP", 4, 2)),
 )
@@ -277,16 +308,18 @@ def bank_effect_target(bank, effect):
 
 
 PRESET_NAMES = (
-    "DUST HAZE", "DEEP TUNNEL", "GLASS STRUM", "CLOUD BLOOM",
+    "INFINITE GLASS", "DARK CATHEDRAL", "TAPE NEBULA", "SLOW CONSTELLATION",
     "HARD BLOCKS", "INTERRUPT", "CHOP SHOP", "ARP RISE",
     "ARP SCATTER", "TAPE RETURN", "REVERSE WARP", "DELAY FIELD",
     "RESONANT WARP", "MOSAIC", "MICRO SEQ", "GLIDE DOWN",
 )
+REFERENCE_PRESET_COUNT = 4
+REFERENCE_SEEDS = (1701, 2713, 3911, 4903)
 
 # Per-engine variants (sub-modes). Selecting a variant applies a parameter
 # macro for that engine. Names match the design handoff.
 VARIANT_NAMES = (
-    ("HAZE", "TUNNEL", "STRUM"),
+    ("BLOOM", "TUNNEL", "CONSTELLATION"),
     ("BLOCKS", "INTERRUPT", "CHOP"),
     ("UP", "DOWN", "RANDOM"),
     ("TAPE", "SWELL", "WARP"),
@@ -373,12 +406,17 @@ XY_SPECS = (
     ),
 )
 
+AMBIENT_XY_SPEC = (
+    ("EVOLUTION →", ("ambient_evolution", 0, 1, "lin")),
+    ("REGENERATE", ("ambient_regenerate", 0, 1, "lin")),
+)
+
 # Fader specs: (key, label, low, high, color, unit, curve)
 PERFORM_SLIDERS = (
-    ("delay", "MEMORY", 20, 1000, BLUE, "ms", "log"),
-    ("feedback", "FEEDBACK", 0, 0.97, ORANGE, "%", "lin"),
+    ("ambient_time", "TIME", 0, 1, BLUE, "%", "lin"),
     ("space", "SPACE", 0, 1, PURPLE, "%", "lin"),
-    ("mix", "EFFECT FOCUS", 0, 1, GREEN, "%", "lin"),
+    ("tone", "TONE", 50, 120, GREEN, "midi", "lin"),
+    ("mix", "MIX", 0, 1, TEAL, "%", "lin"),
 )
 EDIT_SLIDERS = (
     ("grain", "GRAIN", 40, 1000, TEAL, "ms", "log"),
@@ -390,6 +428,125 @@ EDIT_SLIDERS = (
     ("texture", "TEXTURE", 0, 1, ORANGE, "%", "lin"),
     ("density", "DENSITY", 0, 1, PURPLE, "%", "lin"),
 )
+
+# Every canonical processor gets an editor made from the controls that shape
+# its actual signal/event path.  The underlying state keys remain shared for
+# preset compatibility, while labels describe what the control means in this
+# processor.  Unsupported/no-op parameters are deliberately omitted.
+EDIT_SLIDERS_BY_EFFECT = {
+    (0, 0): (  # MOSAIC
+        ("grain", "FRAGMENT", 40, 900, TEAL, "ms", "log"),
+        ("bpm", "TEMPO", 40, 200, GOLD, "bpm", "lin"),
+        ("pitch", "PITCH", -24, 24, BLUE, "st", "lin"),
+        ("density", "OVERLAP", 0, 1, PURPLE, "%", "lin"),
+        ("feedback", "REPEATS", 0, 0.97, ORANGE, "%", "lin"),
+        ("onset", "TRIGGER", 0, 1, RED, "%", "lin"),
+        ("space", "SPACE", 0, 1, PURPLE, "%", "lin"),
+        ("tone", "TONE", 50, 120, GREEN, "midi", "lin"),
+    ),
+    (0, 1): (  # SEQ
+        ("grain", "STEP LENGTH", 40, 900, TEAL, "ms", "log"),
+        ("bpm", "TEMPO", 40, 200, GOLD, "bpm", "lin"),
+        ("pitch", "TRANSPOSE", -24, 24, BLUE, "st", "lin"),
+        ("density", "STEP ACTIVITY", 0, 1, PURPLE, "%", "lin"),
+        ("feedback", "REPEATS", 0, 0.97, ORANGE, "%", "lin"),
+        ("onset", "TRIGGER", 0, 1, RED, "%", "lin"),
+        ("space", "SPACE", 0, 1, PURPLE, "%", "lin"),
+        ("tone", "TONE", 50, 120, GREEN, "midi", "lin"),
+    ),
+    (0, 2): (  # GLIDE
+        ("grain", "WINDOW", 40, 900, TEAL, "ms", "log"),
+        ("bpm", "TEMPO", 40, 200, GOLD, "bpm", "lin"),
+        ("pitch", "BASE PITCH", -24, 24, BLUE, "st", "lin"),
+        ("density", "MOTION", 0, 1, PURPLE, "%", "lin"),
+        ("feedback", "TRAILS", 0, 0.97, ORANGE, "%", "lin"),
+        ("onset", "TRIGGER", 0, 1, RED, "%", "lin"),
+        ("space", "SPACE", 0, 1, PURPLE, "%", "lin"),
+        ("tone", "TONE", 50, 120, GREEN, "midi", "lin"),
+    ),
+    (1, 0): (  # BLOOM
+        ("ambient_time", "MEMORY", 0, 1, BLUE, "%", "lin"),
+        ("ambient_evolution", "EVOLUTION", 0, 1, TEAL, "%", "lin"),
+        ("ambient_regenerate", "REGENERATE", 0, 1, ORANGE, "%", "lin"),
+        ("onset", "CAPTURE SENS", 0, 1, RED, "%", "lin"),
+        ("space", "BLOOM SPACE", 0, 1, PURPLE, "%", "lin"),
+        ("tone", "BRIGHTNESS", 50, 120, GREEN, "midi", "lin"),
+        ("mix", "WET MIX", 0, 1, TEAL, "%", "lin"),
+    ),
+    (1, 1): (  # TUNNEL
+        ("ambient_time", "CYCLE DEPTH", 0, 1, BLUE, "%", "lin"),
+        ("ambient_evolution", "DRIFT", 0, 1, TEAL, "%", "lin"),
+        ("ambient_regenerate", "SUSTAIN", 0, 1, ORANGE, "%", "lin"),
+        ("onset", "CAPTURE SENS", 0, 1, RED, "%", "lin"),
+        ("space", "CHAMBER", 0, 1, PURPLE, "%", "lin"),
+        ("tone", "FILTER", 50, 120, GREEN, "midi", "lin"),
+        ("mix", "WET MIX", 0, 1, TEAL, "%", "lin"),
+    ),
+    (1, 2): (  # CONSTELLATION
+        ("ambient_time", "MEMORY RANGE", 0, 1, BLUE, "%", "lin"),
+        ("ambient_evolution", "MOVEMENT", 0, 1, TEAL, "%", "lin"),
+        ("ambient_regenerate", "TAIL", 0, 1, ORANGE, "%", "lin"),
+        ("onset", "ATTACK SENS", 0, 1, RED, "%", "lin"),
+        ("space", "FIELD SIZE", 0, 1, PURPLE, "%", "lin"),
+        ("tone", "TONE", 50, 120, GREEN, "midi", "lin"),
+        ("mix", "WET MIX", 0, 1, TEAL, "%", "lin"),
+    ),
+    (2, 0): (  # BLOCKS
+        ("grain", "BLOCK SIZE", 30, 350, TEAL, "ms", "log"),
+        ("bpm", "TEMPO", 40, 200, GOLD, "bpm", "lin"),
+        ("density", "ACTIVITY", 0, 1, PURPLE, "%", "lin"),
+        ("onset", "TRIGGER SENS", 0, 1, RED, "%", "lin"),
+        ("feedback", "REPEATS", 0, 0.97, ORANGE, "%", "lin"),
+        ("texture", "BLOCK SHAPE", 0, 1, ORANGE, "%", "lin"),
+        ("tone", "TONE", 50, 120, GREEN, "midi", "lin"),
+        ("space", "SPACE", 0, 1, PURPLE, "%", "lin"),
+    ),
+    (2, 1): (  # INTERRUPT
+        ("grain", "STUTTER SIZE", 30, 350, TEAL, "ms", "log"),
+        ("bpm", "TEMPO", 40, 200, GOLD, "bpm", "lin"),
+        ("density", "PROBABILITY", 0, 1, PURPLE, "%", "lin"),
+        ("onset", "TRIGGER SENS", 0, 1, RED, "%", "lin"),
+        ("feedback", "BURST LENGTH", 0, 0.97, ORANGE, "%", "lin"),
+        ("texture", "VARIATION", 0, 1, ORANGE, "%", "lin"),
+        ("tone", "TONE", 50, 120, GREEN, "midi", "lin"),
+        ("space", "SPACE", 0, 1, PURPLE, "%", "lin"),
+    ),
+    (2, 2): (  # ARP
+        ("grain", "NOTE LENGTH", 40, 350, TEAL, "ms", "log"),
+        ("bpm", "TEMPO", 40, 200, GOLD, "bpm", "lin"),
+        ("pitch", "ROOT PITCH", -24, 24, BLUE, "st", "lin"),
+        ("pitchmix", "PITCH VOICE", 0, 1, BLUE, "%", "lin"),
+        ("density", "ACTIVITY", 0, 1, PURPLE, "%", "lin"),
+        ("feedback", "REPEATS", 0, 0.97, ORANGE, "%", "lin"),
+        ("tone", "TONE", 50, 120, GREEN, "midi", "lin"),
+        ("space", "SPACE", 0, 1, PURPLE, "%", "lin"),
+    ),
+    (3, 0): (  # PATTERN
+        ("bpm", "TEMPO", 40, 200, GOLD, "bpm", "lin"),
+        ("feedback", "FEEDBACK", 0, 0.97, ORANGE, "%", "lin"),
+        ("tone", "FILTER", 50, 120, GREEN, "midi", "lin"),
+        ("grain", "EVENT SIZE", 40, 1000, TEAL, "ms", "log"),
+        ("density", "EVENT RATE", 0, 1, PURPLE, "%", "lin"),
+        ("onset", "TRIGGER SENS", 0, 1, RED, "%", "lin"),
+        ("space", "SPACE", 0, 1, PURPLE, "%", "lin"),
+        ("mix", "WET MIX", 0, 1, TEAL, "%", "lin"),
+    ),
+    (3, 1): (  # WARP
+        ("bpm", "WARP RATE", 40, 200, GOLD, "bpm", "lin"),
+        ("feedback", "REGEN", 0, 0.97, ORANGE, "%", "lin"),
+        ("tone", "FILTER", 50, 120, GREEN, "midi", "lin"),
+        ("grain", "PHRASE SIZE", 40, 1000, TEAL, "ms", "log"),
+        ("delay", "EVENT AGE", 20, 1800, BLUE, "ms", "log"),
+        ("texture", "BEND SHAPE", 0, 1, ORANGE, "%", "lin"),
+        ("space", "SPACE", 0, 1, PURPLE, "%", "lin"),
+        ("mix", "WET MIX", 0, 1, TEAL, "%", "lin"),
+    ),
+}
+
+
+def edit_sliders_for_effect(identity):
+    """Return the truthful continuous editor for a canonical effect."""
+    return EDIT_SLIDERS_BY_EFFECT.get(identity, EDIT_SLIDERS)
 
 LEVEL_SLIDERS = (
     ("input_gain", "INPUT GAIN", 0, 8, TEAL, "x", "lin"),
@@ -414,7 +571,8 @@ LAYER_SOURCES = ("INPUT", "FX RETURN", "FINAL BUS", "LAYER A")
 EVENT_DIRECTIONS = ("FORWARD", "REVERSE", "ALTERNATE", "RANDOM")
 # Sound params remembered per engine (Phase 16 per-effect memory).
 PARAM_KEYS = ("grain", "delay", "bpm", "pitch", "pitchmix", "texture",
-              "density", "onset", "tone", "feedback", "space", "mix")
+              "density", "onset", "tone", "feedback", "space", "mix",
+              "ambient_time", "ambient_evolution", "ambient_regenerate")
 
 
 DEFAULTS = {
@@ -428,6 +586,9 @@ DEFAULTS = {
     "grain": 220.0, "delay": 480.0, "bpm": 100.0, "pitch": 0.0, "pitchmix": 0.0,
     "texture": 0.55, "density": 0.5, "onset": 0.5, "tone": 110.0,
     "feedback": 0.45, "space": 0.3, "mix": 0.82,
+    "ambient_capture": 0.82, "ambient_time": 0.1875,
+    "ambient_evolution": 0.5, "ambient_regenerate": 0.45,
+    "ambient_seed": 1701.0,
     "loop_record": 0.0, "loop_play": 0.0, "loop_reverse": 0.0, "loop_route": 0.0,
     "loop_halfspeed": 0.0, "loop_ms": 1000.0, "loop_phase": 0.0,
     "loop_quantize": 0.0, "loop_bars": 0.0, "loop_armed": 0.0,
@@ -472,6 +633,17 @@ def _interp(stops, t):
 
 
 class PocketcosmUI:
+    @property
+    def page(self):
+        """Legacy five-page adapter retained for compatibility tests only."""
+        return getattr(self, "_page", 0)
+
+    @page.setter
+    def page(self, value):
+        self._page = int(value)
+        if hasattr(self, "router"):
+            self._legacy_page_override = True
+
     def __init__(self) -> None:
         pygame.init()
         pygame.event.set_allowed([
@@ -491,12 +663,29 @@ class PocketcosmUI:
         self._lens: dict = {}
 
         self.state = dict(DEFAULTS)
+        self._legacy_page_override = False
         self.page = 0
+        self.router = RouteStack("play")
+        self._legacy_page_override = False
+        self.sound_browser_preset_bank = 0
         self.loop_view = 0
+        self.loop_layer = "a"
         self.bank = 1
         self.bank_effect = [0, 0, 0, 0]
         self.effect_variation = [[0 for _ in effects] for effects in BANK_EFFECTS]
         self.preset_bank = 0
+        self.reference_mode = False
+        self.reference_return_slot = int(self.state["preset_slot"])
+        self.reference_review_index = 0
+        self.reference_criterion_index = 0
+        self.reference_reset_confirm_until = 0.0
+        self.reference_review_message = ""
+        self.listening_session_id = os.environ.get(
+            "POCKETCOSM_LISTENING_SESSION", ""
+        ).strip()[:64]
+        self.listening_store = ListeningReviewStore(
+            os.environ.get("POCKETCOSM_LISTENING_REVIEWS", DEFAULT_LISTENING_REVIEW_PATH)
+        )
         self.edit_view = 0
         self.sub = [0, 0, 0, 0, 0, 0]  # remembered variant per engine
         self.subdiv = 1  # tempo subdivision index
@@ -722,6 +911,11 @@ class PocketcosmUI:
             else:
                 self.autosave.mark_dirty(time.monotonic())
 
+    def action_value(self, key, value):
+        self.send(f"action {key} {float(value):.6g}")
+        if hasattr(self, "autosave"):
+            self.autosave.mark_dirty(time.monotonic())
+
     def mark_motion_dirty(self):
         if hasattr(self, "autosave"):
             self.autosave.mark_dirty(time.monotonic())
@@ -782,7 +976,10 @@ class PocketcosmUI:
                     self.motion.reset_smoothing()
                     self.autosave.mark_dirty(time.monotonic())
                 else:
-                    self.set_value(target, mapped)
+                    if target.startswith("ambient_") and target != "ambient_capture":
+                        self.set_performance_value(target, mapped)
+                    else:
+                        self.set_value(target, mapped)
             elif output_type == "action":
                 self.action(target)
             elif output_type == "ui_action":
@@ -947,6 +1144,40 @@ class PocketcosmUI:
     def toggle(self, key):
         self.set_value(key, 0 if self.state.get(key, 0) >= 0.5 else 1)
 
+    def toggle_ambient_capture(self):
+        enabled = self.state.get("ambient_capture", 0.82) >= 0.01
+        self.set_performance_value("ambient_capture", 0.0 if enabled else 1.0)
+
+    def toggle_wet_only(self):
+        wet_only = (self.state.get("source_monitor", 1) < 0.5
+                    and self.state.get("loop_monitor", 1) < 0.5)
+        value = 1.0 if wet_only else 0.0
+        self.set_value("source_monitor", value)
+        self.set_value("loop_monitor", value)
+
+    def performance_xy_spec(self):
+        mode = int(self.state["mode"]) % len(XY_SPECS)
+        variant = round(self.state.get("variant", 0))
+        if mode == 0 or (mode == 5 and variant == 0) or (mode == 4 and variant == 2):
+            return AMBIENT_XY_SPEC
+        return XY_SPECS[mode]
+
+    def set_performance_value(self, key, value):
+        """Send semantic ambient controls and mirror them to legacy processors."""
+        value = float(value)
+        amount = max(0.0, min(1.0, value))
+        if key == "ambient_time":
+            self.set_value("grain", 40.0 + amount * 960.0)
+            self.set_value("delay", 20.0 + amount * 1780.0)
+        elif key == "ambient_evolution":
+            self.set_value("density", amount)
+            self.set_value("texture", 0.12 + amount * 0.83)
+        elif key == "ambient_regenerate":
+            self.set_value("feedback", min(0.97, amount))
+        # Send the semantic value last: the legacy compatibility adapter also
+        # watches grain/density/feedback, and must not cap the ambient control.
+        self.set_value(key, value)
+
     def cycle_event_direction(self):
         direction = (round(self.state.get("event_direction", 0)) + 1) % len(EVENT_DIRECTIONS)
         self.set_value("event_direction", direction)
@@ -964,9 +1195,59 @@ class PocketcosmUI:
 
     def save_motion_preset(self):
         try:
-            self.motion_store.save_slot(int(self.state["preset_slot"]), self.motion)
+            self.motion_store.save_slot(
+                int(self.state["preset_slot"]), self.motion, self.session_snapshot()
+            )
         except OSError:
             self.flash("motion_error")
+
+    def recall_reference(self, slot):
+        slot = int(slot)
+        if not 0 <= slot < REFERENCE_PRESET_COUNT:
+            return False
+        self.reference_review_index = slot
+        self.set_value("preset_slot", slot)
+        self.set_value("ambient_seed", REFERENCE_SEEDS[slot])
+        self.action_value("reference_recall", slot)
+        self.flash("reference_recall")
+        return True
+
+    def enter_reference_mode(self):
+        self.reference_return_slot = int(self.state["preset_slot"])
+        self.reference_mode = True
+        self.reference_review_index = 0
+        self.reference_criterion_index = 0
+        self.router.push("reference")
+        self.recall_reference(0)
+
+    def return_from_reference(self):
+        slot = int(self.reference_return_slot) % len(PRESET_NAMES)
+        self.set_value("preset_slot", slot)
+        self.recall_layer_preset(slot)
+        self.action("preset_recall")
+        self.flash("preset_recall")
+        self.pending_motion_recall = (slot, time.monotonic() + 0.12)
+        self.reference_mode = False
+
+    def current_reference_review(self):
+        return REFERENCE_REVIEWS[self.reference_review_index % len(REFERENCE_REVIEWS)]
+
+    def set_reference_review_result(self, result):
+        review = self.current_reference_review()
+        prompts = review["prompts"]
+        self.reference_criterion_index %= len(prompts)
+        criterion = prompts[self.reference_criterion_index][0]
+        try:
+            self.listening_store.set_result(
+                review["slug"], criterion, result, self.listening_session_id
+            )
+            self.reference_review_message = "LISTENING RESULT SAVED"
+        except OSError:
+            self.reference_review_message = "COULD NOT SAVE LISTENING RESULT"
+            return False
+        if self.reference_criterion_index < len(prompts) - 1:
+            self.reference_criterion_index += 1
+        return True
 
     def save_layer_preset(self):
         try:
@@ -1196,6 +1477,11 @@ class PocketcosmUI:
     def recall_motion_preset(self, slot):
         replacement = MotionEngine()
         self.motion_store.load_slot(slot, replacement)
+        for key, value in self.motion_store.load_ambient_slot(slot).items():
+            if key in ("ambient_time", "ambient_evolution", "ambient_regenerate"):
+                self.set_performance_value(key, value)
+            else:
+                self.set_value(key, value)
         self.motion = replacement
         self.motion_sent = {}
         self.motion_discrete = None
@@ -1208,14 +1494,13 @@ class PocketcosmUI:
         self.flash(f"scene_{name.lower()}")
 
     def apply_xy_amounts(self, xa, ya):
-        mode = int(self.state["mode"]) % len(XY_SPECS)
-        xs, ys = XY_SPECS[mode]
+        xs, ys = self.performance_xy_spec()
         for axis, amount in ((xs, xa), (ys, ya)):
             for key, low, high, curve in axis[1:]:
                 value = self.denormalized(low, high, amount, curve)
                 if key in ("bpm", "pitch", "tone"):
                     value = round(value)
-                self.set_value(key, value)
+                self.set_performance_value(key, value)
 
     def update_motion(self, now):
         if self.pending_motion_recall is not None:
@@ -1251,12 +1536,13 @@ class PocketcosmUI:
             self.motion_discrete = signature
 
         mode = int(self.state["mode"]) % len(XY_SPECS)
+        xy_spec = self.performance_xy_spec()
         effective = self.motion.tick(
             now,
             self.motion_base,
             self.motion_base.get("bpm", self.state["bpm"]),
             max(self.state.get("inmeter_l", -100), self.state.get("inmeter_r", -100)),
-            XY_SPECS[mode],
+            xy_spec,
         )
         for key, value in effective.items():
             previous = self.motion_sent.get(key)
@@ -1600,6 +1886,828 @@ class PocketcosmUI:
             pygame.draw.circle(self.screen, col, (px - int(15 * 0.1), py - int(15 * 0.15)), int(15 * t))
         pygame.draw.circle(self.screen, (255, 255, 255), (px, py), 15, 2)
 
+    # ============ UI V2 SHELL / COMPONENTS ==================================
+    @staticmethod
+    def control_rect(control):
+        return pygame.Rect(*control.bounds)
+
+    def sound_labels(self):
+        identity = self.active_effect()
+        mode = int(self.state["mode"]) % len(ENGINE_NAMES)
+        if identity is None:
+            legacy = legacy_effect_for_engine(mode, self.state["variant"])
+            return ("LEGACY", legacy[0] if legacy else ENGINE_FULL[mode], "COMPATIBILITY")
+        bank, effect = identity
+        variation = self.active_variation(identity)
+        variation_name = VARIATION_NAMES_BY_BANK[bank][effect][variation]
+        return BANK_NAMES[bank], BANK_EFFECTS[bank][effect][0], variation_name
+
+    def cycle_canonical_sound(self, direction):
+        sounds = [
+            (bank, effect)
+            for bank, effects in enumerate(BANK_EFFECTS)
+            for effect in range(len(effects))
+        ]
+        identity = self.active_effect()
+        current = identity if identity in sounds else (self.bank, self.bank_effect[self.bank])
+        index = sounds.index(current)
+        bank, effect = sounds[(index + (1 if direction >= 0 else -1)) % len(sounds)]
+        self.select_effect(bank, effect)
+
+    def panel_control(self, control, *, active=False, color=TEAL,
+                      label=None, sublabel=None, dead=False):
+        """Draw one quiet v2 component using its exact TouchControl bounds."""
+        rect = self.control_rect(control)
+        role = control.role
+        if role == "destructive":
+            base, border = (99, 39, 31), RED
+            foreground = (255, 225, 216)
+        elif role == "action":
+            base = shade(color, -0.48 if active else -0.67)
+            border = color if active else shade(color, -0.30)
+            foreground = (255, 250, 239) if active else shade(color, 0.42)
+        elif role == "navigation":
+            base = (53, 52, 47) if active else (224, 211, 177)
+            border = color if active else (151, 133, 94)
+            foreground = (255, 249, 231) if active else INK
+        else:  # selection and informational cards
+            base = shade(color, -0.57) if active else (232, 221, 190)
+            border = color if active else (171, 151, 108)
+            foreground = (255, 250, 239) if active else INK
+        if dead:
+            base, border, foreground = (204, 195, 171), (170, 157, 124), MUTED
+        pygame.draw.rect(self.screen, (46, 42, 34), rect.move(0, 2), border_radius=8)
+        pygame.draw.rect(self.screen, base, rect, border_radius=8)
+        pygame.draw.rect(self.screen, border, rect, 2, border_radius=8)
+        if active and role in ("navigation", "selection"):
+            pygame.draw.rect(self.screen, color, (rect.x, rect.y, 7, rect.height),
+                             border_radius=7)
+        text_label = control.label if label is None else label
+        text_sub = control.sublabel if sublabel is None else sublabel
+        if text_sub:
+            self.text(text_label, (rect.x + 18, rect.centery - 8), "bold", 15,
+                      foreground, "midleft")
+            self.text(text_sub, (rect.x + 18, rect.centery + 12), "body", 11,
+                      foreground, "midleft")
+        else:
+            self.text(text_label, rect.center, "bold", 15, foreground, "center")
+
+    def header_v2(self, title=None):
+        self.screen.blit(self.vgrad(WIDTH, 56, [(0.0, HEADER_TOP), (1.0, HEADER_BOT)]), (0, 0))
+        pygame.draw.line(self.screen, BAR_BORDER, (0, 55), (WIDTH, 55), 2)
+        route = self.router.current
+        if title is not None:
+            self.text(title, (320, 28), "display", 18, INK, "center")
+            return
+        menu = shell_controls()[0]
+        self.panel_control(menu, color=TEAL, label="MENU")
+        bank, effect, variation = self.sound_labels()
+        self.text(f"{bank} / {effect}", (68, 18), "display", 14,
+                  BANK_COLORS[self.bank], "midleft")
+        project_name = "SESSION"
+        if self.current_project_id is not None:
+            project_name = next(
+                (project["name"] for project in self.projects
+                 if project["id"] == self.current_project_id),
+                "SESSION",
+            )
+        self.text(f"{variation}  ·  {project_name}"[:40], (68, 39), "body", 11,
+                  SECONDARY, "midleft")
+        self.led(f"{round(self.state['bpm'])} BPM", (405, 18), 11, "midright")
+        self.meter(pygame.Rect(432, 12, 72, 9), self.state["inmeter"],
+                   (124, 192, 120), (79, 135, 72))
+        self.meter(pygame.Rect(432, 32, 72, 9), self.state["outmeter"],
+                   (82, 192, 180), (39, 137, 127))
+        self.text("IN", (426, 16), "bold", 9, SECONDARY, "midright")
+        self.text("OUT", (426, 36), "bold", 9, SECONDARY, "midright")
+        recording = self.state.get("output_recording", 0) >= 0.5
+        clip = self.state.get("clip", 0) >= 0.5
+        held = self.state.get("freeze", 0) >= 0.5
+        capture_locked = self.state.get("ambient_capture", 0.82) < 0.01
+        if recording:
+            status, status_color = "REC " + self.output_record_time(), RED
+        elif clip:
+            status, status_color = "CLIP", RED
+        elif held:
+            status, status_color = "HOLD", TEAL
+        elif capture_locked:
+            status, status_color = "LOCKED", ORANGE
+        else:
+            status, status_color = "READY", GREEN
+        pygame.draw.rect(self.screen, shade(status_color, -0.62), (520, 11, 104, 34),
+                         border_radius=7)
+        pygame.draw.rect(self.screen, status_color, (520, 11, 104, 34), 2,
+                         border_radius=7)
+        self.text(status, (572, 28), "bold", 12, shade(status_color, 0.48), "center")
+
+    def footer_v2(self):
+        y = HEIGHT - 56
+        self.screen.blit(self.vgrad(WIDTH, 56, [(0.0, HEADER_BOT), (1.0, HEADER_TOP)]), (0, y))
+        pygame.draw.line(self.screen, BAR_BORDER, (0, y), (WIDTH, y), 2)
+        active = self.router.root
+        for control in shell_controls()[1:]:
+            selected = control.payload == active
+            if selected:
+                pygame.draw.rect(self.screen, TEAL,
+                                 (control.left + 18, y + 3, control.width - 36, 4),
+                                 border_radius=2)
+            self.text(control.label, (control.left + control.width // 2, y + 30),
+                      "display", 16, INK if selected else MUTED, "center")
+
+    def play_page_v2(self):
+        controls = {control.key: control for control in play_controls()}
+        bank, effect, variation = self.sound_labels()
+        sound = controls["sound"]
+        color = BANK_COLORS[self.bank]
+        self.panel_control(controls["sound_previous"], color=color, label="<")
+        self.panel_control(sound, active=True, color=color,
+                           label=f"{bank}  /  {effect}  /  {variation}",
+                           sublabel="TAP TO EDIT, RECALL A PRESET, OR CHOOSE AN EFFECT")
+        self.panel_control(controls["sound_next"], color=color, label=">")
+        mode = int(self.state["mode"]) % len(ENGINE_NAMES)
+        identity = self.active_effect()
+        pad_color = BANK_COLORS[self.bank] if identity is not None else ENGINE_COLOR[mode]
+        xs, ys = self.performance_xy_spec()
+        xprimary, yprimary = xs[1], ys[1]
+        fx = self.normalized(xprimary[1], xprimary[2], self.state[xprimary[0]], xprimary[3])
+        fy = self.normalized(yprimary[1], yprimary[2], self.state[yprimary[0]], yprimary[3])
+        self.scope(self.control_rect(controls["xy"]), pad_color, fx, fy, xs[0], ys[0])
+        for index, spec in enumerate(PERFORM_SLIDERS):
+            self.fader(self.control_rect(controls[f"macro_{index}"]), spec[4],
+                       self.state[spec[0]], spec[2], spec[3], spec[1], spec[5], spec[6])
+        capture = self.state.get("ambient_capture", 0.82) >= 0.01
+        wet_only = (self.state.get("source_monitor", 1) < 0.5
+                    and self.state.get("loop_monitor", 1) < 0.5)
+        action_state = (
+            (self.state["freeze"] >= 0.5, TEAL, "SUSTAINING" if self.state["freeze"] >= 0.5 else "MOMENTARY"),
+            (capture, RED, "LISTENING" if capture else "MEMORY LOCKED"),
+            (wet_only, BLUE, "AMBIENT BUS"),
+            (self.is_flash("ambient_panic"), RED, "CLEAR REGEN"),
+        )
+        for index, (active, action_color, sublabel) in enumerate(action_state):
+            control = controls[f"play_action_{index}"]
+            self.panel_control(control, active=active, color=action_color,
+                               sublabel=sublabel)
+
+    def loop_page_v2(self):
+        layer = 1 if self.loop_layer == "b" else 0
+        controls = {control.key: control for control in loop_controls(layer)}
+        colors = (TEAL, ORANGE)
+        for index, key in enumerate(("loop_layer_a", "loop_layer_b")):
+            self.panel_control(controls[key], active=layer == index, color=colors[index])
+        keys = self.loop_keys(layer)
+        rec = self.state[keys["record"]] >= 0.5
+        armed = self.state[keys["armed"]] >= 0.5
+        playing = self.state[keys["play"]] >= 0.5 and not rec
+        progress = self.control_rect(controls["loop_progress"])
+        pygame.draw.rect(self.screen, (194, 181, 148), progress, border_radius=6)
+        fraction = self.loop_phase(keys)
+        if fraction > 0:
+            fill = progress.copy()
+            fill.width = max(4, round(progress.width * fraction))
+            pygame.draw.rect(self.screen, RED if rec else GREEN, fill, border_radius=6)
+        self.panel_control(
+            controls["loop_record"], active=rec or armed, color=RED,
+            label="STOP" if rec else ("ARMED" if armed else "RECORD"),
+            sublabel="MAX 60 SECONDS",
+        )
+        self.panel_control(controls["loop_play"], active=playing, color=GREEN)
+        self.panel_control(
+            controls["loop_overdub"], active=self.state[keys["overdub"]] >= 0.5,
+            color=ORANGE,
+        )
+        quick = (
+            (self.state[keys["undo"]] >= 0.5, BLUE, "UNDO"),
+            (self.state[keys["reverse"]] >= 0.5, PURPLE, "REVERSE"),
+            (self.state[keys["route"]] >= 0.5, TEAL,
+             "POST FX" if self.state[keys["route"]] >= 0.5 else "PRE FX"),
+            (self.state[keys["halfspeed"]] >= 0.5, BLUE, "1/2 SPEED"),
+            (False, GOLD, "MORE"),
+        )
+        for index, (active, color, label) in enumerate(quick):
+            self.panel_control(controls[f"loop_quick_{index}"], active=active,
+                               color=color, label=label)
+        seconds = self.state[keys["ms"]] / 1000.0
+        route = "POST FX" if self.state[keys["route"]] >= 0.5 else "PRE FX"
+        speed = "HALF SPEED" if self.state[keys["halfspeed"]] >= 0.5 else "NORMAL SPEED"
+        self.panel_control(
+            controls["loop_status"], color=colors[layer],
+            label=f"LAYER {'B' if layer else 'A'}  ·  {seconds:04.1f} SEC",
+            sublabel=f"{route}  ·  {speed}  ·  TAP MORE FOR LENGTH, SOURCE, FADE, AND CLEAR",
+        )
+
+    def loop_tools_page_v2(self):
+        layer = 1 if self.loop_layer == "b" else 0
+        self.header_v2(f"LAYER {'B' if layer else 'A'} TOOLS")
+        keys = self.loop_keys(layer)
+        controls = {control.key: control for control in loop_tool_controls()}
+        self.panel_control(controls["browser_back"], color=BLUE)
+        self.panel_control(controls["browser_done"], active=True, color=TEAL)
+        qidx = min(range(len(LOOP_QUANTIZE)),
+                   key=lambda i: abs(LOOP_QUANTIZE[i][1] - self.state[keys["quantize"]]))
+        bidx = min(range(len(LOOP_BARS)),
+                   key=lambda i: abs(LOOP_BARS[i][1] - self.state[keys["bars"]]))
+        self.panel_control(controls["loop_tool_quantize"], active=qidx > 0, color=TEAL,
+                           label=LOOP_QUANTIZE[qidx][0], sublabel="START / STOP QUANTIZE")
+        self.panel_control(controls["loop_tool_bars"], active=bidx > 0, color=PURPLE,
+                           label=LOOP_BARS[bidx][0], sublabel="AUTOMATIC RECORD LENGTH")
+        if layer == 1:
+            source = round(self.state["layer2_source"]) % len(LAYER_SOURCES)
+            self.panel_control(controls["loop_tool_source"], active=True, color=PURPLE,
+                               label=LAYER_SOURCES[source], sublabel="LAYER B RECORD SOURCE")
+        else:
+            self.panel_control(controls["loop_tool_source"], color=PURPLE,
+                               label="INPUT / FX ROUTE", sublabel="USE PRE / POST FX ON LOOP SCREEN")
+        self.panel_control(controls["loop_tool_fade"], color=ORANGE,
+                           active=self.is_flash("fade"))
+        self.panel_control(controls["loop_tool_clear"], color=RED)
+        if self.clear_progress > 0:
+            rect = self.control_rect(controls["loop_tool_clear"])
+            bar = pygame.Rect(rect.x + 12, rect.bottom - 10,
+                              round((rect.width - 24) * self.clear_progress), 5)
+            pygame.draw.rect(self.screen, RED, bar, border_radius=2)
+        recording = self.state.get("output_recording", 0) >= 0.5
+        self.panel_control(controls["loop_tool_output"], active=recording, color=RED,
+                           label="STOP OUTPUT" if recording else "RECORD OUTPUT",
+                           sublabel=self.output_record_time() if recording else "FINAL 24-BIT STEREO WAV")
+
+    def mix_page_v2(self):
+        controls = {control.key: control for control in mix_controls()}
+        wet_only = self.state["source_monitor"] < 0.5 and self.state["loop_monitor"] < 0.5
+        summaries = {
+            "mix_source": (
+                self.state["source_monitor"] >= 0.5, TEAL,
+                f"{'MONITORING' if self.state['source_monitor'] >= 0.5 else 'MUTED'}  ·  INPUT {self.state['input_gain']:.2f}x",
+            ),
+            "mix_fx": (self.state["mix"] > 0.001, PURPLE,
+                       f"MIX {round(self.state['mix'] * 100)}%  ·  {'WET ONLY' if wet_only else 'DRY + WET'}"),
+            "mix_layer_a": (self.state["loop_mute"] < 0.5, TEAL,
+                            f"{self.state['loop_gain']:.2f}x  ·  PAN {self.state['loop_pan']:+.2f}  ·  {'MUTED' if self.state['loop_mute'] >= 0.5 else 'OPEN'}"),
+            "mix_layer_b": (self.state["layer2_mute"] < 0.5, ORANGE,
+                            f"{self.state['layer2_gain']:.2f}x  ·  PAN {self.state['layer2_pan']:+.2f}  ·  {'MUTED' if self.state['layer2_mute'] >= 0.5 else 'OPEN'}"),
+            "mix_master": (self.state["master_volume"] > 0.001, GREEN,
+                           f"TRIM {self.state['output_gain']:.2f}x  ·  VOLUME {self.state['master_volume']:.2f}x  ·  {'BYPASS' if self.state['bypass'] >= 0.5 else 'PROCESSED'}"),
+        }
+        for key, (active, color, sublabel) in summaries.items():
+            self.panel_control(controls[key], active=active, color=color, sublabel=sublabel)
+        quick = (
+            (self.state["source_monitor"] < 0.5, RED, "MUTED" if self.state["source_monitor"] < 0.5 else "INPUT"),
+            (wet_only, BLUE, "WET"),
+            (self.state["loop_mute"] >= 0.5, RED, "MUTE A"),
+            (self.state["layer2_mute"] >= 0.5, RED, "MUTE B"),
+            (self.state["master_volume"] <= 0.001, RED, "MUTE"),
+        )
+        for index, (active, color, label) in enumerate(quick):
+            self.panel_control(controls[f"mix_quick_{index}"], active=active,
+                               color=color, label=label)
+
+    def mix_detail_page_v2(self):
+        route = self.router.current
+        titles = {
+            "source_detail": "DRY INPUT",
+            "fx_detail": "FX RETURN",
+            "layer_a_detail": "LAYER A MIX",
+            "layer_b_detail": "LAYER B MIX",
+            "master_detail": "MASTER OUTPUT",
+        }
+        self.header_v2(titles[route])
+        controls = {control.key: control for control in mix_detail_controls(route)}
+        self.panel_control(controls["browser_back"], color=BLUE)
+        self.panel_control(controls["browser_done"], active=True, color=TEAL)
+
+        fader_specs = {
+            "source_input_gain": LEVEL_SLIDERS[0],
+            "fx_mix": PERFORM_SLIDERS[3],
+            "fx_space": PERFORM_SLIDERS[1],
+            "layer_a_gain": ("loop_gain", "LAYER A GAIN", 0, 2, TEAL, "x", "lin"),
+            "layer_a_pan": ("loop_pan", "LAYER A PAN", -1, 1, TEAL, "", "lin"),
+            "layer_b_gain": ("layer2_gain", "LAYER B GAIN", 0, 2, ORANGE, "x", "lin"),
+            "layer_b_pan": ("layer2_pan", "LAYER B PAN", -1, 1, ORANGE, "", "lin"),
+            "master_trim": LEVEL_SLIDERS[1],
+            "master_volume": LEVEL_SLIDERS[2],
+        }
+        for key, spec in fader_specs.items():
+            if key in controls:
+                self.fader(self.control_rect(controls[key]), spec[4], self.state[spec[0]],
+                           spec[2], spec[3], spec[1], spec[5], spec[6])
+
+        action_states = {
+            "source_monitor": (self.state["source_monitor"] < 0.5, RED,
+                               "MUTED" if self.state["source_monitor"] < 0.5 else "MONITORING"),
+            "source_demo": (self.state["demo"] >= 0.5, GREEN, "INTERNAL TEST SOURCE"),
+            "source_meter_reset": (False, BLUE, "CLEAR INPUT / OUTPUT PEAK MEMORY"),
+            "fx_wet_only": (self.state["source_monitor"] < 0.5 and self.state["loop_monitor"] < 0.5,
+                            BLUE, "MUTE DRY INPUT AND DIRECT LOOPS"),
+            "fx_bypass": (self.state["bypass"] >= 0.5, GOLD, "BUFFERED TAIL"),
+            "layer_a_mute": (self.state["loop_mute"] >= 0.5, RED, "LAYER A"),
+            "layer_a_monitor": (self.state["loop_monitor"] < 0.5, RED,
+                                "MUTED" if self.state["loop_monitor"] < 0.5 else "MONITORING"),
+            "layer_a_resample": (self.pending_layer_print is not None, PURPLE, "A THROUGH FX → B"),
+            "layer_b_mute": (self.state["layer2_mute"] >= 0.5, RED, "LAYER B"),
+            "layer_b_source": (True, PURPLE,
+                               LAYER_SOURCES[round(self.state["layer2_source"]) % len(LAYER_SOURCES)]),
+            "layer_b_bounce": (self.pending_layer_print is not None, RED, "A + B → B"),
+            "master_record": (self.state.get("output_recording", 0) >= 0.5, RED,
+                              self.output_record_time() if self.state.get("output_recording", 0) >= 0.5 else "FINAL 24-BIT STEREO WAV"),
+            "master_bypass": (self.state["bypass"] >= 0.5, GOLD, "BUFFERED TAIL"),
+            "master_mute": (self.state["master_volume"] <= 0.001, RED,
+                            "UNMUTE" if self.state["master_volume"] <= 0.001 else "OUTPUT ACTIVE"),
+        }
+        for key, (active, color, sublabel) in action_states.items():
+            if key in controls:
+                label = controls[key].label
+                if key == "master_record" and active:
+                    label = "STOP RECORDING"
+                self.panel_control(controls[key], active=active, color=color,
+                                   label=label, sublabel=sublabel)
+
+    def motion_page_v2(self):
+        view = MOTION_ROUTES.index(self.router.current)
+        controls = {control.key: control for control in motion_controls(view)}
+        tab_colors = (TEAL, PURPLE, ORANGE)
+        for index in range(3):
+            self.panel_control(controls[f"motion_tab_{index}"],
+                               active=index == view,
+                               color=tab_colors[index])
+
+        if view == 0:
+            for index, route in enumerate(self.motion.routes):
+                source = ROUTE_SOURCES[route["source"]]
+                target = ROUTE_TARGETS[route["target"]]
+                enabled = route["source"] != 0 and abs(route["depth"]) >= 0.005
+                self.panel_control(controls[f"motion_source_{index}"], active=enabled,
+                                   color=TEAL, label=source,
+                                   sublabel=f"ROUTE {index + 1} SOURCE")
+                self.panel_control(controls[f"motion_target_{index}"], active=enabled,
+                                   color=PURPLE, label=target,
+                                   sublabel="DESTINATION")
+                rect = self.control_rect(controls[f"motion_depth_{index}"])
+                self.fader(rect, ORANGE, route["depth"], -1, 1,
+                           "DEPTH", "", "lin")
+            clocks = (
+                (f"LFO 1  ·  {LFO_DIVISIONS[self.motion.lfo_divisions[0]][0]}", "SINE"),
+                (f"LFO 2  ·  {LFO_DIVISIONS[self.motion.lfo_divisions[1]][0]}", "TRIANGLE"),
+                (f"RANDOM  ·  {RANDOM_DIVISIONS[self.motion.random_division][0]}", "SAMPLE + HOLD"),
+            )
+            for index, (label, sublabel) in enumerate(clocks):
+                self.panel_control(controls[f"motion_clock_{index}"], color=GOLD,
+                                   label=label, sublabel=sublabel)
+
+        elif view == 1:
+            pad = self.control_rect(controls["gesture_pad"])
+            pygame.draw.rect(self.screen, (24, 39, 29), pad, border_radius=9)
+            for fraction in (0.25, 0.5, 0.75):
+                x = pad.x + round(pad.width * fraction)
+                y = pad.y + round(pad.height * fraction)
+                pygame.draw.line(self.screen, (54, 82, 59), (x, pad.y), (x, pad.bottom), 1)
+                pygame.draw.line(self.screen, (54, 82, 59), (pad.x, y), (pad.right, y), 1)
+            pygame.draw.rect(self.screen, (22, 20, 15), pad, 2, border_radius=9)
+            self.text("ACTIVITY", (pad.x + 10, pad.y + 9), "bold", 11, PHOSPHOR)
+            self.text("SHAPE →", (pad.x + 10, pad.bottom - 9), "bold", 11,
+                      PHOSPHOR, "bottomleft")
+            points = self.motion.gesture
+            if len(points) >= 2:
+                path = [
+                    (pad.x + round(point[1] * pad.width),
+                     pad.bottom - round(point[2] * pad.height))
+                    for point in points
+                ]
+                pygame.draw.lines(self.screen, PURPLE, False, path, 3)
+            current = self.motion.gesture_value(time.monotonic())
+            if current is not None:
+                position = (pad.x + round(current[0] * pad.width),
+                            pad.bottom - round(current[1] * pad.height))
+                pygame.draw.circle(self.screen, (255, 255, 255), position, 10, 2)
+                pygame.draw.circle(self.screen, TEAL, position, 6)
+            armed = self.motion.gesture_armed or self.motion.gesture_recording
+            gesture_actions = (
+                (RED, armed, "RECORDING" if self.motion.gesture_recording else
+                 ("DRAW NOW" if self.motion.gesture_armed else "ARM RECORD")),
+                (GREEN, self.motion.gesture_playing,
+                 "PAUSE" if self.motion.gesture_playing else "PLAY"),
+                (RED, False, "CLEAR"),
+                (BLUE, False, "RESTART"),
+            )
+            for index, (color, active, label) in enumerate(gesture_actions):
+                self.panel_control(controls[f"gesture_action_{index}"],
+                                   active=active, color=color, label=label)
+            status = (f"{self.motion.gesture_duration:04.1f} SEC  ·  {len(points)} POINTS  ·  "
+                      f"{'LOOPING' if self.motion.gesture_playing else 'STOPPED'}")
+            self.panel_control(controls["gesture_status"], color=PURPLE,
+                               label=status, sublabel="DRAW ON THE PAD AFTER ARMING")
+
+        else:
+            has_a = self.motion.scenes["A"] is not None
+            has_b = self.motion.scenes["B"] is not None
+            self.panel_control(controls["scene_capture_a"], active=has_a, color=TEAL,
+                               sublabel="FULL EFFECT STATE")
+            self.panel_control(controls["scene_capture_b"], active=has_b, color=ORANGE,
+                               sublabel="FULL EFFECT STATE")
+            self.panel_control(controls["scene_endpoint_a"],
+                               active=self.motion.morph <= 0.001, color=TEAL)
+            self.panel_control(controls["scene_endpoint_b"],
+                               active=self.motion.morph >= 0.999, color=ORANGE)
+            self.fader(self.control_rect(controls["scene_morph"]), PURPLE,
+                       self.motion.morph, 0, 1, "SCENE MORPH", "%", "lin")
+            expression = EXPRESSION_TARGETS[self.motion.expression_target]
+            self.panel_control(controls["scene_expression"],
+                               active=self.motion.expression_target > 0, color=BLUE,
+                               label=f"EXPRESSION  ·  {expression}",
+                               sublabel=f"CC11  {round(self.motion.expression_value * 100)}%")
+            self.panel_control(controls["scene_clear"], color=RED,
+                               sublabel="KEEP ROUTES + GESTURE")
+            ready = has_a and has_b
+            self.panel_control(controls["scene_status"], active=ready, color=GREEN,
+                               label="MORPH READY" if ready else "CAPTURE A AND B",
+                               sublabel="ALGORITHM SWITCHES AT CENTER" if ready else "")
+
+    def midi_page_v2(self):
+        self.header_v2("MIDI SETUP")
+        controls = {control.key: control for control in midi_controls()}
+        self.panel_control(controls["midi_back"], color=BLUE)
+        page_size = 4
+        page_count = max(1, math.ceil(len(MIDI_DESTINATIONS) / page_size))
+        self.midi_page_index %= page_count
+        start = self.midi_page_index * page_size
+        visible = MIDI_DESTINATIONS[start:start + page_size]
+        type_colors = {"continuous": TEAL, "toggle": ORANGE,
+                       "action": RED, "ui_action": PURPLE}
+        for offset, destination in enumerate(visible):
+            index = start + offset
+            key, label, target_type, _low, _high = destination
+            mapping = self.midi.mapping_for(key)
+            selected = index == self.midi_target_index
+            if mapping:
+                source = (f"CC {mapping['number']}" if mapping["event_type"] == "cc"
+                          else f"NOTE {mapping['number']}")
+                channel = "OMNI" if mapping["channel"] == 0 else f"CH {mapping['channel']}"
+                detail = f"{source}  ·  {channel}  ·  {mapping['mode'].upper()}"
+            else:
+                detail = f"{target_type.upper()}  ·  SELECT THEN TAP LEARN"
+            self.panel_control(controls[f"midi_row_{offset}"], active=selected,
+                               color=type_colors[target_type], label=label,
+                               sublabel=detail)
+        self.panel_control(
+            controls["midi_page"], color=GOLD,
+            label=f"TARGET PAGE {self.midi_page_index + 1} / {page_count}",
+            sublabel=self.midi_message[:52],
+        )
+        target = self.selected_midi_target()
+        mapping = self.midi.mapping_for(target)
+        conflict = any(target in targets for targets in self.midi.conflicts().values())
+        labels = (
+            ("LISTENING" if self.midi.armed_target == target else "LEARN", RED,
+             self.midi.armed_target == target),
+            ("MODE", BLUE, False),
+            ("RANGE", TEAL, False),
+            ("INVERT", ORANGE, bool(mapping and mapping["invert"])),
+            ("RESOLVE" if conflict else "CLEAR", PURPLE, conflict),
+        )
+        for index, (label, color, active) in enumerate(labels):
+            self.panel_control(controls[f"midi_action_{index}"], active=active,
+                               color=color, label=label)
+
+    def audio_setup_page_v2(self):
+        self.header_v2("AUDIO & SYSTEM")
+        controls = {control.key: control for control in audio_setup_controls()}
+        self.panel_control(controls["audio_back"], color=BLUE)
+        meter_control = controls["audio_meters"]
+        rect = self.control_rect(meter_control)
+        self.panel_control(meter_control, color=TEAL, label="",
+                           sublabel="TAP TO RESET PEAK HOLD")
+        self.text("IN", (rect.x + 18, rect.y + 19), "bold", 11, SECONDARY, "midleft")
+        self.meter(pygame.Rect(rect.x + 48, rect.y + 12, 220, 10),
+                   max(self.state["inmeter_l"], self.state["inmeter_r"]), TEAL, shade(TEAL, -0.2))
+        self.led(f"PK {self.peak_hold['in']:05.1f}", (rect.x + 290, rect.y + 17), 10, "midright")
+        self.text("OUT", (rect.x + 326, rect.y + 19), "bold", 11, SECONDARY, "midleft")
+        self.meter(pygame.Rect(rect.x + 366, rect.y + 12, 150, 10),
+                   max(self.state["outmeter_l"], self.state["outmeter_r"]), GREEN, shade(GREEN, -0.2))
+        self.led(f"PK {self.peak_hold['out']:05.1f}", (rect.right - 12, rect.y + 17), 10, "midright")
+        for control_key, spec in zip(
+                ("audio_input", "audio_output", "audio_volume"), LEVEL_SLIDERS):
+            self.fader(self.control_rect(controls[control_key]), spec[4],
+                       self.state[spec[0]], spec[2], spec[3], spec[1], spec[5], spec[6])
+        source_muted = self.state["source_monitor"] < 0.5
+        loop_muted = self.state["loop_monitor"] < 0.5
+        actions = (
+            (True, RED if source_muted else GREEN,
+             "MUTED" if source_muted else "MONITORING"),
+            (True, RED if loop_muted else GREEN,
+             "MUTED" if loop_muted else "MONITORING"),
+            (self.state["bypass"] >= 0.5, GOLD, "BUFFERED TAIL"),
+            (True, RED if self.state["master_volume"] <= 0.001 else GREEN,
+             "UNMUTE" if self.state["master_volume"] <= 0.001 else "OUTPUT ACTIVE"),
+        )
+        for index, (active, color, sublabel) in enumerate(actions):
+            self.panel_control(controls[f"audio_action_{index}"], active=active,
+                               color=color, sublabel=sublabel)
+
+    def projects_page_v2(self):
+        self.header_v2("PROJECTS")
+        controls = {control.key: control for control in project_controls()}
+        self.panel_control(controls["projects_back"], color=BLUE)
+        page_count = max(1, math.ceil(len(self.projects) / 4))
+        self.project_page_index %= page_count
+        visible = self.projects[self.project_page_index * 4:self.project_page_index * 4 + 4]
+        selected = self.selected_project()
+        for index in range(4):
+            control = controls[f"project_row_{index}"]
+            if index >= len(visible):
+                self.panel_control(control, dead=True, label="EMPTY",
+                                   sublabel="NO PROJECT IN THIS SLOT")
+                continue
+            project = visible[index]
+            active = project["id"] == self.current_project_id
+            chosen = selected is not None and project["id"] == selected["id"]
+            sublabel = ("ACTIVE  ·  " if active else "") + project.get("updated", "")[:16]
+            self.panel_control(control, active=chosen, color=TEAL,
+                               label=project["name"], sublabel=sublabel)
+        self.panel_control(controls["project_page"], color=BLUE,
+                           label=f"PAGE {self.project_page_index + 1} / {page_count}",
+                           sublabel=f"{len(self.projects)} PROJECTS  ·  TAP FOR NEXT PAGE")
+        self.panel_control(controls["project_actions"], active=True, color=PURPLE,
+                           sublabel=self.project_message or "NEW, LOAD, SAVE, RENAME, ARCHIVE, OR DELETE")
+
+    def project_actions_page_v2(self):
+        self.header_v2("PROJECT ACTIONS")
+        controls = project_action_controls()
+        confirm = time.monotonic() < self.project_delete_confirm_until
+        for control in controls:
+            if control.key == "browser_back":
+                self.panel_control(control, color=BLUE)
+            elif control.key == "browser_done":
+                self.panel_control(control, active=True, color=TEAL)
+            elif control.key == "project_delete":
+                self.panel_control(control, active=confirm, color=RED,
+                                   label="CONFIRM DELETE" if confirm else "DELETE")
+            else:
+                self.panel_control(control, color=ORANGE if control.key == "project_save" else TEAL)
+
+    def project_name_page_v2(self):
+        title = "NEW PROJECT" if self.project_name_mode == "new" else "RENAME PROJECT"
+        self.header_v2(title)
+        self.panel_control(browser_header_controls()[0], color=BLUE)
+        self.project_keyboard_page()
+
+    def recordings_page_v2(self):
+        self.header_v2("RECORDINGS")
+        controls = {control.key: control for control in recording_controls()}
+        self.panel_control(controls["recordings_back"], color=BLUE)
+        page_count = max(1, math.ceil(len(self.recordings) / 4))
+        self.recording_page_index %= page_count
+        visible = self.recordings[self.recording_page_index * 4:self.recording_page_index * 4 + 4]
+        selected = self.selected_recording()
+        for index in range(4):
+            control = controls[f"recording_row_{index}"]
+            if index >= len(visible):
+                self.panel_control(control, dead=True, label="EMPTY",
+                                   sublabel="NO RECORDING IN THIS SLOT")
+                continue
+            recording = visible[index]
+            chosen = selected is not None and recording["path"] == selected["path"]
+            playing = self.preview_path == recording["path"]
+            detail = (f"{self.recording_duration(recording['duration'])}  ·  "
+                      f"{recording['bit_depth']}-BIT {recording['channels']}CH  ·  {recording['date']}")
+            self.panel_control(control, active=chosen or playing,
+                               color=ORANGE if playing else TEAL,
+                               label=recording["name"], sublabel=detail)
+        self.panel_control(controls["recording_page"], color=BLUE,
+                           label=f"PAGE {self.recording_page_index + 1} / {page_count}",
+                           sublabel=f"{len(self.recordings)} RECORDINGS  ·  TAP FOR NEXT PAGE")
+        previewing = self.state.get("previewing", 0.0) >= 0.5
+        confirm = time.monotonic() < self.recording_delete_confirm_until
+        labels = (
+            ("STOP" if previewing else "PREVIEW", GREEN, previewing),
+            ("RENAME", PURPLE, False),
+            ("CONFIRM" if confirm else "DELETE", RED, confirm),
+            ("REFRESH", BLUE, False),
+        )
+        for index, (label, color, active) in enumerate(labels):
+            self.panel_control(controls[f"recording_action_{index}"], active=active,
+                               color=color, label=label)
+
+    def recording_name_page_v2(self):
+        self.header_v2("RENAME RECORDING")
+        self.panel_control(browser_header_controls()[0], color=BLUE)
+        self.recording_keyboard_page()
+
+    def reference_page_v2(self):
+        self.header_v2("REFERENCE SOUNDS")
+        controls = {control.key: control for control in reference_controls()}
+        self.panel_control(controls["reference_back"], color=BLUE, label="BACK")
+        selected = self.reference_review_index % REFERENCE_PRESET_COUNT
+        for index in range(REFERENCE_PRESET_COUNT):
+            review = REFERENCE_REVIEWS[index]
+            summary = self.listening_store.summary(review["slug"])
+            if summary["approved"]:
+                detail = "HARDWARE APPROVED  ·  READ ONLY"
+            elif summary["all_pass"]:
+                detail = "ALL PASS  ·  HARDWARE REVIEW REQUIRED"
+            elif summary["revise"]:
+                detail = (f"{summary['passed']}/{summary['total']} PASS  ·  "
+                          f"{summary['revise']} NEEDS WORK")
+            else:
+                detail = f"{summary['passed']}/{summary['total']} CHECKS PASSED  ·  READ ONLY"
+            self.panel_control(controls[f"reference_{index}"], active=selected == index,
+                               color=GREEN, label=PRESET_NAMES[index],
+                               sublabel=detail)
+        review = REFERENCE_REVIEWS[selected]
+        summary = self.listening_store.summary(review["slug"])
+        self.panel_control(controls["reference_review"], color=ORANGE,
+                           label=f"REVIEW {review['name']}",
+                           sublabel=f"{summary['passed']}/{summary['total']} PASS  ·  ONE CHECK AT A TIME")
+        self.panel_control(controls["reference_current"], color=PURPLE,
+                           label=f"RETURN TO USER SLOT {self.reference_return_slot + 1}",
+                           sublabel="RESTORE THE PRE-AUDITION PRESET")
+
+    def reference_review_page_v2(self):
+        self.header_v2("LISTENING REVIEW")
+        controls = {control.key: control for control in reference_review_controls()}
+        review = self.current_reference_review()
+        prompts = review["prompts"]
+        self.reference_criterion_index %= len(prompts)
+        criterion, prompt = prompts[self.reference_criterion_index]
+        result = self.listening_store.result(review["slug"], criterion)
+        summary = self.listening_store.summary(review["slug"])
+
+        self.panel_control(controls["review_back"], color=BLUE)
+        self.panel_control(controls["review_previous"], color=BLUE,
+                           label="<", sublabel="PREVIOUS CHECK")
+        self.panel_control(controls["review_next"], color=BLUE,
+                           label=">", sublabel="NEXT CHECK")
+        self.text(review["name"], (320, 78), "display", 19, INK, "center")
+        self.text(f"SOURCE · {review['source']}", (320, 106), "body", 11,
+                  SECONDARY, "center")
+        self.text(f"ROLE · {review['role']}", (320, 126), "body", 11,
+                  SECONDARY, "center")
+        session_label = (f"HARDWARE SESSION · {self.listening_session_id}"
+                         if self.listening_session_id else
+                         "DEMO REVIEW · RESULTS CANNOT APPROVE")
+        self.text(session_label, (320, 144), "bold", 10,
+                  GREEN if self.listening_session_id else RED, "center")
+        self.led(f"CHECK {self.reference_criterion_index + 1}/{len(prompts)}",
+                 (320, 166), 12, "center")
+        self.text(criterion, (320, 196), "display", 20, INK, "center")
+        self.text(prompt, (320, 228), "bold", 13, SECONDARY, "center")
+        status = "PASS" if result == "pass" else "NEEDS WORK" if result == "revise" else "PENDING"
+        self.led(status, (320, 260), 14, "center")
+        summary_text = ("HARDWARE APPROVED" if summary["approved"] else
+                        "ALL PASS · HARDWARE SESSION REQUIRED" if summary["all_pass"] else
+                        f"{summary['passed']} PASS  ·  {summary['revise']} NEEDS WORK")
+        self.text(self.reference_review_message or summary_text, (320, 282),
+                  "body", 11, SECONDARY, "center")
+
+        self.panel_control(controls["review_revise"], active=result == "revise",
+                           color=RED, label="NEEDS WORK", sublabel="SAVE THIS DECISION")
+        self.panel_control(controls["review_pass"], active=result == "pass",
+                           color=GREEN, label="PASS", sublabel="SAVE THIS DECISION")
+        confirm = time.monotonic() < self.reference_reset_confirm_until
+        self.panel_control(controls["review_reset"], color=RED,
+                           label="CONFIRM RESET" if confirm else "RESET",
+                           sublabel="TAP TWICE" if not confirm else "CLEAR THIS REVIEW")
+        recording = self.state.get("output_recording", 0.0) >= 0.5
+        self.panel_control(controls["review_record"], active=recording, color=RED,
+                           label="STOP REC" if recording else "REC OUTPUT",
+                           sublabel=self.output_record_time() if recording else "SAVE LISTENING EVIDENCE")
+        self.panel_control(controls["review_done"], color=BLUE,
+                           sublabel="BACK TO REFERENCES")
+
+    def sound_home_page_v2(self):
+        self.header_v2("SOUNDS")
+        bank, effect, variation = self.sound_labels()
+        slot = int(self.state["preset_slot"]) + 1
+        colors = (TEAL, PURPLE, BANK_COLORS[self.bank], RED)
+        sublabels = (
+            f"{bank} / {effect} / {variation} · SLOT {slot}",
+            "RECALL COMPLETE SOUNDS · EACH HAS ITS OWN EFFECT AND SETTINGS",
+            "BANK → EFFECT → BEHAVIOR → EDIT",
+            "READ-ONLY LISTENING CANDIDATES",
+        )
+        for control, color, sublabel in zip(sound_home_controls()[2:], colors, sublabels):
+            self.panel_control(control, color=color, sublabel=sublabel)
+        self.panel_control(sound_home_controls()[0], color=BLUE)
+        self.panel_control(sound_home_controls()[1], active=True, color=TEAL)
+
+    def sound_browser_page_v2(self):
+        route = self.router.current
+        bank = self.bank
+        effect = self.bank_effect[bank]
+        variation = self.effect_variation[bank][effect]
+        effects = [entry[0] for entry in BANK_EFFECTS[bank]]
+        variations = VARIATION_NAMES_BY_BANK[bank][effect]
+        controls = sound_browser_controls(
+            route, BANK_NAMES, effects, variations, self.sound_browser_preset_bank,
+        )
+        headings = {
+            "sound_bank": "CHOOSE EFFECT · BANK",
+            "sound_effect": f"CHOOSE EFFECT · {BANK_NAMES[bank]}",
+            "sound_variation": f"CHOOSE BEHAVIOR · {effects[effect]}",
+            "sound_preset": f"PRESETS · CURRENT SLOT {int(self.state['preset_slot']) + 1}",
+        }
+        self.header_v2(headings[route])
+        for control in controls:
+            if control.key == "browser_back":
+                self.panel_control(control, color=BLUE)
+                continue
+            if control.key == "browser_done":
+                self.panel_control(control, active=True, color=TEAL)
+                continue
+            active = False
+            item_color = BANK_COLORS[bank]
+            sublabel = control.sublabel
+            if control.key.startswith("bank_"):
+                active = control.payload == bank
+                item_color = BANK_COLORS[control.payload]
+                sublabel = f"{len(BANK_EFFECTS[control.payload])} EFFECTS"
+            elif control.key.startswith("effect_"):
+                active = control.payload == effect
+                sublabel = "SELECT EFFECT"
+            elif control.key.startswith("variation_"):
+                active = control.payload == variation
+                sublabel = "SELECT PERFORMANCE BEHAVIOR"
+            elif control.key.startswith("preset_") and control.key not in (
+                    "preset_save", "preset_advanced", "preset_bank"):
+                slot = int(control.payload)
+                active = slot == int(self.state["preset_slot"])
+                sublabel = PRESET_NAMES[slot]
+            elif control.key == "preset_bank":
+                active = True
+                item_color = PURPLE
+                labels = self.sound_labels()
+                sublabel = (f"TAP FOR OTHER SLOTS · CURRENT: "
+                            f"{labels[0]} / {labels[1]} / {labels[2]}")
+            elif control.key == "preset_save":
+                active = self.state["persistence_busy"] >= 0.5
+                item_color = ORANGE
+                sublabel = f"OVERWRITE CURRENT SLOT {int(self.state['preset_slot']) + 1}"
+            elif control.key == "preset_advanced":
+                item_color = BLUE
+                sublabel = (f"EDIT EFFECT AND PARAMETERS FOR SLOT "
+                            f"{int(self.state['preset_slot']) + 1}")
+            self.panel_control(control, active=active, color=item_color,
+                               sublabel=sublabel)
+
+    def advanced_sound_page_v2(self):
+        labels = self.sound_labels()
+        self.header_v2(f"EDIT · {labels[1]} / {labels[2]}")
+        specs = edit_sliders_for_effect(self.active_effect())
+        controls = {
+            control.key: control for control in advanced_sound_controls(len(specs))
+        }
+        self.panel_control(controls["browser_back"], color=BLUE)
+        self.panel_control(controls["browser_done"], active=True, color=TEAL)
+        for index, spec in enumerate(specs):
+            self.fader(self.control_rect(controls[f"advanced_{index}"]), spec[4],
+                       self.state[spec[0]], spec[2], spec[3], spec[1], spec[5], spec[6])
+        self.panel_control(controls["advanced_demo"], active=self.state["demo"] >= 0.5,
+                           color=GREEN)
+        self.panel_control(controls["advanced_sync"], active=True, color=GOLD,
+                           label=SUBDIVISIONS[self.subdiv][0], sublabel="SYNC")
+        self.panel_control(controls["advanced_verb"], active=True, color=PURPLE,
+                           label=REVERB_STYLES[self.revstyle][0], sublabel="REVERB")
+        self.panel_control(controls["advanced_clock"],
+                           active=self.state["midiclock"] >= 0.5, color=BLUE)
+        self.panel_control(controls["advanced_save"], color=ORANGE,
+                           sublabel=f"SLOT {int(self.state['preset_slot']) + 1}")
+
+    def menu_page_v2(self):
+        self.header_v2("MENU")
+        for control in menu_controls():
+            self.panel_control(control, color=RED if control.role == "destructive" else TEAL)
+
+    def library_page_v2(self):
+        self.header_v2("LIBRARY")
+        for control in library_controls():
+            self.panel_control(control, color=PURPLE)
+
+    def detail_back_header_v2(self, title):
+        self.header_v2(title)
+        self.panel_control(browser_header_controls()[0], color=BLUE)
+
+    def help_page_v2(self):
+        self.detail_back_header_v2("HELP")
+        lines = (
+            ("PLAY", "Shape the live ambient processor and choose sounds."),
+            ("LOOP", "Record and transform two independent phrase layers."),
+            ("MOTION", "Build routes, gestures, and morphing scenes."),
+            ("MIX", "Control input, loops, monitoring, and final output."),
+            ("HOLD", "Sustain the current memory. PANIC clears regeneration."),
+        )
+        for index, (label, detail) in enumerate(lines):
+            y = 92 + index * 62
+            self.text(label, (24, y), "display", 17, TEAL, "midleft")
+            self.text(detail, (150, y), "body", 14, INK, "midleft")
+
+    def exit_page_v2(self):
+        self.header_v2("EXIT POCKETCOSM?")
+        self.text("Audio tails and recording files will be closed safely.",
+                  (320, 160), "body", 17, INK, "center")
+        self.text("Choose CANCEL to return without interrupting sound.",
+                  (320, 200), "body", 14, SECONDARY, "center")
+        controls = exit_controls()
+        self.panel_control(controls[0], color=BLUE)
+        self.panel_control(controls[1], color=RED)
+
     # ============ HEADER / FOOTER ============================================
     def header(self):
         pygame.draw.rect(self.screen, HEADER_TOP, (0, 0, WIDTH, 56))
@@ -1759,6 +2867,7 @@ class PocketcosmUI:
         L["subdiv"] = pygame.Rect(196, 381, 104, 36)
         L["revstyle"] = pygame.Rect(308, 381, 104, 36)
         L["clk"] = pygame.Rect(420, 381, 100, 36)
+        L["reference"] = pygame.Rect(530, 381, 92, 36)
         return L
 
     def project_layout(self):
@@ -1772,16 +2881,16 @@ class PocketcosmUI:
         return L
 
     def project_keyboard_layout(self):
-        L = {"field": pygame.Rect(18, 66, 604, 42)}
+        L = {"field": pygame.Rect(18, 62, 604, 52)}
         key_width = (604 - 8 * 9) // 10
         L["keys"] = [
-            pygame.Rect(18 + col * (key_width + 8), 121 + row * 58, key_width, 48)
+            pygame.Rect(18 + col * (key_width + 8), 121 + row * 58, key_width, 52)
             for row in range(3) for col in range(10)
         ]
-        L["space"] = pygame.Rect(18, 302, 284, 52)
-        L["back"] = pygame.Rect(314, 302, 92, 52)
-        L["cancel"] = pygame.Rect(418, 302, 92, 52)
-        L["ok"] = pygame.Rect(522, 302, 100, 52)
+        L["space"] = pygame.Rect(18, 302, 284, 60)
+        L["back"] = pygame.Rect(314, 302, 92, 60)
+        L["cancel"] = pygame.Rect(418, 302, 92, 60)
+        L["ok"] = pygame.Rect(522, 302, 100, 60)
         return L
 
     def levels_layout(self):
@@ -1866,7 +2975,7 @@ class PocketcosmUI:
                 pygame.draw.circle(self.screen, color if i == step else (173, 158, 122),
                                    (x, indicator_y), 3 if i == step else 2)
         # XY pad
-        xs, ys = XY_SPECS[mode]
+        xs, ys = self.performance_xy_spec()
         xprimary, yprimary = xs[1], ys[1]
         fx = self.normalized(xprimary[1], xprimary[2],
                              self.state[xprimary[0]], xprimary[3])
@@ -1876,17 +2985,22 @@ class PocketcosmUI:
         for r, (k, label, lo, hi, c, unit, curve) in zip(L["faders"], PERFORM_SLIDERS):
             self.fader(r, c, self.state[k], lo, hi, label, unit, curve)
         # actions
-        rec = self.state["loop_record"] >= 0.5
-        armed = self.state["loop_armed"] >= 0.5
         self.lamp(L["actions"][0], TEAL, "on" if self.state["freeze"] >= 0.5 else "off", "HOLD", 16, radius=7)
-        self.lamp(L["actions"][1], RED, "on" if (rec or armed or self.is_flash("capture")) else "off", "CAPTURE", 16, radius=7)
-        direction = round(self.state.get("event_direction", 0)) % len(EVENT_DIRECTIONS)
-        self.lamp(L["actions"][2], BLUE, "on" if direction else "off",
-                  EVENT_DIRECTIONS[direction], 11, radius=7, sublabel="EVENT DIRECTION")
-        self.lamp(L["actions"][3], GOLD, "on" if self.state["bypass"] >= 0.5 else "off", "BYPASS", 16, radius=7)
+        capture = self.state.get("ambient_capture", 0.82) >= 0.01
+        self.lamp(L["actions"][1], RED, "on" if capture else "off", "CAPTURE", 15,
+                  radius=7, sublabel="LISTENING" if capture else "MEMORY LOCKED")
+        wet_only = (self.state.get("source_monitor", 1) < 0.5
+                    and self.state.get("loop_monitor", 1) < 0.5)
+        self.lamp(L["actions"][2], BLUE, "on" if wet_only else "off", "WET ONLY", 13,
+                  radius=7, sublabel="AMBIENT BUS")
+        self.lamp(L["actions"][3], ORANGE,
+                  "on" if self.is_flash("ambient_panic") else "off", "PANIC", 15,
+                  radius=7, sublabel="CLEAR REGEN")
 
-    def loop_keys(self):
-        if self.loop_view == 1:
+    def loop_keys(self, layer=None):
+        if layer is None:
+            layer = 1 if self.loop_view == 1 else 0
+        if layer == 1:
             return {
                 "name": "LAYER B", "stem": "layer2", "record": "layer2_record",
                 "play": "layer2_play", "reverse": "layer2_reverse",
@@ -1987,14 +3101,14 @@ class PocketcosmUI:
 
     def recording_keyboard_page(self):
         L = self.project_keyboard_layout()
-        self.text("RENAME RECORDING", (18, 60), "bold", 11, MUTED)
+        self.text("RECORDING NAME", (18, 60), "bold", 11, MUTED)
         self.led((self.recording_name_text or "_")[-38:], L["field"].center, 15, "center")
         characters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ1234"
         for rect, character in zip(L["keys"], characters):
             self.lamp(rect, TEAL if character.isalpha() else BLUE, "off", character,
                       15, radius=6)
         self.lamp(L["space"], PURPLE, "off", "HYPHEN", 13, radius=7)
-        self.lamp(L["back"], ORANGE, "off", "⌫", 20, radius=7)
+        self.lamp(L["back"], ORANGE, "off", "DEL", 14, radius=7)
         self.lamp(L["cancel"], RED, "off", "CANCEL", 12, radius=7)
         self.lamp(L["ok"], GREEN, "on", "OK", 15, radius=7)
 
@@ -2095,26 +3209,41 @@ class PocketcosmUI:
             return
         bank = self.preset_bank
         slot = int(self.state["preset_slot"])
-        self.text(f"#{slot + 1}  {PRESET_NAMES[slot % len(PRESET_NAMES)]}",
+        prefix = "REF" if self.reference_mode else f"#{slot + 1}"
+        self.text(f"{prefix}  {PRESET_NAMES[slot % len(PRESET_NAMES)]}",
                   (622, 64), "mono", 11, PURPLE, "midright")
         for i, r in enumerate(L["presets"]):
             if i == 0:
-                self.lamp(r, PURPLE, "off", "A/B", 15, sublabel="9-16" if bank else "1-8")
+                if self.reference_mode:
+                    self.lamp(r, PURPLE, "on", "REF", 13, sublabel="1-4")
+                else:
+                    self.lamp(r, PURPLE, "off", "A/B", 15, sublabel="9-16" if bank else "1-8")
             elif 1 <= i <= 8:
                 s = bank * 8 + (i - 1)
-                self.lamp(r, GREEN, "on" if slot == s else "off", str(s + 1), 15)
+                if self.reference_mode:
+                    self.lamp(r, GREEN, "on" if slot == i - 1 else
+                              ("off" if i <= REFERENCE_PRESET_COUNT else "dead"), str(i), 15)
+                else:
+                    self.lamp(r, GREEN, "on" if slot == s else "off", str(s + 1), 15)
             elif i == 9:
-                self.lamp(r, GREEN, "on" if self.is_flash("preset_recall") else "off", "LOAD", 15)
+                flash = "reference_recall" if self.reference_mode else "preset_recall"
+                self.lamp(r, GREEN, "on" if self.is_flash(flash) else "off",
+                          "AUDITION" if self.reference_mode else "LOAD", 12 if self.reference_mode else 15)
             else:
                 busy = self.state["persistence_busy"] >= 0.5
-                self.lamp(r, ORANGE, "on" if (busy or self.is_flash("preset_save")) else "off",
-                          "WRITING" if busy else "SAVE", 12 if busy else 15)
+                if self.reference_mode:
+                    self.lamp(r, ORANGE, "dead", "LOCKED", 12, sublabel="READ ONLY")
+                else:
+                    self.lamp(r, ORANGE, "on" if (busy or self.is_flash("preset_save")) else "off",
+                              "WRITING" if busy else "SAVE", 12 if busy else 15)
         for r, (k, label, lo, hi, c, unit, curve) in zip(L["params"], EDIT_SLIDERS):
             self.fader(r, c, self.state[k], lo, hi, label, unit, curve)
         self.lamp(L["demo"], GREEN, "on" if self.state["demo"] >= 0.5 else "off", "DEMO INPUT", 14, radius=8)
         self.lamp(L["subdiv"], GOLD, "on", SUBDIVISIONS[self.subdiv][0], 15, radius=8, sublabel="SYNC")
         self.lamp(L["revstyle"], PURPLE, "on", REVERB_STYLES[self.revstyle][0], 14, radius=8, sublabel="VERB")
         self.lamp(L["clk"], BLUE, "on" if self.state["midiclock"] >= 0.5 else "off", "MIDI CLK", 13, radius=8)
+        self.lamp(L["reference"], RED, "on" if self.reference_mode else "off",
+                  "REFERENCE", 10, radius=8, sublabel="READ ONLY")
 
     def project_page(self):
         L = self.project_layout()
@@ -2160,15 +3289,14 @@ class PocketcosmUI:
 
     def project_keyboard_page(self):
         L = self.project_keyboard_layout()
-        self.text("NEW PROJECT NAME" if self.project_name_mode == "new" else "RENAME PROJECT",
-                  (18, 60), "bold", 11, MUTED)
+        self.text("PROJECT NAME", (18, 60), "bold", 11, MUTED)
         self.led((self.project_name_text or "_")[-38:], L["field"].center, 15, "center")
         characters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ1234"
         for rect, character in zip(L["keys"], characters):
             self.lamp(rect, TEAL if character.isalpha() else BLUE, "off", character,
                       15, radius=6)
         self.lamp(L["space"], PURPLE, "off", "SPACE", 14, radius=7)
-        self.lamp(L["back"], ORANGE, "off", "⌫", 20, radius=7)
+        self.lamp(L["back"], ORANGE, "off", "DEL", 14, radius=7)
         self.lamp(L["cancel"], RED, "off", "CANCEL", 12, radius=7)
         self.lamp(L["ok"], GREEN, "on", "OK", 15, radius=7)
 
@@ -2206,7 +3334,8 @@ class PocketcosmUI:
                   radius=7, sublabel="MUTED" if source_muted else "MONITOR")
         self.lamp(L["loop"], RED, "on" if loop_muted else "off", "DIRECT LOOP", 11,
                   radius=7, sublabel="MUTED" if loop_muted else "MONITOR")
-        self.lamp(L["unity"], BLUE, "off", "UNITY", 14, radius=7)
+        self.lamp(L["unity"], GOLD, "on" if self.state["bypass"] >= 0.5 else "off",
+                  "BYPASS", 14, radius=7, sublabel="BUFFERED TAIL")
         muted = self.state["master_volume"] <= 0.001
         self.lamp(L["mute"], RED, "on" if muted else "off",
                   "UNMUTE" if muted else "MASTER MUTE", 13, radius=7)
@@ -2353,18 +3482,73 @@ class PocketcosmUI:
 
     def draw(self):
         self.screen.blit(self.faceplate, (0, 0))
-        self.header()
-        if self.page == 0:
-            self.perform_page()
-        elif self.page == 1:
-            self.loop_page()
-        elif self.page == 2:
-            self.edit_page()
-        elif self.page == 3:
-            self.mod_page()
-        else:
-            self.levels_page()
-        self.footer()
+        route = self.router.current
+        # Compatibility harnesses and older integrations still assign ``page``
+        # directly.  Honour that explicit legacy state until they migrate.
+        if self._legacy_page_override:
+            self.header()
+            if self.page == 0:
+                self.perform_page()
+            elif self.page == 1:
+                self.loop_page()
+            elif self.page == 2:
+                self.edit_page()
+            elif self.page == 3:
+                self.mod_page()
+            else:
+                self.levels_page()
+            self.footer()
+            self.screen.blit(self.overlay, (0, 0))
+            pygame.display.flip()
+            return
+        if route in ROOT_ROUTES or route in MOTION_ROUTES[1:]:
+            self.header_v2()
+            if route == "play":
+                self.play_page_v2()
+            elif route == "loop":
+                self.loop_page_v2()
+            elif route in MOTION_ROUTES:
+                self.motion_page_v2()
+            else:
+                self.mix_page_v2()
+            self.footer_v2()
+        elif route == "sound_home":
+            self.sound_home_page_v2()
+        elif route in SOUND_ROUTES[1:]:
+            self.sound_browser_page_v2()
+        elif route == "advanced_sound":
+            self.advanced_sound_page_v2()
+        elif route == "loop_tools":
+            self.loop_tools_page_v2()
+        elif route in ("source_detail", "fx_detail", "layer_a_detail",
+                       "layer_b_detail", "master_detail"):
+            self.mix_detail_page_v2()
+        elif route == "menu":
+            self.menu_page_v2()
+        elif route == "library":
+            self.library_page_v2()
+        elif route == "projects":
+            self.projects_page_v2()
+        elif route == "project_actions":
+            self.project_actions_page_v2()
+        elif route == "project_name":
+            self.project_name_page_v2()
+        elif route == "recordings":
+            self.recordings_page_v2()
+        elif route == "recording_name":
+            self.recording_name_page_v2()
+        elif route == "reference":
+            self.reference_page_v2()
+        elif route == "reference_review":
+            self.reference_review_page_v2()
+        elif route == "midi_setup":
+            self.midi_page_v2()
+        elif route == "audio_setup":
+            self.audio_setup_page_v2()
+        elif route == "help":
+            self.help_page_v2()
+        elif route == "exit_confirm":
+            self.exit_page_v2()
         self.screen.blit(self.overlay, (0, 0))
         pygame.display.flip()
 
@@ -2375,7 +3559,10 @@ class PocketcosmUI:
         value = self.denormalized(lo, hi, amount, curve)
         if k in ("bpm", "pitch", "tone"):
             value = round(value)
-        self.set_value(k, value)
+        if k.startswith("ambient_"):
+            self.set_performance_value(k, value)
+        else:
+            self.set_value(k, value)
 
     def update_xy(self, pos):
         L = self.perform_layout()
@@ -2386,6 +3573,725 @@ class PocketcosmUI:
         if motion is not None and motion.gesture_recording:
             motion.append_gesture(time.monotonic(), xa, ya)
         PocketcosmUI.apply_xy_amounts(self, xa, ya)
+
+    def update_xy_v2(self, pad, pos):
+        xa = max(0.0, min(1.0, (pos[0] - pad.x) / pad.width))
+        ya = max(0.0, min(1.0, 1 - (pos[1] - pad.y) / pad.height))
+        if self.motion.gesture_recording:
+            self.motion.append_gesture(time.monotonic(), xa, ya)
+        self.apply_xy_amounts(xa, ya)
+
+    def set_root_route(self, route):
+        self.router.replace_root(route)
+        self._page = {"play": 0, "loop": 1, "motion": 3, "mix": 4}[route]
+        self._legacy_page_override = False
+
+    def name_keyboard_pointer_v2(self, pos, recording=False):
+        """Handle the shared naming keyboard without falling through to legacy pages."""
+        if browser_header_controls()[0].contains(pos):
+            if recording:
+                self.recording_name_mode = False
+            else:
+                self.project_name_mode = None
+            self.router.back()
+            return True
+
+        layout = self.project_keyboard_layout()
+        characters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ1234"
+        text_attr = "recording_name_text" if recording else "project_name_text"
+        limit = 64 if recording else 48
+        value = getattr(self, text_attr)
+        for rect, character in zip(layout["keys"], characters):
+            if rect.collidepoint(pos):
+                if len(value) < limit:
+                    setattr(self, text_attr, value + character)
+                return True
+        if layout["space"].collidepoint(pos):
+            separator = "-" if recording else " "
+            if value and len(value) < limit and not value.endswith(separator):
+                setattr(self, text_attr, value + separator)
+            return True
+        if layout["back"].collidepoint(pos):
+            setattr(self, text_attr, value[:-1])
+            return True
+        if layout["cancel"].collidepoint(pos):
+            if recording:
+                self.recording_name_mode = False
+            else:
+                self.project_name_mode = None
+            self.router.back()
+            return True
+        if layout["ok"].collidepoint(pos):
+            if recording:
+                self.finish_recording_name()
+            else:
+                self.finish_project_name()
+            self.router.back()
+            return True
+        return False
+
+    def pointer_down_v2(self, pos):
+        """Handle the new shell and migrated routes; return True when consumed."""
+        route = self.router.current
+        now = time.monotonic()
+
+        if route in ROOT_ROUTES or route in MOTION_ROUTES[1:]:
+            shell = controls_at(shell_controls(), pos)
+            if shell is not None:
+                if shell.key == "menu":
+                    self.router.push("menu")
+                elif shell.payload in ROOT_ROUTES:
+                    self.set_root_route(shell.payload)
+                return True
+
+        if route == "play":
+            control = controls_at(play_controls(), pos)
+            if control is None:
+                return False
+            if control.key == "sound_previous":
+                self.cycle_canonical_sound(-1)
+            elif control.key == "sound_next":
+                self.cycle_canonical_sound(1)
+            elif control.key == "sound":
+                self.router.push("sound_home")
+            elif control.key == "xy":
+                pad = self.control_rect(control)
+                if self.motion.gesture_armed:
+                    xa = max(0.0, min(1.0, (pos[0] - pad.x) / pad.width))
+                    ya = max(0.0, min(1.0, 1 - (pos[1] - pad.y) / pad.height))
+                    self.motion.start_gesture(now, xa, ya)
+                self.drag = ("xy_v2", pad, None)
+                self.update_xy_v2(pad, pos)
+            elif control.key.startswith("macro_"):
+                spec = PERFORM_SLIDERS[int(control.payload)]
+                rect = self.control_rect(control)
+                self.drag = ("fader", rect, spec)
+                self._fader_value(rect, spec, pos[0])
+            elif control.key == "play_action_0":
+                self.toggle("freeze")
+            elif control.key == "play_action_1":
+                self.toggle_ambient_capture()
+            elif control.key == "play_action_2":
+                self.toggle_wet_only()
+            elif control.key == "play_action_3":
+                self.action("ambient_panic")
+                self.flash("ambient_panic")
+            return True
+
+        if route == "loop":
+            layer = 1 if self.loop_layer == "b" else 0
+            control = controls_at(loop_controls(layer), pos)
+            if control is None:
+                return False
+            if control.key == "loop_layer_a":
+                self.loop_layer = "a"
+            elif control.key == "loop_layer_b":
+                self.loop_layer = "b"
+            else:
+                keys = self.loop_keys(layer)
+                prefix = "layer2_" if layer == 1 else ""
+                if control.key == "loop_record":
+                    self.action(f"{prefix}record_request")
+                elif control.key == "loop_play":
+                    self.toggle(keys["play"])
+                elif control.key == "loop_overdub":
+                    self.action(f"{prefix}overdub_request")
+                elif control.key == "loop_quick_0" and self.state[keys["undo"]] >= 0.5:
+                    self.action(f"{prefix}undo")
+                elif control.key == "loop_quick_1":
+                    self.toggle(keys["reverse"])
+                elif control.key == "loop_quick_2":
+                    self.toggle(keys["route"])
+                elif control.key == "loop_quick_3":
+                    self.toggle(keys["halfspeed"])
+                elif control.key == "loop_quick_4":
+                    self.router.push("loop_tools")
+            return True
+
+        if route in MOTION_ROUTES:
+            view = MOTION_ROUTES.index(route)
+            controls = {control.key: control for control in motion_controls(view)}
+            control = controls_at(controls.values(), pos)
+            if control is None:
+                return False
+            if control.key.startswith("motion_tab_"):
+                target = MOTION_ROUTES[int(control.payload)]
+                self.router.return_to_root()
+                if target != "motion":
+                    self.router.push(target)
+                return True
+            if view == 0:
+                if control.key.startswith("motion_source_"):
+                    self.motion.cycle_route_source(int(control.payload))
+                elif control.key.startswith("motion_target_"):
+                    self.motion.cycle_route_target(int(control.payload))
+                elif control.key.startswith("motion_depth_"):
+                    rect = self.control_rect(control)
+                    self.drag = ("motion_depth", rect, int(control.payload))
+                    self.update_motion_depth(rect, int(control.payload), pos[0])
+                elif control.key.startswith("motion_clock_"):
+                    index = int(control.payload)
+                    if index < 2:
+                        self.motion.cycle_lfo_division(index)
+                    else:
+                        self.motion.cycle_random_division()
+                self.mark_motion_dirty()
+            elif view == 1:
+                if control.key == "gesture_pad":
+                    pad = self.control_rect(control)
+                    xa = max(0.0, min(1.0, (pos[0] - pad.x) / pad.width))
+                    ya = max(0.0, min(1.0, 1 - (pos[1] - pad.y) / pad.height))
+                    if self.motion.gesture_armed:
+                        self.motion.start_gesture(now, xa, ya)
+                    self.drag = ("gesture", pad, None)
+                    self.update_gesture_pad(pad, pos)
+                elif control.key == "gesture_action_0":
+                    self.motion.arm_gesture()
+                elif control.key == "gesture_action_1" and self.motion.gesture:
+                    self.motion.gesture_playing = not self.motion.gesture_playing
+                    self.motion._phase_origin = now
+                    self.mark_motion_dirty()
+                elif control.key == "gesture_action_2":
+                    self.motion.clear_gesture()
+                    self.mark_motion_dirty()
+                elif control.key == "gesture_action_3":
+                    self.motion._phase_origin = now
+            else:
+                if control.key == "scene_capture_a":
+                    self.capture_motion_scene("A")
+                elif control.key == "scene_capture_b":
+                    self.capture_motion_scene("B")
+                elif control.key == "scene_endpoint_a":
+                    self.motion.morph = 0.0
+                    self.mark_motion_dirty()
+                elif control.key == "scene_endpoint_b":
+                    self.motion.morph = 1.0
+                    self.mark_motion_dirty()
+                elif control.key == "scene_morph":
+                    rect = self.control_rect(control)
+                    self.drag = ("scene_morph", rect, None)
+                    self.update_scene_morph(rect, pos[0])
+                elif control.key == "scene_expression":
+                    self.motion.cycle_expression_target()
+                    self.mark_motion_dirty()
+                elif control.key == "scene_clear":
+                    self.motion.scenes = {"A": None, "B": None}
+                    self.motion.morph = 0.0
+                    self.motion_discrete = None
+                    self.mark_motion_dirty()
+            return True
+
+        if route == "loop_tools":
+            layer = 1 if self.loop_layer == "b" else 0
+            controls = {control.key: control for control in loop_tool_controls()}
+            control = controls_at(controls.values(), pos)
+            if control is None:
+                return False
+            keys = self.loop_keys(layer)
+            prefix = "layer2_" if layer == 1 else ""
+            if control.key == "browser_back":
+                self.router.back()
+            elif control.key == "browser_done":
+                self.router.return_to_root()
+                self.set_root_route(self.router.root)
+            elif control.key == "loop_tool_quantize":
+                index = min(range(len(LOOP_QUANTIZE)),
+                            key=lambda i: abs(LOOP_QUANTIZE[i][1] - self.state[keys["quantize"]]))
+                self.set_value(keys["quantize"], LOOP_QUANTIZE[(index + 1) % len(LOOP_QUANTIZE)][1])
+            elif control.key == "loop_tool_bars":
+                index = min(range(len(LOOP_BARS)),
+                            key=lambda i: abs(LOOP_BARS[i][1] - self.state[keys["bars"]]))
+                self.set_value(keys["bars"], LOOP_BARS[(index + 1) % len(LOOP_BARS)][1])
+            elif control.key == "loop_tool_source" and layer == 1:
+                source = (round(self.state["layer2_source"]) + 1) % len(LAYER_SOURCES)
+                self.set_value("layer2_source", source)
+            elif control.key == "loop_tool_fade":
+                self.action(f"{prefix}fade")
+                self.flash("fade")
+            elif control.key == "loop_tool_clear":
+                self.press_target = f"{prefix}clear"
+                self.press_started = now
+            elif control.key == "loop_tool_output":
+                self.toggle_output_recording()
+            return True
+
+        if route == "mix":
+            control = controls_at(mix_controls(), pos)
+            if control is None:
+                return False
+            if control.key.startswith("mix_quick_"):
+                index = int(control.payload)
+                if index == 0:
+                    self.toggle("source_monitor")
+                elif index == 1:
+                    self.toggle_wet_only()
+                elif index == 2:
+                    self.toggle("loop_mute")
+                elif index == 3:
+                    self.toggle("layer2_mute")
+                elif self.state["master_volume"] <= 0.001:
+                    self.set_value("master_volume", max(0.05, self.unmuted_master))
+                else:
+                    self.unmuted_master = self.state["master_volume"]
+                    self.set_value("master_volume", 0)
+            else:
+                self.router.push(control.payload)
+            return True
+
+        if route in ("source_detail", "fx_detail", "layer_a_detail",
+                     "layer_b_detail", "master_detail"):
+            controls = {control.key: control for control in mix_detail_controls(route)}
+            control = controls_at(controls.values(), pos)
+            if control is None:
+                return False
+            if control.key == "browser_back":
+                self.router.back()
+                return True
+            if control.key == "browser_done":
+                self.router.return_to_root()
+                self.set_root_route(self.router.root)
+                return True
+            fader_specs = {
+                "source_input_gain": LEVEL_SLIDERS[0],
+                "fx_mix": PERFORM_SLIDERS[3],
+                "fx_space": PERFORM_SLIDERS[1],
+                "layer_a_gain": ("loop_gain", "LAYER A GAIN", 0, 2, TEAL, "x", "lin"),
+                "layer_a_pan": ("loop_pan", "LAYER A PAN", -1, 1, TEAL, "", "lin"),
+                "layer_b_gain": ("layer2_gain", "LAYER B GAIN", 0, 2, ORANGE, "x", "lin"),
+                "layer_b_pan": ("layer2_pan", "LAYER B PAN", -1, 1, ORANGE, "", "lin"),
+                "master_trim": LEVEL_SLIDERS[1],
+                "master_volume": LEVEL_SLIDERS[2],
+            }
+            if control.key in fader_specs:
+                spec = fader_specs[control.key]
+                rect = self.control_rect(control)
+                self.drag = ("fader", rect, spec)
+                self._fader_value(rect, spec, pos[0])
+            elif control.key == "source_monitor":
+                self.toggle("source_monitor")
+            elif control.key == "source_demo":
+                self.toggle("demo")
+            elif control.key == "source_meter_reset":
+                self.peak_hold = {"in": -100.0, "out": -100.0}
+            elif control.key == "fx_wet_only":
+                self.toggle_wet_only()
+            elif control.key in ("fx_bypass", "master_bypass"):
+                self.toggle("bypass")
+            elif control.key == "layer_a_mute":
+                self.toggle("loop_mute")
+            elif control.key == "layer_a_monitor":
+                self.toggle("loop_monitor")
+            elif control.key == "layer_a_resample":
+                self.start_layer_print(1)
+            elif control.key == "layer_b_mute":
+                self.toggle("layer2_mute")
+            elif control.key == "layer_b_source":
+                source = (round(self.state["layer2_source"]) + 1) % len(LAYER_SOURCES)
+                self.set_value("layer2_source", source)
+            elif control.key == "layer_b_bounce":
+                self.start_layer_print(2)
+            elif control.key == "master_record":
+                self.toggle_output_recording()
+            elif control.key == "master_mute":
+                if self.state["master_volume"] <= 0.001:
+                    self.set_value("master_volume", max(0.05, self.unmuted_master))
+                else:
+                    self.unmuted_master = self.state["master_volume"]
+                    self.set_value("master_volume", 0)
+            return True
+
+        if route == "sound_home":
+            control = controls_at(sound_home_controls(), pos)
+            if control is None:
+                return False
+            if control.key == "browser_back":
+                self.router.back()
+            elif control.key == "browser_done":
+                self.router.return_to_root()
+                self.set_root_route(self.router.root)
+            elif control.key == "sound_references":
+                self.enter_reference_mode()
+            else:
+                self.router.push(control.payload)
+            return True
+
+        if route in SOUND_ROUTES[1:]:
+            bank = self.bank
+            effect = self.bank_effect[bank]
+            controls = sound_browser_controls(
+                route,
+                BANK_NAMES,
+                [entry[0] for entry in BANK_EFFECTS[bank]],
+                VARIATION_NAMES_BY_BANK[bank][effect],
+                self.sound_browser_preset_bank,
+            )
+            control = controls_at(controls, pos)
+            if control is None:
+                return False
+            if control.key == "browser_back":
+                self.router.back()
+            elif control.key == "browser_done":
+                self.router.return_to_root()
+                self.set_root_route(self.router.root)
+            elif control.key.startswith("bank_"):
+                self.select_bank(int(control.payload))
+                self.router.push("sound_effect")
+            elif control.key.startswith("effect_"):
+                self.select_effect(self.bank, int(control.payload))
+                self.router.push("sound_variation")
+            elif control.key.startswith("variation_"):
+                self.select_variation(int(control.payload))
+                self.router.push("advanced_sound")
+            elif control.key == "preset_bank":
+                self.sound_browser_preset_bank ^= 1
+            elif control.key.startswith("preset_") and control.key not in (
+                    "preset_save", "preset_advanced"):
+                slot = int(control.payload)
+                self.set_value("preset_slot", slot)
+                self.recall_layer_preset(slot)
+                self.action("preset_recall")
+                self.flash("preset_recall")
+                self.pending_motion_recall = (slot, now + 0.12)
+            elif control.key == "preset_save":
+                self.action("preset_save")
+                self.flash("preset_save")
+                self.save_motion_preset()
+                self.save_layer_preset()
+            elif control.key == "preset_advanced":
+                self.router.push("advanced_sound")
+            return True
+
+        if route == "advanced_sound":
+            specs = edit_sliders_for_effect(self.active_effect())
+            controls = {
+                control.key: control for control in advanced_sound_controls(len(specs))
+            }
+            control = controls_at(controls.values(), pos)
+            if control is None:
+                return False
+            if control.key == "browser_back":
+                self.router.back()
+            elif control.key == "browser_done":
+                self.router.return_to_root()
+                self.set_root_route(self.router.root)
+            elif control.key.startswith("advanced_") and control.key[9:].isdigit():
+                index = int(control.key[9:])
+                spec = specs[index]
+                rect = self.control_rect(control)
+                self.drag = ("fader", rect, spec)
+                self._fader_value(rect, spec, pos[0])
+            elif control.key == "advanced_demo":
+                self.toggle("demo")
+            elif control.key == "advanced_sync":
+                self.subdiv = (self.subdiv + 1) % len(SUBDIVISIONS)
+                self.set_value("subdivision", SUBDIVISIONS[self.subdiv][1])
+            elif control.key == "advanced_verb":
+                self.revstyle = (self.revstyle + 1) % len(REVERB_STYLES)
+                self.set_value("reverb_style", REVERB_STYLES[self.revstyle][1])
+            elif control.key == "advanced_clock":
+                self.toggle("midiclock")
+            elif control.key == "advanced_save":
+                self.action("preset_save")
+                self.flash("preset_save")
+                self.save_motion_preset()
+                self.save_layer_preset()
+            return True
+
+        if route == "menu":
+            control = controls_at(menu_controls(), pos)
+            if control is None:
+                return False
+            if control.key == "menu_close":
+                self.router.back()
+                if self.router.current in ROOT_ROUTES:
+                    self.set_root_route(self.router.current)
+            elif control.payload == "library":
+                self.router.push("library")
+            elif control.payload == "midi_setup":
+                self.router.push("midi_setup")
+            elif control.payload == "audio_setup":
+                self.router.push("audio_setup")
+            else:
+                self.router.push(control.payload)
+            return True
+
+        if route == "library":
+            control = controls_at(library_controls(), pos)
+            if control is None:
+                return False
+            if control.key == "library_back":
+                self.router.back()
+            elif control.payload == "sound_home":
+                self.router.push("sound_home")
+            elif control.payload == "projects":
+                self.router.push("projects")
+            elif control.payload == "recordings":
+                self.router.push("recordings")
+            elif control.payload == "reference":
+                self.enter_reference_mode()
+            return True
+
+        if route == "midi_setup":
+            controls = {control.key: control for control in midi_controls()}
+            control = controls_at(controls.values(), pos)
+            if control is None:
+                return False
+            if control.key == "midi_back":
+                self.router.back()
+                return True
+            page_size = 4
+            if control.key.startswith("midi_row_"):
+                index = self.midi_page_index * page_size + int(control.payload)
+                if index < len(MIDI_DESTINATIONS):
+                    self.midi_target_index = index
+            elif control.key == "midi_page":
+                page_count = max(1, math.ceil(len(MIDI_DESTINATIONS) / page_size))
+                self.midi_page_index = (self.midi_page_index + 1) % page_count
+                self.midi_target_index = min(
+                    self.midi_page_index * page_size, len(MIDI_DESTINATIONS) - 1)
+            else:
+                target = self.selected_midi_target()
+                index = int(control.payload)
+                if index == 0:
+                    if self.midi.armed_target == target:
+                        self.midi.armed_target = None
+                        self.midi_message = "MIDI LEARN CANCELLED"
+                    else:
+                        self.midi.arm(target)
+                        self.midi_message = "MOVE AN EXTERNAL CONTROL"
+                elif index == 1:
+                    self.midi.cycle_mode(target)
+                    self.save_midi_mappings()
+                elif index == 2:
+                    self.midi.cycle_range(target)
+                    self.save_midi_mappings()
+                elif index == 3:
+                    self.midi.toggle_invert(target)
+                    self.save_midi_mappings()
+                else:
+                    conflict = any(target in targets for targets in self.midi.conflicts().values())
+                    if conflict:
+                        self.midi.resolve_conflicts(target)
+                        self.midi_message = "CONFLICT RESOLVED"
+                    else:
+                        self.midi.remove_target(target)
+                        self.midi_message = "MAPPING CLEARED"
+                    self.save_midi_mappings()
+            return True
+
+        if route == "audio_setup":
+            controls = {control.key: control for control in audio_setup_controls()}
+            control = controls_at(controls.values(), pos)
+            if control is None:
+                return False
+            if control.key == "audio_back":
+                self.router.back()
+            elif control.key == "audio_meters":
+                self.peak_hold = {"in": -100.0, "out": -100.0}
+            elif control.key in ("audio_input", "audio_output", "audio_volume"):
+                spec = {
+                    "audio_input": LEVEL_SLIDERS[0],
+                    "audio_output": LEVEL_SLIDERS[1],
+                    "audio_volume": LEVEL_SLIDERS[2],
+                }[control.key]
+                rect = self.control_rect(control)
+                self.drag = ("fader", rect, spec)
+                self._fader_value(rect, spec, pos[0])
+            elif control.key == "audio_action_0":
+                self.toggle("source_monitor")
+            elif control.key == "audio_action_1":
+                self.toggle("loop_monitor")
+            elif control.key == "audio_action_2":
+                self.toggle("bypass")
+            elif control.key == "audio_action_3":
+                if self.state["master_volume"] <= 0.001:
+                    self.set_value("master_volume", max(0.05, self.unmuted_master))
+                else:
+                    self.unmuted_master = self.state["master_volume"]
+                    self.set_value("master_volume", 0)
+            return True
+
+        if route == "projects":
+            controls = {control.key: control for control in project_controls()}
+            control = controls_at(controls.values(), pos)
+            if control is None:
+                return False
+            if control.key == "projects_back":
+                self.router.back()
+            elif control.key.startswith("project_row_"):
+                visible = self.projects[self.project_page_index * 4:self.project_page_index * 4 + 4]
+                index = int(control.payload)
+                if index < len(visible):
+                    project_id = visible[index]["id"]
+                    self.project_index = next(i for i, project in enumerate(self.projects)
+                                              if project["id"] == project_id)
+                    self.project_message = ""
+            elif control.key == "project_page":
+                page_count = max(1, math.ceil(len(self.projects) / 4))
+                self.project_page_index = (self.project_page_index + 1) % page_count
+            elif control.key == "project_actions":
+                self.router.push("project_actions")
+            return True
+
+        if route == "project_actions":
+            controls = {control.key: control for control in project_action_controls()}
+            control = controls_at(controls.values(), pos)
+            if control is None:
+                return False
+            if control.key in ("browser_back", "browser_done"):
+                self.router.back()
+            elif control.key == "project_new":
+                self.project_name_mode = "new"
+                self.project_name_text = time.strftime("PROJECT %Y%m%d %H%M")
+                self.router.back()
+                self.router.push("project_name")
+            elif control.key == "project_load":
+                self.load_project()
+            elif control.key == "project_save":
+                self.save_project()
+            elif control.key == "project_rename" and self.selected_project() is not None:
+                self.project_name_mode = "rename"
+                self.project_name_text = self.selected_project()["name"]
+                self.router.back()
+                self.router.push("project_name")
+            elif control.key == "project_duplicate":
+                self.duplicate_project()
+            elif control.key == "project_export":
+                self.export_project()
+            elif control.key == "project_import":
+                self.import_project()
+            elif control.key == "project_delete":
+                if time.monotonic() < self.project_delete_confirm_until:
+                    self.delete_project()
+                    self.project_delete_confirm_until = 0.0
+                else:
+                    self.project_delete_confirm_until = time.monotonic() + 3.0
+                    self.project_message = "TAP DELETE AGAIN TO CONFIRM"
+            return True
+
+        if route == "project_name":
+            return self.name_keyboard_pointer_v2(pos)
+
+        if route == "recordings":
+            controls = {control.key: control for control in recording_controls()}
+            control = controls_at(controls.values(), pos)
+            if control is None:
+                return False
+            visible = self.recordings[
+                self.recording_page_index * 4:self.recording_page_index * 4 + 4]
+            if control.key == "recordings_back":
+                self.router.back()
+            elif control.key.startswith("recording_row_"):
+                index = int(control.payload)
+                if index < len(visible):
+                    path = visible[index]["path"]
+                    self.recording_index = next(
+                        i for i, recording in enumerate(self.recordings)
+                        if recording["path"] == path)
+                    self.recording_message = ""
+            elif control.key == "recording_page":
+                page_count = max(1, math.ceil(len(self.recordings) / 4))
+                self.recording_page_index = (self.recording_page_index + 1) % page_count
+            elif control.key == "recording_action_0":
+                if self.state.get("previewing", 0.0) >= 0.5:
+                    self.stop_recording_preview()
+                else:
+                    self.start_recording_preview()
+            elif control.key == "recording_action_1" and self.selected_recording() is not None:
+                if self.state.get("output_recording", 0.0) < 0.5:
+                    self.recording_name_mode = True
+                    self.recording_name_text = self.selected_recording()["name"]
+                    self.router.push("recording_name")
+            elif control.key == "recording_action_2":
+                if time.monotonic() < self.recording_delete_confirm_until:
+                    self.delete_recording()
+                    self.recording_delete_confirm_until = 0.0
+                else:
+                    self.recording_delete_confirm_until = time.monotonic() + 3.0
+                    self.recording_message = "TAP DELETE AGAIN TO CONFIRM"
+            elif control.key == "recording_action_3":
+                self.refresh_recordings()
+                self.recording_message = "LIBRARY REFRESHED"
+            return True
+
+        if route == "recording_name":
+            return self.name_keyboard_pointer_v2(pos, recording=True)
+
+        if route == "reference":
+            controls = {control.key: control for control in reference_controls()}
+            control = controls_at(controls.values(), pos)
+            if control is None:
+                return False
+            if control.key == "reference_back":
+                self.reference_mode = False
+                self.router.back()
+            elif control.key.startswith("reference_") and control.key not in (
+                    "reference_current", "reference_review"):
+                self.recall_reference(int(control.payload))
+            elif control.key == "reference_review":
+                self.reference_criterion_index = 0
+                self.reference_review_message = ""
+                self.router.push("reference_review")
+            elif control.key == "reference_current":
+                self.return_from_reference()
+            return True
+
+        if route == "reference_review":
+            controls = {control.key: control for control in reference_review_controls()}
+            control = controls_at(controls.values(), pos)
+            if control is None:
+                return False
+            review = self.current_reference_review()
+            prompts = review["prompts"]
+            if control.key in ("review_back", "review_done"):
+                self.reference_review_message = ""
+                self.router.back()
+            elif control.key == "review_previous":
+                self.reference_criterion_index = (
+                    self.reference_criterion_index - 1
+                ) % len(prompts)
+                self.reference_review_message = ""
+            elif control.key == "review_next":
+                self.reference_criterion_index = (
+                    self.reference_criterion_index + 1
+                ) % len(prompts)
+                self.reference_review_message = ""
+            elif control.key == "review_revise":
+                self.set_reference_review_result("revise")
+            elif control.key == "review_pass":
+                self.set_reference_review_result("pass")
+            elif control.key == "review_reset":
+                if time.monotonic() < self.reference_reset_confirm_until:
+                    try:
+                        self.listening_store.reset(review["slug"])
+                        self.reference_review_message = "REVIEW CLEARED"
+                    except OSError:
+                        self.reference_review_message = "COULD NOT RESET REVIEW"
+                    self.reference_reset_confirm_until = 0.0
+                else:
+                    self.reference_reset_confirm_until = time.monotonic() + 3.0
+                    self.reference_review_message = "TAP RESET AGAIN TO CONFIRM"
+            elif control.key == "review_record":
+                self.toggle_output_recording()
+            return True
+
+        if route == "exit_confirm":
+            control = controls_at(exit_controls(), pos)
+            if control is None:
+                return False
+            if control.key == "exit_cancel":
+                self.router.back()
+            else:
+                self.running = False
+            return True
+
+        if route == "help":
+            if browser_header_controls()[0].contains(pos):
+                self.router.back()
+                return True
+            return False
+
+        return False
 
     def update_motion_depth(self, rect, index, x):
         amount = max(0.0, min(1.0, (x - rect.x) / rect.width))
@@ -2405,6 +4311,10 @@ class PocketcosmUI:
         self.apply_xy_amounts(xa, ya)
 
     def pointer_down(self, pos):
+        v2_active = hasattr(self, "router") and not self._legacy_page_override
+        if v2_active:
+            self.pointer_down_v2(pos)
+            return
         now = time.monotonic()
         if hasattr(self, "exit_rect") and self.exit_rect.collidepoint(pos):
             self.running = False
@@ -2443,11 +4353,11 @@ class PocketcosmUI:
             if L["actions"][0].collidepoint(pos):
                 self.toggle("freeze")
             elif L["actions"][1].collidepoint(pos):
-                self.action("record_request"); self.flash("capture")
+                self.toggle_ambient_capture()
             elif L["actions"][2].collidepoint(pos):
-                self.cycle_event_direction()
+                self.toggle_wet_only()
             elif L["actions"][3].collidepoint(pos):
-                self.toggle("bypass")
+                self.action("ambient_panic"); self.flash("ambient_panic")
 
         elif self.page == 1:
             if self.recording_name_mode:
@@ -2647,6 +4557,12 @@ class PocketcosmUI:
             for i, r in enumerate(L["presets"]):
                 if not r.collidepoint(pos):
                     continue
+                if self.reference_mode:
+                    if 1 <= i <= REFERENCE_PRESET_COUNT:
+                        self.recall_reference(i - 1)
+                    elif i == 9:
+                        self.recall_reference(int(self.state["preset_slot"]))
+                    return
                 if i == 0:
                     self.preset_bank ^= 1
                 elif 1 <= i <= 8:
@@ -2679,6 +4595,10 @@ class PocketcosmUI:
                 self.set_value("reverb_style", REVERB_STYLES[self.revstyle][1])
             elif L["clk"].collidepoint(pos):
                 self.toggle("midiclock")
+            elif L["reference"].collidepoint(pos):
+                self.reference_mode = not self.reference_mode
+                if self.reference_mode:
+                    self.recall_reference(0)
 
         elif self.page == 3:
             L = self.mod_layout()
@@ -2812,11 +4732,7 @@ class PocketcosmUI:
             elif L["loop"].collidepoint(pos):
                 self.toggle("loop_monitor")
             elif L["unity"].collidepoint(pos):
-                for key, value in (("input_gain", 1.0), ("output_gain", 1.0),
-                                   ("master_volume", 1.0), ("source_monitor", 1.0),
-                                   ("loop_monitor", 1.0)):
-                    self.set_value(key, value)
-                self.unmuted_master = 1.0
+                self.toggle("bypass")
             elif L["mute"].collidepoint(pos):
                 if self.state["master_volume"] <= 0.001:
                     self.set_value("master_volume", max(0.05, self.unmuted_master))
@@ -2830,6 +4746,8 @@ class PocketcosmUI:
         kind, rect, spec = self.drag
         if kind == "xy":
             self.update_xy(pos)
+        elif kind == "xy_v2":
+            self.update_xy_v2(rect, pos)
         elif kind == "fader":
             self._fader_value(rect, spec, pos[0])
         elif kind == "motion_depth":
@@ -2843,7 +4761,7 @@ class PocketcosmUI:
         if self.drag and self.drag[0] == "gesture" and self.motion.gesture_recording:
             self.motion.stop_gesture(time.monotonic())
             self.mark_motion_dirty()
-        elif self.drag and self.drag[0] == "xy" and self.motion.gesture_recording:
+        elif self.drag and self.drag[0] in ("xy", "xy_v2") and self.motion.gesture_recording:
             self.motion.stop_gesture(time.monotonic())
             self.mark_motion_dirty()
         self.drag = None
@@ -2854,8 +4772,14 @@ class PocketcosmUI:
         if self.recording_name_mode:
             if key in (pygame.K_RETURN, pygame.K_KP_ENTER):
                 self.finish_recording_name()
+                if (not self._legacy_page_override
+                        and self.router.current == "recording_name"):
+                    self.router.back()
             elif key == pygame.K_ESCAPE:
                 self.recording_name_mode = False
+                if (not self._legacy_page_override
+                        and self.router.current == "recording_name"):
+                    self.router.back()
             elif key == pygame.K_BACKSPACE:
                 self.recording_name_text = self.recording_name_text[:-1]
             elif key in (pygame.K_SPACE, pygame.K_MINUS):
@@ -2869,8 +4793,14 @@ class PocketcosmUI:
         if self.project_name_mode is not None:
             if key in (pygame.K_RETURN, pygame.K_KP_ENTER):
                 self.finish_project_name()
+                if (not self._legacy_page_override
+                        and self.router.current == "project_name"):
+                    self.router.back()
             elif key == pygame.K_ESCAPE:
                 self.project_name_mode = None
+                if (not self._legacy_page_override
+                        and self.router.current == "project_name"):
+                    self.router.back()
             elif key == pygame.K_BACKSPACE:
                 self.project_name_text = self.project_name_text[:-1]
             elif key == pygame.K_SPACE and self.project_name_text:
@@ -2884,9 +4814,19 @@ class PocketcosmUI:
         if key == pygame.K_F10:
             self.running = False
         elif key == pygame.K_ESCAPE:
-            self.page = 0
+            if hasattr(self, "router") and self.router.back():
+                if self.router.current in ROOT_ROUTES:
+                    self.set_root_route(self.router.current)
+            elif hasattr(self, "router"):
+                self.set_root_route("play")
+            else:
+                self.page = 0
         elif key == pygame.K_TAB:
-            self.page = (self.page + 1) % 5
+            if hasattr(self, "router"):
+                current = self.router.root
+                self.set_root_route(ROOT_ROUTES[(ROOT_ROUTES.index(current) + 1) % len(ROOT_ROUTES)])
+            else:
+                self.page = (self.page + 1) % 5
         elif key == pygame.K_SPACE:
             self.toggle("freeze")
         elif key == pygame.K_1:

@@ -10,11 +10,14 @@ import tempfile
 
 
 MIDI_DESTINATIONS = (
-    ("mix", "EFFECT FOCUS", "continuous", 0.0, 1.0),
-    ("feedback", "FEEDBACK", "continuous", 0.0, 0.97),
-    ("grain", "MEMORY", "continuous", 40.0, 1000.0),
+    ("ambient_time", "TIME", "continuous", 0.0, 1.0),
+    ("ambient_evolution", "EVOLUTION", "continuous", 0.0, 1.0),
+    ("ambient_regenerate", "REGENERATE", "continuous", 0.0, 1.0),
+    ("mix", "MIX", "continuous", 0.0, 1.0),
     ("space", "SPACE", "continuous", 0.0, 1.0),
     ("tone", "TONE", "continuous", 50.0, 120.0),
+    ("feedback", "LEGACY FEEDBACK", "continuous", 0.0, 0.97),
+    ("grain", "LEGACY GRAIN", "continuous", 40.0, 1000.0),
     ("density", "ACTIVITY", "continuous", 0.0, 1.0),
     ("texture", "SHAPE", "continuous", 0.0, 1.0),
     ("pitch", "PITCH", "continuous", -24.0, 24.0),
@@ -30,6 +33,8 @@ MIDI_DESTINATIONS = (
     ("layer2_pan", "LAYER B PAN", "continuous", -1.0, 1.0),
     ("scene_morph", "SCENE MORPH", "continuous", 0.0, 1.0),
     ("freeze", "HOLD", "toggle", 0.0, 1.0),
+    ("ambient_capture", "CAPTURE", "toggle", 0.0, 1.0),
+    ("ambient_panic", "PANIC CLEAR", "action", 0.0, 1.0),
     ("bypass", "BYPASS", "toggle", 0.0, 1.0),
     ("loop_play", "LAYER A PLAY", "toggle", 0.0, 1.0),
     ("layer2_play", "LAYER B PLAY", "toggle", 0.0, 1.0),

@@ -43,10 +43,11 @@ def main():
 
             controller.pointer_down(layout["midi_rows"][0].center)
             controller.pointer_down(layout["midi_actions"][0].center)
-            if controller.midi.armed_target != "mix":
+            first_target = ui.MIDI_DESTINATIONS[0][0]
+            if controller.midi.armed_target != first_target:
                 raise SystemExit("LEARN did not arm the selected destination")
             controller.handle_midi_event("cc", 74, 100, 1)
-            if not controller.midi.mapping_for("mix") or not (root / "midi.json").is_file():
+            if not controller.midi.mapping_for(first_target) or not (root / "midi.json").is_file():
                 raise SystemExit("learned touchscreen mapping was not saved")
             if "set midi_custom 1" not in messages:
                 raise SystemExit("custom mapping did not disable legacy fixed controls")
@@ -54,17 +55,18 @@ def main():
             controller.pointer_down(layout["midi_actions"][1].center)
             controller.pointer_down(layout["midi_actions"][2].center)
             controller.pointer_down(layout["midi_actions"][3].center)
-            mapping = controller.midi.mapping_for("mix")
+            mapping = controller.midi.mapping_for(first_target)
             if mapping["mode"] != "pickup" or mapping["high"] != 0.5 or not mapping["invert"]:
                 raise SystemExit("touchscreen mapping options did not update")
 
             controller.midi_target_index = 1
-            controller.midi.arm("feedback")
+            second_target = ui.MIDI_DESTINATIONS[1][0]
+            controller.midi.arm(second_target)
             controller.handle_midi_event("cc", 74, 64, 1)
             if not controller.midi.conflicts():
                 raise SystemExit("touchscreen conflict was not detected")
             controller.pointer_down(layout["midi_actions"][4].center)
-            if controller.midi.conflicts() or controller.midi.mapping_for("mix"):
+            if controller.midi.conflicts() or controller.midi.mapping_for(first_target):
                 raise SystemExit("touchscreen RESOLVE did not keep the selected destination")
 
             controller.midi_target_index = 1
