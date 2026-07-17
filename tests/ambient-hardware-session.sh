@@ -1,5 +1,5 @@
 #!/bin/bash
-set -eu
+set -euo pipefail
 
 duration=${1:-600}
 interval=${2:-5}
@@ -61,7 +61,10 @@ launcher_pid=$!
 
 pd_count=0
 for _ in $(seq 1 40); do
-  pd_count=$(pgrep -x pd | wc -l)
+  # With pipefail enabled, pgrep's normal "no match yet" status must not abort
+  # the startup poll. The explicit deadline below still rejects zero or more
+  # than one engine.
+  pd_count=$({ pgrep -x pd || true; } | wc -l)
   [ "$pd_count" -eq 1 ] && break
   if ! kill -0 "$launcher_pid" 2>/dev/null; then
     echo "Pocketcosm exited during startup; inspect $result_dir/application.log" >&2

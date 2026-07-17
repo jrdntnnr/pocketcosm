@@ -3,6 +3,8 @@ set -eu
 
 project_dir=/home/pi/pocketcosm
 runtime_dir=${XDG_RUNTIME_DIR:-/tmp}
+# shellcheck source=pocketcosm-audio-devices.sh
+source "$project_dir/pocketcosm-audio-devices.sh"
 exec 9>"$runtime_dir/pocketcosm-engine.lock"
 if ! flock -n 9; then
   printf 'Pocketcosm: another engine or hardware test already owns the audio lock\n' >&2
@@ -35,21 +37,16 @@ if [ -n "${POCKETCOSM_INPUT_DEVICE:-}" ]; then
   input_args="-audioindev $pd_input_device -inchannels 2"
   has_capture=1
 else
-  capture_card=$(
-    arecord -l 2>/dev/null |
-      awk '/^card [0-9]+:/ && $0 !~ /HDMI|Pico/ {
-        gsub(":", "", $2)
-        print $2
-        exit
-      }'
-  )
+  capture_pair=$(arecord -l 2>/dev/null | pocketcosm_first_capture_pair)
+  capture_card=${capture_pair%% *}
+  capture_device=${capture_pair#* }
 
   if [ -n "${capture_card:-}" ]; then
     pd_input_device=$((capture_card * 2 + 1))
     input_args="-audioindev $pd_input_device -inchannels 2"
     has_capture=1
-    printf 'Pocketcosm: using USB capture card %s (Pd device %s)\n' \
-      "$capture_card" "$pd_input_device" >&2
+    printf 'Pocketcosm: using USB capture hw:%s,%s (Pd device %s)\n' \
+      "$capture_card" "$capture_device" "$pd_input_device" >&2
   fi
 fi
 

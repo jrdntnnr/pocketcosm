@@ -9,7 +9,7 @@ fi
 project_dir="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$project_dir"
 
-bash -n build-dsp.sh launch-pocketcosm.sh restore-desktop-audio.sh \
+bash -n build-dsp.sh launch-pocketcosm.sh pocketcosm-audio-devices.sh restore-desktop-audio.sh \
   toggle-pocketcosm.sh tests/pd-load.sh tests/loop-quantize.sh tests/layer2-quantize.sh \
   tests/loop-free-length.sh \
   tests/loop-persistence.sh tests/layer2-persistence.sh tests/preset-loop-isolation.sh \
@@ -23,7 +23,7 @@ bash -n build-dsp.sh launch-pocketcosm.sh restore-desktop-audio.sh \
   tests/ambient-signal-path.sh \
   tests/factory-reference-path.sh \
   tests/ambient-hardware-preflight.sh tests/ambient-hardware-session.sh \
-  tests/hardware-listening-monitor.sh \
+  tests/hardware-listening-monitor.sh tests/hardware-device-parser.sh \
   tests/rendered-ambient-heroes.sh \
   tests/rendered-factory-references.sh \
   tests/rendered-ambient-hold.sh \
@@ -115,6 +115,7 @@ tests/ambient_topology.py
 tests/ambient_shimmer.py
 tests/ambient_controls.py
 tests/hardware_session.py
+tests/hardware-device-parser.sh
 tests/ambient_tail_gate.py
 tests/ambient_capture.py
 tests/ambient_energy.py

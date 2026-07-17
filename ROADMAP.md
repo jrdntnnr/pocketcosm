@@ -636,6 +636,14 @@ logs, enforces exactly one Pd process, and stops early on active throttling,
 80 C CPU temperature, or critically low available memory. It is a safety
 harness, not evidence that the listening gates have passed.
 
+ALSA capture enumeration is shared by the production and controlled launchers
+and parses the explicit `card N:` / `device N:` markers rather than unstable
+space-delimited fields. The controlled session uses Bash `pipefail`, so a
+failed preflight cannot be masked by evidence logging and can never create
+hardware-review provenance. Approval sessions also reject uncommitted engine or
+harness changes while explicitly allowing the user's mutable `presets.txt`, so
+the archived commit identifies the code that was actually heard.
+
 The last successful enumeration identified the Sonicake Pocket Master as
 true-stereo 16-bit capture/playback at its sole advertised rate of 44.1 kHz;
 the local `config.env` correctly selects 44.1 kHz and a 40 ms Pd buffer. The

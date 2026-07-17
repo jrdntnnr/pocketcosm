@@ -12,11 +12,18 @@ def main():
     session = (ROOT / "tests/ambient-hardware-session.sh").read_text()
     monitor = (ROOT / "tests/hardware-listening-monitor.sh").read_text()
 
+    if "set -euo pipefail" not in preflight or "set -euo pipefail" not in session:
+        raise AssertionError("hardware workflow does not fail closed across pipelines")
+    for script in (preflight, (ROOT / "launch-pocketcosm.sh").read_text()):
+        if "pocketcosm_first_capture_pair" not in script:
+            raise AssertionError("hardware workflow bypasses shared ALSA enumeration")
+
     for guard in ("pgrep -x pd", "pocketcosm-engine.lock", "flock -n",
                   "MemAvailable", "thermal_zone0/temp", "get_throttled",
                   "over[- ]?current", "under[- ]?voltage",
                   "no stereo capture interface", "-c 2", "S16_LE",
-                  "validated_capture"):
+                  "validated_capture", "diff --quiet", "diff --cached --quiet",
+                  "clean-except-user-presets"):
         if guard not in preflight:
             raise AssertionError(f"hardware preflight lacks guard: {guard}")
     if '"$project_dir/launch-pocketcosm.sh"' not in session:
@@ -28,7 +35,8 @@ def main():
     for stop in ("CPU reached", "active firmware flags", "120 MB RAM"):
         if stop not in monitor:
             raise AssertionError(f"resource monitor lacks emergency stop: {stop}")
-    if "pgrep -x pd | wc -l" not in session or '"$pd_count" -ne 1' not in session:
+    if ("pgrep -x pd || true" not in session or "wc -l" not in session
+            or '"$pd_count" -ne 1' not in session):
         raise AssertionError("session does not enforce exactly one Pd engine")
     for behavior in ("systemctl --user stop pocketcosm.service",
                      "systemctl --user start pocketcosm.service",

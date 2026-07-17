@@ -1,7 +1,9 @@
 #!/bin/bash
-set -eu
+set -euo pipefail
 
 project_dir="$(cd "$(dirname "$0")/.." && pwd)"
+# shellcheck source=../pocketcosm-audio-devices.sh
+source "$project_dir/pocketcosm-audio-devices.sh"
 runtime_dir=${XDG_RUNTIME_DIR:-/tmp}
 sample_rate=48000
 audio_buffer_ms=80
@@ -20,6 +22,14 @@ fi
 exec 9>"$runtime_dir/pocketcosm-engine.lock"
 if ! flock -n 9; then
   echo "Preflight failed: the Pocketcosm audio lock is already held" >&2
+  exit 2
+fi
+
+# Listening approval must identify the exact engine and harness revision. The
+# user's tracked preset bank is intentionally mutable and is the sole exception.
+if ! git -C "$project_dir" diff --quiet -- . ':(exclude)presets.txt' || \
+   ! git -C "$project_dir" diff --cached --quiet -- . ':(exclude)presets.txt'; then
+  echo "Preflight failed: uncommitted Pocketcosm code cannot produce listening provenance" >&2
   exit 2
 fi
 
@@ -64,10 +74,9 @@ fi
 
 capture_devices=$(arecord -l 2>&1 || true)
 playback_devices=$(aplay -l 2>&1 || true)
-capture_card=$(printf '%s\n' "$capture_devices" | awk '
-  /^card [0-9]+:/ {gsub(":", "", $2); print $2; exit}')
-capture_device=$(printf '%s\n' "$capture_devices" | awk '
-  /^card [0-9]+:/ {gsub(":", "", $6); print $6; exit}')
+capture_pair=$(printf '%s\n' "$capture_devices" | pocketcosm_first_capture_pair)
+capture_card=${capture_pair%% *}
+capture_device=${capture_pair#* }
 if [ -z "${capture_card:-}" ] || [ -z "${capture_device:-}" ]; then
   echo "Preflight failed: no stereo capture interface is connected" >&2
   exit 1
@@ -85,6 +94,7 @@ fi
 
 echo "Pocketcosm ambient hardware preflight passed"
 printf 'commit=%s\n' "$(git -C "$project_dir" rev-parse --short HEAD)"
+printf 'worktree=%s\n' "clean-except-user-presets"
 printf 'available_memory_kb=%s\n' "$available_kb"
 printf 'temperature_c=%s\n' "$temperature"
 printf 'firmware_throttled=%s\n' "$throttled"
