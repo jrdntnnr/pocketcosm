@@ -72,6 +72,7 @@ from pocketcosm_ui_shell import (
     RouteStack,
     TouchControl,
     advanced_sound_controls,
+    advanced_sound_group_controls,
     audio_setup_controls,
     browser_header_controls,
     controls_at,
@@ -280,6 +281,15 @@ VARIATION_MACROS_BY_BANK = {
     2: GLITCH_VARIATION_MACROS,
     3: MULTIDELAY_VARIATION_MACROS,
 }
+
+# These hero paths currently use Ambient Core profiles. Their four-way
+# selections change parameter starting points but do not yet reach the active
+# topology, so the UI labels them honestly until Phase 2 wires that DSP.
+MACRO_ONLY_VARIATION_EFFECTS = {(0, 0), (1, 0), (1, 1), (1, 2)}
+
+
+def variation_role(identity):
+    return "STARTING VARIATION" if identity in MACRO_ONLY_VARIATION_EFFECTS else "BEHAVIOR"
 
 
 def bank_effect_for_engine(mode, variant):
@@ -561,6 +571,20 @@ EDIT_SLIDERS_BY_EFFECT = {
     ),
 }
 
+ADVANCED_GROUPS = ("CORE", "RHYTHM", "CHARACTER", "SHARED")
+ADVANCED_GROUP_COLORS = (TEAL, GOLD, ORANGE, PURPLE)
+
+
+def edit_sliders_for_group(identity, group):
+    """Return only one purpose-based page from the active effect schema."""
+    return tuple(
+        (parameter.bridge_key, parameter.label, parameter.low, parameter.high,
+         _EFFECT_PARAMETER_COLORS.get(parameter.bridge_key, TEAL),
+         parameter.unit, parameter.curve)
+        for parameter in schema_for(identity)
+        if parameter.group == group
+    )
+
 # Phase 0 namespaced schema is the runtime authority.  The legacy literal
 # above remains temporarily as a readable migration reference while presets
 # still use the old Pd keys; editor labels/ranges now come from the validated
@@ -737,6 +761,7 @@ class PocketcosmUI:
             os.environ.get("POCKETCOSM_LISTENING_REVIEWS", DEFAULT_LISTENING_REVIEW_PATH)
         )
         self.edit_view = 0
+        self.advanced_group_index = 0
         self.sub = [0, 0, 0, 0, 0, 0]  # remembered variant per engine
         self.subdiv = 1  # tempo subdivision index
         self.revstyle = 0  # reverb style index
@@ -1966,7 +1991,7 @@ class PocketcosmUI:
         self.select_effect(bank, self.bank_effect[bank])
 
     def select_variation(self, variation):
-        """Select and restore one of four bank-specific DSP behaviors."""
+        """Restore a four-way DSP behavior or an honestly labelled macro."""
         identity = self.active_effect()
         if identity is None or identity[0] not in VARIATION_NAMES_BY_BANK:
             return
@@ -2879,7 +2904,9 @@ class PocketcosmUI:
         headings = {
             "sound_bank": "CHOOSE EFFECT · BANK",
             "sound_effect": f"CHOOSE EFFECT · {BANK_NAMES[bank]}",
-            "sound_variation": f"CHOOSE BEHAVIOR · {effects[effect]}",
+            "sound_variation": (
+                f"CHOOSE {variation_role((bank, effect))} · {effects[effect]}"
+            ),
             "sound_preset": f"PRESETS · CURRENT SLOT {int(self.state['preset_slot']) + 1}",
         }
         self.header_v2(headings[route])
@@ -2902,7 +2929,7 @@ class PocketcosmUI:
                 sublabel = "SELECT EFFECT"
             elif control.key.startswith("variation_"):
                 active = control.payload == variation
-                sublabel = "SELECT PERFORMANCE BEHAVIOR"
+                sublabel = f"SELECT {variation_role((bank, effect))}"
             elif control.key.startswith("preset_") and control.key not in (
                     "preset_save", "preset_advanced", "preset_bank"):
                 slot = int(control.payload)
@@ -2925,15 +2952,37 @@ class PocketcosmUI:
             self.panel_control(control, active=active, color=item_color,
                                sublabel=sublabel)
 
+    def advanced_sound_specs(self):
+        identity = self.active_effect()
+        pages = tuple(edit_sliders_for_group(identity, group) for group in ADVANCED_GROUPS)
+        index = max(0, min(
+            len(ADVANCED_GROUPS) - 1, getattr(self, "advanced_group_index", 0)
+        ))
+        if not pages[index]:
+            index = next((candidate for candidate, specs in enumerate(pages) if specs), 0)
+            self.advanced_group_index = index
+        return pages, index, pages[index]
+
     def advanced_sound_page_v2(self):
         labels = self.sound_labels()
-        self.header_v2(f"EDIT · {labels[1]} / {labels[2]}")
-        specs = edit_sliders_for_effect(self.active_effect())
+        pages, group_index, specs = self.advanced_sound_specs()
+        self.header_v2(
+            f"EDIT · {labels[1]} / {labels[2]} · {ADVANCED_GROUPS[group_index]}"
+        )
         controls = {
-            control.key: control for control in advanced_sound_controls(len(specs))
+            control.key: control for control in advanced_sound_group_controls(len(specs))
         }
         self.panel_control(controls["browser_back"], color=BLUE)
         self.panel_control(controls["browser_done"], active=True, color=TEAL)
+        for index, group in enumerate(ADVANCED_GROUPS):
+            count = len(pages[index])
+            self.panel_control(
+                controls[f"advanced_group_{index}"],
+                active=index == group_index,
+                color=ADVANCED_GROUP_COLORS[index] if count else MUTED,
+                label="OUTPUT" if group == "SHARED" else group,
+                sublabel=f"{count} CONTROLS" if count else "NOT USED",
+            )
         for index, spec in enumerate(specs):
             self.fader(self.control_rect(controls[f"advanced_{index}"]), spec[4],
                        self.state[spec[0]], spec[2], spec[3], spec[1], spec[5], spec[6])
@@ -4243,9 +4292,9 @@ class PocketcosmUI:
             return True
 
         if route == "advanced_sound":
-            specs = edit_sliders_for_effect(self.active_effect())
+            pages, _group_index, specs = self.advanced_sound_specs()
             controls = {
-                control.key: control for control in advanced_sound_controls(len(specs))
+                control.key: control for control in advanced_sound_group_controls(len(specs))
             }
             control = controls_at(controls.values(), pos)
             if control is None:
@@ -4255,6 +4304,10 @@ class PocketcosmUI:
             elif control.key == "browser_done":
                 self.router.return_to_root()
                 self.set_root_route(self.router.root)
+            elif control.key.startswith("advanced_group_"):
+                index = int(control.payload)
+                if pages[index]:
+                    self.advanced_group_index = index
             elif control.key.startswith("advanced_") and control.key[9:].isdigit():
                 index = int(control.key[9:])
                 spec = specs[index]

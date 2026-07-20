@@ -22,7 +22,9 @@ def load_ui():
 
 def main():
     ui = load_ui()
-    from pocketcosm_ui_shell import advanced_sound_controls, validate_touch_geometry
+    from pocketcosm_ui_shell import (
+        advanced_sound_group_controls, validate_touch_geometry,
+    )
 
     identities = {
         (bank, effect)
@@ -49,9 +51,22 @@ def main():
         for key, label, low, high, _color, _unit, curve in specs:
             if not label or low >= high or curve not in ("lin", "log"):
                 raise AssertionError(f"invalid {identity} editor spec for {key}")
-        failures = validate_touch_geometry(advanced_sound_controls(len(specs)))
-        if failures:
-            raise AssertionError(f"{identity} editor geometry failed: {failures}")
+        grouped = []
+        for group in ui.ADVANCED_GROUPS:
+            page = ui.edit_sliders_for_group(identity, group)
+            grouped.extend(page)
+            if len(page) > 4:
+                raise AssertionError(f"{identity} {group} page is too dense")
+            if page:
+                failures = validate_touch_geometry(
+                    advanced_sound_group_controls(len(page))
+                )
+                if failures:
+                    raise AssertionError(
+                        f"{identity} {group} editor geometry failed: {failures}"
+                    )
+        if {spec[0] for spec in grouped} != set(keys):
+            raise AssertionError(f"{identity} grouped editor lost a control")
 
     semantic = {"ambient_time", "ambient_evolution", "ambient_regenerate"}
     for effect in range(3):
@@ -69,8 +84,13 @@ def main():
         if required not in labels:
             raise AssertionError(f"{identity} editor lost its defining control: {required}")
 
+    if ui.variation_role((1, 0)) != "STARTING VARIATION":
+        raise AssertionError("macro-only ambient selection is still presented as DSP behavior")
+    if ui.variation_role((2, 2)) != "BEHAVIOR":
+        raise AssertionError("ARP's real pitch-path behaviors were downgraded to macros")
+
     source = (ROOT / "pocketcosm-ui.py").read_text(encoding="utf-8")
-    if source.count("edit_sliders_for_effect(self.active_effect())") < 2:
+    if source.count("self.advanced_sound_specs()") < 2:
         raise AssertionError("drawing and hit testing do not share the effect editor specs")
     print("Effect-specific editor mapping test passed")
 

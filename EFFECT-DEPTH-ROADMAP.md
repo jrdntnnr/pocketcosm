@@ -71,12 +71,12 @@ these states a migration path or a truthful compatibility editor.
 - [ ] Add crash-safe preset migration: all existing 30-value presets must load
   identically, while new fields use deterministic defaults.
 - [x] Retain per-effect parameter memory when switching effects and behaviours.
-- [ ] Build Core, Rhythm, Character, and Shared Output editor groups. Show only
+- [x] Build Core, Rhythm, Character, and Shared Output editor groups. Show only
   applicable groups, use paging instead of a denser screen, and keep primary
   performance controls one tap away.
 - [ ] Make every displayed control pass an automated send-to-DSP contract test;
   reject controls that have no consumer on the active signal path.
-- [ ] Distinguish **Behaviour** (a topology or sequence) from **Variation** (a
+- [x] Distinguish **Behaviour** (a topology or sequence) from **Variation** (a
   parameter starting point). Do not imply topology when only a macro changes.
 - [x] Extend preset, project, recovery, A/B scene, Motion, and MIDI persistence
   to the new parameter schema before adding large numbers of controls.
@@ -95,7 +95,9 @@ parallel dry pitch path as SOURCE PITCH LAYER. Preset companions, projects,
 checksummed recovery, A/B scenes, Motion storage, and effect-aware MIDI pages
 round-trip the document without modifying `presets.txt`. Schema, UI, switching,
 persistence, recovery, MIDI, Pd load, render-safety, and long-core tests pass.
-The old-preset null/tolerance gate and paged editor remain open.
+The editor now uses four 52-pixel touch tabs and shows no more than four
+purpose-related controls at once; unavailable groups are identified instead of
+filled with generic controls. The old-preset null/tolerance gate remains open.
 
 ## Phase 1 — ARP becomes a musical arpeggiator
 

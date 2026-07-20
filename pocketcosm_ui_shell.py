@@ -213,6 +213,36 @@ def advanced_sound_controls(slider_count: int = 8) -> tuple[TouchControl, ...]:
     return tuple(controls)
 
 
+def advanced_sound_group_controls(slider_count: int = 3) -> tuple[TouchControl, ...]:
+    """Touch-safe paged editor: four purpose tabs and up to four controls."""
+    if not 1 <= slider_count <= 4:
+        raise ValueError("advanced sound group supports one to four sliders")
+    controls = list(browser_header_controls())
+    groups = ("CORE", "RHYTHM", "CHARACTER", "SHARED")
+    for index, label in enumerate(groups):
+        controls.append(TouchControl(
+            f"advanced_group_{index}", (18 + index * 151, 64, 143, 52),
+            label, "selection", payload=index,
+        ))
+    for index in range(slider_count):
+        column, row = index % 2, index // 2
+        bounds = (18 + column * 310, 126 + row * 66, 294, 56)
+        if slider_count % 2 and index == slider_count - 1:
+            bounds = (18, 126 + row * 66, 604, 56)
+        controls.append(TouchControl(
+            f"advanced_{index}", bounds,
+            f"PARAMETER {index + 1}", "slider", payload=index,
+        ))
+    controls.extend((
+        TouchControl("advanced_demo", (18, 344, 140, 60), "DEMO INPUT", "action"),
+        TouchControl("advanced_sync", (166, 344, 104, 60), "SYNC", "selection"),
+        TouchControl("advanced_verb", (278, 344, 104, 60), "REVERB", "selection"),
+        TouchControl("advanced_clock", (390, 344, 104, 60), "MIDI CLK", "action"),
+        TouchControl("advanced_save", (502, 344, 120, 60), "SAVE SLOT", "action"),
+    ))
+    return tuple(controls)
+
+
 def loop_controls(layer: int = 0) -> tuple[TouchControl, ...]:
     controls = (
         TouchControl("loop_layer_a", (18, 66, 294, 56), "LAYER A", "selection", payload=0),

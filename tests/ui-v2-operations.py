@@ -22,6 +22,7 @@ if str(ROOT) not in sys.path:
 
 from pocketcosm_ui_shell import (
     advanced_sound_controls,
+    advanced_sound_group_controls,
     audio_setup_controls,
     exit_controls,
     loop_controls,
@@ -126,6 +127,12 @@ def main():
         if "action preset_save" not in messages:
             raise SystemExit("v2 preset save did not reach the existing protocol")
         controller.pointer_down(center(by_key(presets, "preset_advanced")))
+        grouped = advanced_sound_group_controls(
+            len(controller.advanced_sound_specs()[2])
+        )
+        controller.pointer_down(center(by_key(grouped, "advanced_group_2")))
+        if controller.advanced_group_index != 2:
+            raise SystemExit("v2 advanced editor did not open Character page")
         advanced = advanced_sound_controls()
         for key in ("advanced_demo", "advanced_sync", "advanced_verb", "advanced_clock"):
             controller.pointer_down(center(by_key(advanced, key)))

@@ -60,15 +60,18 @@ Interface:
   clears protected regeneration. Bypass is under Mix / Master and Menu / Audio
   & System so Play remains focused on shaping the ambient output. TONE shapes
   both the audible field and the spectrum retained by its regeneration loop.
-- Micro Loop effects each expose four additional touch variations: SHARDS,
-  OCTAVES, FIFTHS, and DRIFT for MOSAIC; GRID, SKIP, BURST, and SPARSE for SEQ;
-  and RISE, FALL, PENDULUM, and SCATTER for GLIDE. Each variation changes the
-  fragment trigger, duration, pitch path, and repeat topology.
-- Granules effects also expose four touch variations: MIST, BLOOM, PULSE, and
+- Micro Loop exposes GRID, SKIP, BURST, and SPARSE behaviours for SEQ, plus
+  RISE, FALL, PENDULUM, and SCATTER for GLIDE. These change fragment triggers,
+  duration, pitch path, and repeat topology. MOSAIC's SHARDS, OCTAVES, FIFTHS,
+  and DRIFT are currently labelled **Starting Variations** because they apply
+  macros to its active Ambient Core profile; topology wiring is tracked in the
+  effect-depth roadmap.
+- Granules exposes four **Starting Variations** per effect: MIST, BLOOM, PULSE, and
   BACKWASH for BLOOM; DRONE, DESCEND, RESONATE, and INFINITE for TUNNEL; and
-  FORWARD, REVERSE, ALTERNATE, and RANDOM for CONSTELLATION. They change onset/clock
-  scheduling, scan direction, pitch trajectory, chain length, and Clouds
-  texture while retaining the bank's live-input response.
+  FORWARD, REVERSE, ALTERNATE, and RANDOM for CONSTELLATION. They currently set
+  distinct TIME, EVOLUTION, REGENERATE, space, tone, and capture starting
+  points. Their older Clouds compatibility paths contain distinct schedulers,
+  but those paths are muted while the protected Ambient Core is active.
 - Glitch effects expose four variations each: QUARTERS, SYNCOPATE, TUMBLE, and
   FRACTURE for BLOCKS; GATE, STUTTER, BURST, and CHANCE for INTERRUPT; and
   UPWARD, DOWNWARD, BOUNCE, and RANDOM for ARP. These change trigger masks,
@@ -129,7 +132,10 @@ Interface:
   preset list performs the same overwrite of the active slot. To change the
   slot's effect itself, use **Choose Effect**, select Bank → Effect → Behavior,
   edit the resulting sound, and save it to the active slot.
-  The editor changes with the recalled effect: BLOOM exposes Memory, Evolution,
+  Advanced Sound separates parameters into touch-safe **Core**, **Rhythm**,
+  **Character**, and **Output** pages; groups unused by the current processor
+  are marked instead of being filled with generic controls. The editor changes with the recalled effect:
+  BLOOM exposes Memory, Evolution,
   and Regenerate; BLOCKS exposes Block Size, Activity, Trigger, and Repeats;
   ARP exposes note length, tempo, root pitch, source pitch layer, activity, and
   repeats; WARP exposes rate, regeneration,
