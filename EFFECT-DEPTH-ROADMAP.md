@@ -138,14 +138,14 @@ discontinuities; legacy ARP Down/Random preset routing remains active.
 
 ### Shared Ambient Core
 
-- [ ] Route Behaviour into active Ambient Core scheduling, voice, pitch,
+- [x] Route Behaviour into active Ambient Core scheduling, voice, pitch,
   diffusion, and feedback topology rather than only applying parameter macros.
-- [ ] Expose Capture policy: Always, Onset, Manual, and Hold Existing.
-- [ ] Expose voice density/count, particle life, attack/release, stereo width,
+- [x] Expose Capture policy: Always, Onset, Manual, and Hold Existing.
+- [x] Expose voice density/count, particle life, attack/release, stereo width,
   diffusion, and retained-spectrum damping.
 - [ ] Expose pitch set, pitch probability, harmonic level, and safe pitch range.
-- [ ] Separate regeneration amount from regeneration damping and topology.
-- [ ] Preserve the simple TIME × EVOLUTION × REGENERATE performance surface;
+- [x] Separate regeneration amount from regeneration damping and topology.
+- [x] Preserve the simple TIME × EVOLUTION × REGENERATE performance surface;
   deeper parameters belong on paged editors.
 
 ### BLOOM
@@ -178,6 +178,19 @@ discontinuities; legacy ARP Down/Random preset routing remains active.
 Acceptance gate: each hero's four behaviours remain recognizably related but
 have measurably different event arcs and stereo/feedback topology; the hero can
 evolve for two minutes without requiring Motion automation.
+
+Implementation note, 2026-07-20: schema-v1 Ambient Core effects now expose
+eight bounded deep controls on the existing touch-safe editor pages. Capture
+policy preserves the former energy/onset union as the default while adding
+Onset, Manual, and protected Hold Existing modes. Behaviour reaches the live
+scheduler cadence, voice count/life/envelopes/pan, diffusion, harmonic
+injection, feedback tap timing, and retained-spectrum damping. The legacy
+TIME × EVOLUTION × REGENERATE Play surface is unchanged. The default envelope
+math remains level-compatible with the established core; a dedicated render
+fixture proves four Mosaic Behaviours are measurably distinct, and one-minute
+isolated renders of all four ambient heroes remain stereo, unclipped, active,
+and non-repeating. Hero-specific pitch probability/range and topology controls
+remain open below.
 
 ## Phase 3 — Micro Loop construction
 

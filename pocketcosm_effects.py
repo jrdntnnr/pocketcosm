@@ -61,7 +61,8 @@ class EffectParameter:
             value = self.low
         value = max(self.low, min(self.high, value))
         if self.bridge_key in (
-                "arp_length", "arp_octaves", "arp_scale", "arp_direction"):
+                "arp_length", "arp_octaves", "arp_scale", "arp_direction",
+                "ambient_capture_policy", "ambient_voice_count"):
             value = round(value)
         return value
 
@@ -75,6 +76,10 @@ _BRIDGE_DEFAULTS = {
     "arp_gate": 0.72, "arp_voice_mix": 0.82, "arp_length": 8,
     "arp_swing": 0, "arp_octaves": 2, "arp_scale": 1,
     "arp_direction": 0,
+    "ambient_capture_policy": 0, "ambient_voice_count": 8,
+    "ambient_particle_life": 1, "ambient_attack": 320,
+    "ambient_release": 1800, "ambient_width": 0.85,
+    "ambient_diffusion_depth": 0.72, "ambient_damping": 0.35,
 }
 
 
@@ -98,11 +103,19 @@ _DEFINITIONS = {
         ("memory", "ambient_time", "MEMORY / FRAGMENT", 0, 1, "%", "lin", "CORE", "pt-ambient-scheduler.pd"),
         ("evolution", "ambient_evolution", "EVOLUTION / OVERLAP", 0, 1, "%", "lin", "CORE", "pt-ambient-scheduler.pd"),
         ("regenerate", "ambient_regenerate", "REGENERATE", 0, 1, "%", "lin", "CORE", "pt-ambient-core.pd"),
+        ("voice_count", "ambient_voice_count", "OVERLAP VOICES", 1, 8, "voices", "lin", "CORE", "pt-ambient-scheduler.pd"),
+        ("particle_life", "ambient_particle_life", "FRAGMENT LIFE", 0.25, 2, "x", "lin", "RHYTHM", "pt-ambient-scheduler.pd"),
+        ("attack", "ambient_attack", "FRAGMENT ATTACK", 10, 2000, "ms", "log", "RHYTHM", "pt-ambient-voice.pd"),
+        ("release", "ambient_release", "FRAGMENT RELEASE", 50, 6000, "ms", "log", "RHYTHM", "pt-ambient-voice.pd"),
+        ("capture_policy", "ambient_capture_policy", "CAPTURE POLICY", 0, 3, "policy", "lin", "RHYTHM", "pt-ambient-memory.pd"),
         ("capture_sensitivity", "onset", "CAPTURE SENS", 0, 1, "%", "lin", "CHARACTER", "pt-ambient-memory.pd"),
         ("source_pitch", "pitch", "SOURCE PITCH", -24, 24, "st", "lin", "SHARED", "pt-pitch.pd"),
         ("space", "space", "FIELD SIZE", 0, 1, "%", "lin", "CHARACTER", "pt-ambient-core.pd"),
+        ("width", "ambient_width", "STEREO SPREAD", 0, 1, "%", "lin", "CHARACTER", "pt-ambient-scheduler.pd"),
+        ("diffusion", "ambient_diffusion_depth", "DIFFUSION", 0, 1, "%", "lin", "CHARACTER", "pt-ambient-diffusion.pd"),
         ("tone", "tone", "TONE", 50, 120, "midi", "lin", "SHARED", "pt-ambient-core.pd", "pt-output.pd"),
         ("mix", "mix", "WET MIX", 0, 1, "%", "lin", "SHARED", "pt-output.pd"),
+        ("damping", "ambient_damping", "REGEN DAMPING", 0, 1, "%", "lin", "SHARED", "pt-ambient-core.pd"),
     ),
     "seq": (
         ("step_length", "grain", "STEP LENGTH", 40, 900, "ms", "log", "CORE", "pt-microloop.pd"),
@@ -128,28 +141,52 @@ _DEFINITIONS = {
         ("memory", "ambient_time", "MEMORY", 0, 1, "%", "lin", "CORE", "pt-ambient-scheduler.pd"),
         ("evolution", "ambient_evolution", "EVOLUTION", 0, 1, "%", "lin", "CORE", "pt-ambient-scheduler.pd"),
         ("regenerate", "ambient_regenerate", "REGENERATE", 0, 1, "%", "lin", "CORE", "pt-ambient-core.pd"),
+        ("voice_count", "ambient_voice_count", "BLOOM DENSITY", 1, 8, "voices", "lin", "CORE", "pt-ambient-scheduler.pd"),
+        ("particle_life", "ambient_particle_life", "SWELL LIFE", 0.25, 2, "x", "lin", "RHYTHM", "pt-ambient-scheduler.pd"),
+        ("attack", "ambient_attack", "SWELL ATTACK", 10, 2000, "ms", "log", "RHYTHM", "pt-ambient-voice.pd"),
+        ("release", "ambient_release", "SWELL RELEASE", 50, 6000, "ms", "log", "RHYTHM", "pt-ambient-voice.pd"),
+        ("capture_policy", "ambient_capture_policy", "CAPTURE POLICY", 0, 3, "policy", "lin", "RHYTHM", "pt-ambient-memory.pd"),
         ("capture_sensitivity", "onset", "CAPTURE SENS", 0, 1, "%", "lin", "CHARACTER", "pt-ambient-memory.pd"),
         ("space", "space", "BLOOM SPACE", 0, 1, "%", "lin", "CHARACTER", "pt-ambient-core.pd"),
         ("brightness", "tone", "BRIGHTNESS", 50, 120, "midi", "lin", "CHARACTER", "pt-ambient-core.pd"),
+        ("width", "ambient_width", "BLOOM SPREAD", 0, 1, "%", "lin", "CHARACTER", "pt-ambient-scheduler.pd"),
         ("mix", "mix", "WET MIX", 0, 1, "%", "lin", "SHARED", "pt-output.pd"),
+        ("diffusion", "ambient_diffusion_depth", "DIFFUSION", 0, 1, "%", "lin", "SHARED", "pt-ambient-diffusion.pd"),
+        ("damping", "ambient_damping", "REGEN DAMPING", 0, 1, "%", "lin", "SHARED", "pt-ambient-core.pd"),
     ),
     "tunnel": (
         ("cycle_depth", "ambient_time", "CYCLE DEPTH", 0, 1, "%", "lin", "CORE", "pt-ambient-scheduler.pd"),
         ("drift", "ambient_evolution", "DRIFT", 0, 1, "%", "lin", "CORE", "pt-ambient-scheduler.pd"),
         ("sustain", "ambient_regenerate", "SUSTAIN", 0, 1, "%", "lin", "CORE", "pt-ambient-core.pd"),
+        ("voice_count", "ambient_voice_count", "CYCLE VOICES", 1, 8, "voices", "lin", "CORE", "pt-ambient-scheduler.pd"),
+        ("particle_life", "ambient_particle_life", "CYCLE LIFE", 0.25, 2, "x", "lin", "RHYTHM", "pt-ambient-scheduler.pd"),
+        ("attack", "ambient_attack", "TUNNEL ATTACK", 10, 2000, "ms", "log", "RHYTHM", "pt-ambient-voice.pd"),
+        ("release", "ambient_release", "TUNNEL RELEASE", 50, 6000, "ms", "log", "RHYTHM", "pt-ambient-voice.pd"),
+        ("capture_policy", "ambient_capture_policy", "CAPTURE POLICY", 0, 3, "policy", "lin", "RHYTHM", "pt-ambient-memory.pd"),
         ("capture_sensitivity", "onset", "CAPTURE SENS", 0, 1, "%", "lin", "CHARACTER", "pt-ambient-memory.pd"),
         ("chamber", "space", "CHAMBER", 0, 1, "%", "lin", "CHARACTER", "pt-ambient-core.pd"),
         ("filter", "tone", "FILTER", 50, 120, "midi", "lin", "CHARACTER", "pt-ambient-core.pd"),
+        ("width", "ambient_width", "STEREO ORBIT", 0, 1, "%", "lin", "CHARACTER", "pt-ambient-scheduler.pd"),
         ("mix", "mix", "WET MIX", 0, 1, "%", "lin", "SHARED", "pt-output.pd"),
+        ("diffusion", "ambient_diffusion_depth", "DIFFUSION", 0, 1, "%", "lin", "SHARED", "pt-ambient-diffusion.pd"),
+        ("damping", "ambient_damping", "TUNNEL DAMPING", 0, 1, "%", "lin", "SHARED", "pt-ambient-core.pd"),
     ),
     "constellation": (
         ("memory_range", "ambient_time", "MEMORY RANGE", 0, 1, "%", "lin", "CORE", "pt-ambient-scheduler.pd"),
         ("movement", "ambient_evolution", "MOVEMENT", 0, 1, "%", "lin", "CORE", "pt-ambient-scheduler.pd"),
         ("tail", "ambient_regenerate", "TAIL", 0, 1, "%", "lin", "CORE", "pt-ambient-core.pd"),
+        ("voice_count", "ambient_voice_count", "PARTICLE COUNT", 1, 8, "voices", "lin", "CORE", "pt-ambient-scheduler.pd"),
+        ("particle_life", "ambient_particle_life", "PARTICLE LIFE", 0.25, 2, "x", "lin", "RHYTHM", "pt-ambient-scheduler.pd"),
+        ("attack", "ambient_attack", "PARTICLE ATTACK", 10, 2000, "ms", "log", "RHYTHM", "pt-ambient-voice.pd"),
+        ("release", "ambient_release", "PARTICLE RELEASE", 50, 6000, "ms", "log", "RHYTHM", "pt-ambient-voice.pd"),
+        ("capture_policy", "ambient_capture_policy", "CAPTURE POLICY", 0, 3, "policy", "lin", "RHYTHM", "pt-ambient-memory.pd"),
         ("attack_sensitivity", "onset", "ATTACK SENS", 0, 1, "%", "lin", "CHARACTER", "pt-ambient-memory.pd"),
         ("field_size", "space", "FIELD SIZE", 0, 1, "%", "lin", "CHARACTER", "pt-ambient-core.pd"),
         ("tone", "tone", "TONE", 50, 120, "midi", "lin", "CHARACTER", "pt-ambient-core.pd"),
+        ("width", "ambient_width", "STEREO SPREAD", 0, 1, "%", "lin", "CHARACTER", "pt-ambient-scheduler.pd"),
         ("mix", "mix", "WET MIX", 0, 1, "%", "lin", "SHARED", "pt-output.pd"),
+        ("diffusion", "ambient_diffusion_depth", "DIFFUSION", 0, 1, "%", "lin", "SHARED", "pt-ambient-diffusion.pd"),
+        ("damping", "ambient_damping", "TAIL DAMPING", 0, 1, "%", "lin", "SHARED", "pt-ambient-core.pd"),
     ),
     "blocks": (
         ("block_size", "grain", "BLOCK SIZE", 30, 350, "ms", "log", "CORE", "pt-glitch.pd"),

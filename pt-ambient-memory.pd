@@ -62,7 +62,7 @@
 #X msg 610 240 0;
 #X obj 610 270 pack f 35;
 #X obj 610 300 line~;
-#X obj 20 225 max~;
+#X obj 20 225 pt-ambient-capture-policy;
 #X obj 150 115 env~ 1024;
 #X obj 90 145 max;
 #X obj 740 350 r pc-ambient-profile;

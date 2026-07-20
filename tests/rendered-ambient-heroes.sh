@@ -30,6 +30,8 @@ printf 'commit=%s\nrequested=%s\nsample_rate=48000\n' "$commit" "$requested" >"$
 names=(bloom tunnel mosaic constellation warp)
 modes=(0 0 5 0 4)
 variants=(0 1 0 2 2)
+behaviours=(0 0 0 0 0)
+behaviour_override=${POCKETCOSM_TEST_BEHAVIOUR:-}
 files=()
 rendered_names=()
 for index in "${!names[@]}"; do
@@ -59,11 +61,12 @@ for index in "${!names[@]}"; do
   files+=("$file")
   rendered_names+=("$name")
   rm -f "$file"
+  behaviour=${behaviour_override:-${behaviours[$index]}}
   nice -n 10 timeout 75 pd -nogui -noaudio -stderr -r 48000 \
     -path "$project_dir/build/mi4pd/release/lib" \
     -path "$project_dir/third_party/rjlib/rj" \
     -path "$project_dir" \
-    -send "pc-test-file $file; pc-test-duration 65000; pc-test-mode ${modes[$index]}; pc-test-variant ${variants[$index]};" \
+    -send "pc-test-file $file; pc-test-duration 65000; pc-test-mode ${modes[$index]}; pc-test-variant ${variants[$index]}; pc-test-behaviour $behaviour;" \
     -open "$project_dir/tests/render-ambient-hero.pd" >"$log" 2>&1
   if grep -F "couldn't create" "$log"; then
     echo "$name render could not instantiate its complete DSP graph" >&2

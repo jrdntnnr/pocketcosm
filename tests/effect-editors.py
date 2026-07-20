@@ -84,8 +84,8 @@ def main():
         if required not in labels:
             raise AssertionError(f"{identity} editor lost its defining control: {required}")
 
-    if ui.variation_role((1, 0)) != "STARTING VARIATION":
-        raise AssertionError("macro-only ambient selection is still presented as DSP behavior")
+    if ui.variation_role((1, 0)) != "BEHAVIOR" or ui.variation_role((0, 0)) != "BEHAVIOR":
+        raise AssertionError("active Ambient Core topology is still presented as a macro")
     if ui.variation_role((2, 2)) != "BEHAVIOR":
         raise AssertionError("ARP's real pitch-path behaviors were downgraded to macros")
 

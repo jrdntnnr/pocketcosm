@@ -1,7 +1,7 @@
 #N canvas 20 20 1240 820 10;
 #X obj 20 20 netreceive -u 9001;
 #X obj 20 50 route set action sync;
-#X obj 20 85 route demo freeze bypass mode grain delay bpm pitch pitchmix texture density onset tone feedback space mix loop_record loop_play loop_reverse loop_route preset_slot loop_halfspeed subdivision reverb_style midiclock clouds_mode input_gain output_gain master_volume variant source_monitor loop_monitor mod_depth mod_rate loop_quantize loop_bars effect_variation event_direction midi_custom ambient_capture ambient_time ambient_evolution ambient_regenerate ambient_seed arp_gate arp_voice_mix arp_length arp_swing arp_octaves arp_scale arp_direction arp_step_0 arp_step_1 arp_step_2 arp_step_3 arp_step_4 arp_step_5 arp_step_6 arp_step_7 arp_step_8 arp_step_9 arp_step_10 arp_step_11 arp_step_12 arp_step_13 arp_step_14 arp_step_15 arp_note_0 arp_note_1 arp_note_2 arp_note_3 arp_note_4 arp_note_5 arp_note_6 arp_note_7 arp_note_count arp_seed arp_onset_reset;
+#X obj 20 85 route demo freeze bypass mode grain delay bpm pitch pitchmix texture density onset tone feedback space mix loop_record loop_play loop_reverse loop_route preset_slot loop_halfspeed subdivision reverb_style midiclock clouds_mode input_gain output_gain master_volume variant source_monitor loop_monitor mod_depth mod_rate loop_quantize loop_bars effect_variation event_direction midi_custom ambient_capture ambient_time ambient_evolution ambient_regenerate ambient_seed arp_gate arp_voice_mix arp_length arp_swing arp_octaves arp_scale arp_direction arp_step_0 arp_step_1 arp_step_2 arp_step_3 arp_step_4 arp_step_5 arp_step_6 arp_step_7 arp_step_8 arp_step_9 arp_step_10 arp_step_11 arp_step_12 arp_step_13 arp_step_14 arp_step_15 arp_note_0 arp_note_1 arp_note_2 arp_note_3 arp_note_4 arp_note_5 arp_note_6 arp_note_7 arp_note_count arp_seed arp_onset_reset ambient_capture_policy ambient_voice_count ambient_particle_life ambient_attack ambient_release ambient_width ambient_diffusion_depth ambient_damping;
 #X obj 20 130 t f f;
 #X obj 20 160 s pc-demo;
 #X obj 85 160 s pc-demo-r;
@@ -217,6 +217,14 @@
 #X obj 170 750 s pc-arp-seed;
 #X obj 290 750 s pc-arp-onset-reset;
 #X obj 430 750 s pc-arp-reset;
+#X obj 550 750 s pc-ambient-capture-policy;
+#X obj 720 750 s pc-ambient-voice-count;
+#X obj 880 750 s pc-ambient-particle-life;
+#X obj 1050 750 s pc-ambient-attack;
+#X obj 550 780 s pc-ambient-release;
+#X obj 720 780 s pc-ambient-width;
+#X obj 880 780 s pc-ambient-diffusion-depth;
+#X obj 1080 780 s pc-ambient-damping;
 #X connect 0 0 1 0;
 #X connect 1 0 2 0;
 #X connect 1 1 66 0;
@@ -370,3 +378,11 @@
 #X connect 2 77 215 0;
 #X connect 2 78 216 0;
 #X connect 66 13 217 0;
+#X connect 2 79 218 0;
+#X connect 2 80 219 0;
+#X connect 2 81 220 0;
+#X connect 2 82 221 0;
+#X connect 2 83 222 0;
+#X connect 2 84 223 0;
+#X connect 2 85 224 0;
+#X connect 2 86 225 0;

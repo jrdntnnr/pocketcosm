@@ -291,10 +291,9 @@ VARIATION_MACROS_BY_BANK = {
     3: MULTIDELAY_VARIATION_MACROS,
 }
 
-# These hero paths currently use Ambient Core profiles. Their four-way
-# selections change parameter starting points but do not yet reach the active
-# topology, so the UI labels them honestly until Phase 2 wires that DSP.
-MACRO_ONLY_VARIATION_EFFECTS = {(0, 0), (1, 0), (1, 1), (1, 2)}
+# Phase 2 routes every canonical four-way selection into active DSP. Keep this
+# set as the explicit compatibility hook for any future macro-only sound.
+MACRO_ONLY_VARIATION_EFFECTS = set()
 
 
 def variation_role(identity):
@@ -609,6 +608,10 @@ _EFFECT_PARAMETER_COLORS = {
     "arp_gate": TEAL, "arp_voice_mix": BLUE, "arp_length": GOLD,
     "arp_swing": ORANGE, "arp_octaves": BLUE, "arp_scale": GREEN,
     "arp_direction": PURPLE,
+    "ambient_capture_policy": RED, "ambient_voice_count": GOLD,
+    "ambient_particle_life": TEAL, "ambient_attack": BLUE,
+    "ambient_release": PURPLE, "ambient_width": BLUE,
+    "ambient_diffusion_depth": TEAL, "ambient_damping": ORANGE,
 }
 EDIT_SLIDERS_BY_EFFECT = {
     identity: tuple(
@@ -651,6 +654,7 @@ LOOP_QUANTIZE = (("FREE", 0), ("BEAT", 1), ("BAR", 2))
 LOOP_BARS = (("FREE", 0), ("1 BAR", 1), ("2 BARS", 2), ("4 BARS", 4), ("8 BARS", 8))
 LAYER_SOURCES = ("INPUT", "FX RETURN", "FINAL BUS", "LAYER A")
 EVENT_DIRECTIONS = ("FORWARD", "REVERSE", "ALTERNATE", "RANDOM")
+CAPTURE_POLICIES = ("ALWAYS", "ONSET", "MANUAL", "HOLD EXISTING")
 # Sound params remembered per engine (Phase 16 per-effect memory).
 PARAM_KEYS = ("grain", "delay", "bpm", "pitch", "pitchmix", "texture",
               "density", "onset", "tone", "feedback", "space", "mix",
@@ -672,6 +676,10 @@ DEFAULTS = {
     "arp_gate": 0.72, "arp_voice_mix": 0.82, "arp_length": 8.0,
     "arp_swing": 0.0, "arp_octaves": 2.0, "arp_scale": 1.0,
     "arp_direction": 0.0,
+    "ambient_capture_policy": 0.0, "ambient_voice_count": 8.0,
+    "ambient_particle_life": 1.0, "ambient_attack": 320.0,
+    "ambient_release": 1800.0, "ambient_width": 0.85,
+    "ambient_diffusion_depth": 0.72, "ambient_damping": 0.35,
     "ambient_capture": 0.82, "ambient_time": 0.1875,
     "ambient_evolution": 0.5, "ambient_regenerate": 0.45,
     "ambient_seed": 1701.0,
@@ -2115,6 +2123,10 @@ class PocketcosmUI:
             return f"{value:+.0f} st"
         if unit == "x":
             return f"{value:.2f}x"
+        if unit == "voices":
+            return f"{round(value)} voices"
+        if unit == "policy":
+            return CAPTURE_POLICIES[max(0, min(3, round(value)))]
         if unit == "depth":
             return f"{value:.1f} st"
         if unit == "Hz":
@@ -4074,7 +4086,8 @@ class PocketcosmUI:
         amount = max(0.0, min(1.0, (x - rect.x) / rect.width))
         value = self.denormalized(lo, hi, amount, curve)
         if k in ("bpm", "pitch", "tone", "arp_length", "arp_octaves",
-                 "arp_scale", "arp_direction"):
+                 "arp_scale", "arp_direction", "ambient_capture_policy",
+                 "ambient_voice_count"):
             value = round(value)
         if k.startswith("ambient_"):
             self.set_performance_value(k, value)

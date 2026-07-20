@@ -63,15 +63,14 @@ Interface:
 - Micro Loop exposes GRID, SKIP, BURST, and SPARSE behaviours for SEQ, plus
   RISE, FALL, PENDULUM, and SCATTER for GLIDE. These change fragment triggers,
   duration, pitch path, and repeat topology. MOSAIC's SHARDS, OCTAVES, FIFTHS,
-  and DRIFT are currently labelled **Starting Variations** because they apply
-  macros to its active Ambient Core profile; topology wiring is tracked in the
-  effect-depth roadmap.
-- Granules exposes four **Starting Variations** per effect: MIST, BLOOM, PULSE, and
+  and DRIFT now alter the active Ambient Core's event cadence, particle life,
+  envelopes, width, diffusion, harmonic injection, and regeneration taps.
+- Granules exposes four **Behaviours** per effect: MIST, BLOOM, PULSE, and
   BACKWASH for BLOOM; DRONE, DESCEND, RESONATE, and INFINITE for TUNNEL; and
-  FORWARD, REVERSE, ALTERNATE, and RANDOM for CONSTELLATION. They currently set
-  distinct TIME, EVOLUTION, REGENERATE, space, tone, and capture starting
-  points. Their older Clouds compatibility paths contain distinct schedulers,
-  but those paths are muted while the protected Ambient Core is active.
+  FORWARD, REVERSE, ALTERNATE, and RANDOM for CONSTELLATION. In addition to
+  distinct starting values, Behaviour now reaches the protected core's live
+  scheduler, voice envelope, pitch injection, diffusion, and feedback-tap
+  topology; it is no longer routed only to a muted compatibility processor.
 - Glitch effects expose four variations each: QUARTERS, SYNCOPATE, TUMBLE, and
   FRACTURE for BLOCKS; GATE, STUTTER, BURST, and CHANCE for INTERRUPT; and
   UPWARD, DOWNWARD, BOUNCE, and RANDOM for ARP. These change trigger masks,
@@ -135,8 +134,12 @@ Interface:
   Advanced Sound separates parameters into touch-safe **Core**, **Rhythm**,
   **Character**, and **Output** pages; groups unused by the current processor
   are marked instead of being filled with generic controls. The editor changes with the recalled effect:
-  BLOOM exposes Memory, Evolution,
-  and Regenerate; BLOCKS exposes Block Size, Activity, Trigger, and Repeats;
+  BLOOM, TUNNEL, CONSTELLATION, and MOSAIC expose their semantic Memory,
+  Evolution, and Regenerate controls plus voice count, particle life,
+  attack/release, stereo width, diffusion, and regeneration damping. Capture
+  Policy selects **Always** (the legacy energy/onset union), **Onset**,
+  **Manual** (controlled by the Play-page Capture amount), or **Hold Existing**
+  (no new source writes). BLOCKS exposes Block Size, Activity, Trigger, and Repeats;
   ARP exposes note length, independent gate, tempo, pattern length, swing,
   root pitch, scale, octave range, direction, activity, repeats, and its own
   voice blend. Tap **Build ARP** for the 16-step pattern editor: each step has
