@@ -23,6 +23,8 @@ def base_state():
         "tone": 110.0, "feedback": 0.45, "space": 0.3, "mix": 0.82,
         "ambient_time": 0.2, "ambient_evolution": 0.5,
         "ambient_regenerate": 0.45,
+        "arp_gate": 0.72, "arp_voice_mix": 0.82,
+        "arp_length": 8.0, "arp_swing": 0.0,
     }
 
 
@@ -30,6 +32,7 @@ def main():
     import sys
     sys.path.insert(0, str(ROOT))
     import pocketcosm_motion as motion
+    from pocketcosm_steps import StepPatternState
 
     engine = motion.MotionEngine()
     if engine.active:
@@ -48,6 +51,18 @@ def main():
         low, high, _ = motion.PARAM_SPECS[key]
         if not low <= value <= high:
             raise SystemExit(f"motion pushed {key} outside its safe range: {value}")
+
+    # High-value ARP construction controls are routable without making the
+    # authored per-step pattern itself a continuously modulated data blob.
+    engine.routes[0] = {
+        "source": 1, "target": motion.ROUTE_TARGETS.index("ARP SWING"), "depth": 1.0,
+    }
+    engine.reset_smoothing()
+    arp_base = dict(base_state(), arp_swing=0.3)
+    arp_a = engine.tick(11.0, arp_base, 120, -30, load_ui().AMBIENT_XY_SPEC)
+    arp_b = engine.tick(11.5, arp_base, 120, -30, load_ui().AMBIENT_XY_SPEC)
+    if abs(arp_b["arp_swing"] - arp_a["arp_swing"]) < 0.01:
+        raise SystemExit("Motion cannot reach high-value ARP controls")
 
     # Gesture capture is bounded, automatically loops, and interpolates rather
     # than stepping between sparse touch events.
@@ -97,9 +112,11 @@ def main():
     with tempfile.TemporaryDirectory(prefix="pocketcosm-motion-") as temp:
         path = pathlib.Path(temp) / "motion-presets.json"
         store = motion.MotionPresetStore(path)
+        arp_pattern = StepPatternState()
+        arp_pattern.set_step(9, note=6, probability=0.25, ratchet=4)
         effect_state = {"version": 1, "effects": {"arp": {"variations": {"2": {
             "arp.note_length": 105,
-        }}}}}
+        }}, "patterns": {"2": arp_pattern.to_dict()}}}}
         store.save_slot(
             7, engine, {"ambient_seed": 4242, "ambient_evolution": 0.73},
             effects=effect_state,

@@ -1,6 +1,6 @@
 # Pocketcosm Effect Depth Roadmap
 
-Status: proposed after code-path audit, 2026-07-20
+Status: active implementation, 2026-07-20
 
 This roadmap covers the musical depth of Pocketcosm's processors. It is
 separate from `ROADMAP.md`, which remains the source for hardware validation,
@@ -90,8 +90,9 @@ the intended active DSP path.
 Implementation note, 2026-07-20: schema v1 stores every canonical
 effect/behaviour under a unique namespace and retains all 15 legacy sound-base
 values as hidden compatibility fields. Visible controls come from the schema;
-MOSAIC no longer presents an inactive tempo control, and ARP identifies its
-parallel dry pitch path as SOURCE PITCH LAYER. Preset companions, projects,
+MOSAIC no longer presents an inactive tempo control, and ARP now has a
+dedicated smoothed ARP Voice blend instead of relabelling the shared dry pitch
+path. Preset companions, projects,
 checksummed recovery, A/B scenes, Motion storage, and effect-aware MIDI pages
 round-trip the document without modifying `presets.txt`. Schema, UI, switching,
 persistence, recovery, MIDI, Pd load, render-safety, and long-core tests pass.
@@ -101,25 +102,37 @@ filled with generic controls. The old-preset null/tolerance gate remains open.
 
 ## Phase 1 — ARP becomes a musical arpeggiator
 
-- [ ] Add scale/chord selection: Chromatic, Major, Minor, Pentatonic, Fifths,
+- [x] Add scale/chord selection: Chromatic, Major, Minor, Pentatonic, Fifths,
   Octaves, and User.
-- [ ] Add a custom note set with 4–8 semitone offsets, including an easy reset.
-- [ ] Add octave range from one to four octaves.
-- [ ] Make direction independent: Up, Down, Bounce, Random, and As Played.
-- [ ] Add pattern length/step count from 1–16.
-- [ ] Add gate length independently from captured note or repeat-window length.
-- [ ] Add swing for non-MIDI clock and preserve phase when changing it.
-- [ ] Add a compact per-step editor for note index, on/off, probability, accent,
+- [x] Add a custom note set with 4–8 semitone offsets, including an easy reset.
+- [x] Add octave range from one to four octaves.
+- [x] Make direction independent: Up, Down, Bounce, Random, and As Played.
+- [x] Add pattern length/step count from 1–16.
+- [x] Add gate length independently from captured note or repeat-window length.
+- [x] Add swing for non-MIDI clock and preserve phase when changing it.
+- [x] Add a compact per-step editor for note index, on/off, probability, accent,
   and optional ratchet.
-- [ ] Add an actual ARP voice blend; relabel the existing shared Pitch Voice if
+- [x] Add an actual ARP voice blend; relabel the existing shared Pitch Voice if
   it is retained.
-- [ ] Add sequence reset, deterministic random seed, and optional onset reset.
-- [ ] Store all ARP data in presets/projects and expose high-value controls to
+- [x] Add sequence reset, deterministic random seed, and optional onset reset.
+- [x] Store all ARP data in presets/projects and expose high-value controls to
   Motion and MIDI learn.
 
 Acceptance gate: ARP can produce at least four clearly different user-built
 patterns without changing Behaviour presets, remains clock-stable, and does not
 click when its gate, scale, length, or direction changes.
+
+Implementation note, 2026-07-20: the reusable schema-v1 step document stores
+16 complete steps plus User notes, seed, and onset-reset state per ARP
+behaviour. A dedicated three-screen, 52-pixel-minimum touch workflow edits the
+overview, individual steps, and User chord. Pd reads the authored arrays,
+applies deterministic probability/direction, ratchets, scale and octave
+mapping, and a four-millisecond gate envelope. Swing delays only odd ARP events
+against the unchanged shared clock and is bypassed under MIDI clock. Projects,
+checksummed recovery, preset companions, A/B scenes, Motion routes, and MIDI
+learn preserve or reach the new controls. Four substantially different
+authored patterns render distinctly without clipping or full-scale gate
+discontinuities; legacy ARP Down/Random preset routing remains active.
 
 ## Phase 2 — Ambient heroes become editable topologies
 

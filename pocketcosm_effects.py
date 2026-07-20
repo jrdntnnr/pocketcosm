@@ -11,6 +11,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 import math
 
+from pocketcosm_steps import normalize_arp_pattern
+
 
 EFFECT_PARAMETER_VERSION = 1
 
@@ -57,7 +59,11 @@ class EffectParameter:
             value = self.low
         if not math.isfinite(value):
             value = self.low
-        return max(self.low, min(self.high, value))
+        value = max(self.low, min(self.high, value))
+        if self.bridge_key in (
+                "arp_length", "arp_octaves", "arp_scale", "arp_direction"):
+            value = round(value)
+        return value
 
 
 _BRIDGE_DEFAULTS = {
@@ -66,6 +72,9 @@ _BRIDGE_DEFAULTS = {
     "tone": 110, "feedback": 0.45, "space": 0.3, "mix": 0.82,
     "ambient_time": 0.1875, "ambient_evolution": 0.5,
     "ambient_regenerate": 0.45,
+    "arp_gate": 0.72, "arp_voice_mix": 0.82, "arp_length": 8,
+    "arp_swing": 0, "arp_octaves": 2, "arp_scale": 1,
+    "arp_direction": 0,
 }
 
 
@@ -164,11 +173,17 @@ _DEFINITIONS = {
     ),
     "arp": (
         ("note_length", "grain", "NOTE LENGTH", 40, 350, "ms", "log", "CORE", "pt-arp.pd"),
+        ("gate", "arp_gate", "GATE LENGTH", 0.05, 1, "%", "lin", "CORE", "pt-arp.pd"),
         ("tempo", "bpm", "TEMPO", 40, 200, "bpm", "lin", "RHYTHM", "pt-pattern-clock.pd"),
+        ("pattern_length", "arp_length", "PATTERN LENGTH", 1, 16, "steps", "lin", "RHYTHM", "pt-arp.pd"),
+        ("swing", "arp_swing", "SWING", 0, 0.75, "%", "lin", "RHYTHM", "pt-arp.pd"),
         ("root_pitch", "pitch", "ROOT PITCH", -24, 24, "st", "lin", "CHARACTER", "pt-arp.pd"),
-        ("source_pitch_layer", "pitchmix", "SOURCE PITCH LAYER", 0, 1, "%", "lin", "SHARED", "pt-pitch.pd"),
+        ("scale", "arp_scale", "SCALE / CHORD", 0, 6, "", "lin", "CHARACTER", "pt-arp.pd"),
+        ("octave_range", "arp_octaves", "OCTAVE RANGE", 1, 4, "oct", "lin", "CHARACTER", "pt-arp.pd"),
+        ("direction", "arp_direction", "DIRECTION", 0, 4, "", "lin", "CHARACTER", "pt-arp.pd"),
         ("activity", "density", "ACTIVITY", 0, 1, "%", "lin", "RHYTHM", "pt-event-input.pd"),
         ("repeats", "feedback", "REPEATS", 0, 0.97, "%", "lin", "CORE", "pt-arp.pd"),
+        ("voice_mix", "arp_voice_mix", "ARP VOICE", 0, 1, "%", "lin", "CORE", "pt-arp.pd"),
         ("tone", "tone", "SHARED TONE", 50, 120, "midi", "lin", "SHARED", "pt-output.pd"),
         ("space", "space", "SHARED SPACE", 0, 1, "%", "lin", "SHARED", "pt-output.pd"),
     ),
@@ -309,8 +324,20 @@ def normalize_effect_document(document):
             }
             if clean:
                 clean_variations[str(variation_index)] = clean
-        if clean_variations:
-            result["effects"][name] = {"variations": clean_variations}
+        clean_patterns = {}
+        patterns = effect_payload.get("patterns", {})
+        if name == "arp" and isinstance(patterns, dict):
+            for variation, pattern in patterns.items():
+                try:
+                    variation_index = max(0, min(3, int(variation)))
+                except (TypeError, ValueError):
+                    continue
+                clean_patterns[str(variation_index)] = normalize_arp_pattern(pattern)
+        if clean_variations or clean_patterns:
+            payload = {"variations": clean_variations}
+            if clean_patterns:
+                payload["patterns"] = clean_patterns
+            result["effects"][name] = payload
     return result
 
 
@@ -332,11 +359,16 @@ class EffectParameterState:
         for name, effect_payload in clean["effects"].items():
             destination = self._document["effects"].setdefault(name, {"variations": {}})
             destination["variations"].update(effect_payload["variations"])
+            if effect_payload.get("patterns"):
+                destination.setdefault("patterns", {}).update(effect_payload["patterns"])
 
     def has(self, identity, variation=0):
         name = effect_name(identity)
-        return bool(name and self._document["effects"].get(name, {}).get(
-            "variations", {}).get(str(max(0, min(3, int(variation)))))
+        key = str(max(0, min(3, int(variation))))
+        payload = self._document["effects"].get(name, {}) if name else {}
+        return bool(
+            payload.get("variations", {}).get(key)
+            or payload.get("patterns", {}).get(key)
         )
 
     def capture(self, identity, variation, controls):
@@ -401,8 +433,35 @@ class EffectParameterState:
         else:
             key = str(max(0, min(3, int(variation))))
             values = effect_payload.get("variations", {}).get(key)
-            selected = {name: {"variations": {key: values}}} if values else {}
+            pattern = effect_payload.get("patterns", {}).get(key)
+            if values or pattern:
+                payload = {"variations": {key: values} if values else {}}
+                if pattern:
+                    payload["patterns"] = {key: pattern}
+                selected = {name: payload}
+            else:
+                selected = {}
         return normalize_effect_document({
             "version": EFFECT_PARAMETER_VERSION,
             "effects": selected,
         })
+
+    def pattern(self, identity, variation=0):
+        """Return the validated structured pattern for a sequenced effect."""
+        name = effect_name(identity)
+        if name != "arp":
+            return None
+        key = str(max(0, min(3, int(variation))))
+        pattern = self._document["effects"].get(name, {}).get(
+            "patterns", {}).get(key)
+        return normalize_arp_pattern(pattern)
+
+    def set_pattern(self, identity, variation, pattern):
+        name = effect_name(identity)
+        if name != "arp":
+            return False
+        payload = self._document["effects"].setdefault(name, {"variations": {}})
+        payload.setdefault("patterns", {})[
+            str(max(0, min(3, int(variation))))
+        ] = normalize_arp_pattern(pattern)
+        return True

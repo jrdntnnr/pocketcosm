@@ -19,6 +19,9 @@ def main():
     arp_targets = {destination[0] for destination in arp_destinations}
     if "arp.note_length" not in arp_targets or "bloom.memory" in arp_targets:
         raise SystemExit("MIDI page is not scoped to the active effect")
+    if not {"arp.gate", "arp.swing", "arp.pattern_length", "arp.voice_mix"}.issubset(
+            arp_targets):
+        raise SystemExit("MIDI learn lacks high-value ARP construction controls")
     if not {"master_volume", "record_request", "scene_morph"}.issubset(arp_targets):
         raise SystemExit("effect-aware MIDI page lost global performance controls")
 

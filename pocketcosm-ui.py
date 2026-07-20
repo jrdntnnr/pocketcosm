@@ -52,6 +52,12 @@ from pocketcosm_effects import (
     effect_name,
     schema_for,
 )
+from pocketcosm_steps import (
+    ARP_DIRECTION_NAMES,
+    ARP_SCALE_OFFSETS,
+    ARP_SCALE_NAMES,
+    StepPatternState,
+)
 from pocketcosm_recordings import RecordingError, RecordingLibrary
 from pocketcosm_midi import (
     MIDI_DESTINATIONS,
@@ -73,6 +79,9 @@ from pocketcosm_ui_shell import (
     TouchControl,
     advanced_sound_controls,
     advanced_sound_group_controls,
+    arp_note_controls,
+    arp_pattern_controls,
+    arp_step_controls,
     audio_setup_controls,
     browser_header_controls,
     controls_at,
@@ -597,6 +606,9 @@ _EFFECT_PARAMETER_COLORS = {
     "feedback": ORANGE, "ambient_regenerate": ORANGE,
     "texture": ORANGE, "ambient_evolution": TEAL,
     "tone": GREEN, "space": PURPLE, "mix": TEAL,
+    "arp_gate": TEAL, "arp_voice_mix": BLUE, "arp_length": GOLD,
+    "arp_swing": ORANGE, "arp_octaves": BLUE, "arp_scale": GREEN,
+    "arp_direction": PURPLE,
 }
 EDIT_SLIDERS_BY_EFFECT = {
     identity: tuple(
@@ -642,7 +654,8 @@ EVENT_DIRECTIONS = ("FORWARD", "REVERSE", "ALTERNATE", "RANDOM")
 # Sound params remembered per engine (Phase 16 per-effect memory).
 PARAM_KEYS = ("grain", "delay", "bpm", "pitch", "pitchmix", "texture",
               "density", "onset", "tone", "feedback", "space", "mix",
-              "ambient_time", "ambient_evolution", "ambient_regenerate")
+              "ambient_time", "ambient_evolution", "ambient_regenerate",
+              "arp_gate", "arp_voice_mix", "arp_length", "arp_swing")
 
 
 DEFAULTS = {
@@ -656,6 +669,9 @@ DEFAULTS = {
     "grain": 220.0, "delay": 480.0, "bpm": 100.0, "pitch": 0.0, "pitchmix": 0.0,
     "texture": 0.55, "density": 0.5, "onset": 0.5, "tone": 110.0,
     "feedback": 0.45, "space": 0.3, "mix": 0.82,
+    "arp_gate": 0.72, "arp_voice_mix": 0.82, "arp_length": 8.0,
+    "arp_swing": 0.0, "arp_octaves": 2.0, "arp_scale": 1.0,
+    "arp_direction": 0.0,
     "ambient_capture": 0.82, "ambient_time": 0.1875,
     "ambient_evolution": 0.5, "ambient_regenerate": 0.45,
     "ambient_seed": 1701.0,
@@ -762,6 +778,8 @@ class PocketcosmUI:
         )
         self.edit_view = 0
         self.advanced_group_index = 0
+        self.arp_selected_step = 0
+        self.arp_selected_note = 0
         self.sub = [0, 0, 0, 0, 0, 0]  # remembered variant per engine
         self.subdiv = 1  # tempo subdivision index
         self.revstyle = 0  # reverb style index
@@ -1023,6 +1041,36 @@ class PocketcosmUI:
             return False
         self.set_value(parameter.bridge_key, parameter.clamp(value))
         return True
+
+    def arp_pattern_state(self):
+        """Return the active ARP behaviour's reusable structured pattern."""
+        variation = self.active_variation((2, 2))
+        return StepPatternState(self.effect_parameters.pattern((2, 2), variation))
+
+    def store_arp_pattern(self, pattern, bridge_keys=None):
+        """Persist a pattern edit and send exactly the affected Pd controls."""
+        pattern = pattern if isinstance(pattern, StepPatternState) else StepPatternState(pattern)
+        variation = self.active_variation((2, 2))
+        self.effect_parameters.set_pattern((2, 2), variation, pattern.to_dict())
+        values = pattern.bridge_values()
+        selected = values if bridge_keys is None else {
+            key: values[key] for key in bridge_keys if key in values
+        }
+        for key, value in selected.items():
+            self.send(f"set {key} {float(value):.6g}")
+        if hasattr(self, "autosave"):
+            self.autosave.mark_dirty(time.monotonic())
+
+    def send_arp_pattern(self):
+        self.store_arp_pattern(self.arp_pattern_state())
+
+    def cycle_arp_parameter(self, key, count):
+        parameter = PARAMETER_BY_KEY[f"arp.{key}"]
+        current = round(self.state.get(parameter.bridge_key, parameter.default))
+        value = int(parameter.low) + (
+            current - int(parameter.low) + 1
+        ) % int(count)
+        self.set_effect_parameter(parameter.key, value)
 
     def save_midi_mappings(self):
         project_path = None
@@ -1565,6 +1613,8 @@ class PocketcosmUI:
                 for key, value in self.effect_parameters.bridge_values(
                         identity, variation).items():
                     self.set_value(key, value)
+                if identity == (2, 2):
+                    self.send_arp_pattern()
             if self.state.get("loop_valid", 0.0) < 0.5:
                 self.action("clear")
             if self.state.get("layer2_valid", 0.0) < 0.5:
@@ -1674,6 +1724,8 @@ class PocketcosmUI:
             for key, value in self.effect_parameters.bridge_values(
                     identity, variation).items():
                 self.set_value(key, value)
+            if identity == (2, 2):
+                self.send_arp_pattern()
         replacement = MotionEngine()
         replacement.load_dict(payload.get("motion", {}))
         self.motion = replacement
@@ -1724,6 +1776,8 @@ class PocketcosmUI:
             for key, value in self.effect_parameters.bridge_values(
                     identity, variation).items():
                 self.set_value(key, value)
+            if identity == (2, 2):
+                self.send_arp_pattern()
         self.motion = replacement
         self.motion_sent = {}
         self.motion_discrete = None
@@ -1787,6 +1841,8 @@ class PocketcosmUI:
                         for key, value in self.effect_parameters.bridge_values(
                                 identity, self.active_variation(identity)).items():
                             self.set_value(key, value)
+                        if identity == (2, 2):
+                            self.send_arp_pattern()
             self.motion_discrete = signature
 
         mode = int(self.state["mode"]) % len(XY_SPECS)
@@ -1799,6 +1855,8 @@ class PocketcosmUI:
             xy_spec,
         )
         for key, value in effective.items():
+            if key == "arp_length":
+                value = round(value)
             previous = self.motion_sent.get(key)
             tolerance = 0.02 if key in ("grain", "delay", "bpm", "tone") else 0.0005
             self.state[key] = value
@@ -1982,6 +2040,8 @@ class PocketcosmUI:
             values = self.effect_mem.get(target, VARIANTS[mode][variant])
         for key, value in values.items():
             self.set_value(key, value)
+        if target == (2, 2) and hasattr(self, "send_arp_pattern"):
+            self.send_arp_pattern()
         self.sub[mode] = variant
         self.bank = bank
         self.bank_effect[bank] = effect
@@ -2014,6 +2074,8 @@ class PocketcosmUI:
             )
         for key, value in values.items():
             self.set_value(key, value)
+        if identity == (2, 2) and hasattr(self, "send_arp_pattern"):
+            self.send_arp_pattern()
 
     def switch_engine(self, new):
         """Switch effect engine, remembering each engine's own sound."""
@@ -2969,8 +3031,11 @@ class PocketcosmUI:
         self.header_v2(
             f"EDIT · {labels[1]} / {labels[2]} · {ADVANCED_GROUPS[group_index]}"
         )
+        is_arp = self.active_effect() == (2, 2)
         controls = {
-            control.key: control for control in advanced_sound_group_controls(len(specs))
+            control.key: control for control in advanced_sound_group_controls(
+                len(specs), include_builder=is_arp
+            )
         }
         self.panel_control(controls["browser_back"], color=BLUE)
         self.panel_control(controls["browser_done"], active=True, color=TEAL)
@@ -2988,6 +3053,9 @@ class PocketcosmUI:
                        self.state[spec[0]], spec[2], spec[3], spec[1], spec[5], spec[6])
         self.panel_control(controls["advanced_demo"], active=self.state["demo"] >= 0.5,
                            color=GREEN)
+        if is_arp:
+            self.panel_control(controls["advanced_builder"], active=True, color=ORANGE,
+                               sublabel="16-STEP CONSTRUCTION")
         self.panel_control(controls["advanced_sync"], active=True, color=GOLD,
                            label=SUBDIVISIONS[self.subdiv][0], sublabel="SYNC")
         self.panel_control(controls["advanced_verb"], active=True, color=PURPLE,
@@ -2996,6 +3064,120 @@ class PocketcosmUI:
                            active=self.state["midiclock"] >= 0.5, color=BLUE)
         self.panel_control(controls["advanced_save"], color=ORANGE,
                            sublabel=f"SLOT {int(self.state['preset_slot']) + 1}")
+
+    def arp_note_offsets(self, pattern=None):
+        pattern = pattern or self.arp_pattern_state()
+        scale = max(0, min(len(ARP_SCALE_NAMES) - 1, round(self.state["arp_scale"])))
+        return tuple(pattern.user_notes) if scale == len(ARP_SCALE_NAMES) - 1 \
+            else ARP_SCALE_OFFSETS[scale]
+
+    def arp_pattern_page_v2(self):
+        self.header_v2("ARP BUILDER · PATTERN")
+        controls = {control.key: control for control in arp_pattern_controls()}
+        self.panel_control(controls["browser_back"], color=BLUE)
+        self.panel_control(controls["browser_done"], active=True, color=TEAL)
+        pattern = self.arp_pattern_state()
+        scale = max(0, min(len(ARP_SCALE_NAMES) - 1, round(self.state["arp_scale"])))
+        direction = max(0, min(
+            len(ARP_DIRECTION_NAMES) - 1, round(self.state["arp_direction"])
+        ))
+        settings = (
+            ("arp_scale", ARP_SCALE_NAMES[scale], "SCALE / CHORD", GREEN),
+            ("arp_direction", ARP_DIRECTION_NAMES[direction], "DIRECTION", PURPLE),
+            ("arp_length", str(round(self.state["arp_length"])), "STEPS", GOLD),
+            ("arp_octaves", f"{round(self.state['arp_octaves'])} OCT", "RANGE", BLUE),
+        )
+        for key, label, sublabel, color in settings:
+            self.panel_control(controls[key], active=True, color=color,
+                               label=label, sublabel=sublabel)
+        offsets = self.arp_note_offsets(pattern)
+        length = max(1, min(16, round(self.state["arp_length"])))
+        for index, step in enumerate(pattern.steps):
+            active = index < length and step["enabled"]
+            note = offsets[step["note"] % len(offsets)]
+            detail = f"{note:+d}st · {round(step['probability'] * 100)}%"
+            if step["ratchet"] > 1:
+                detail += f" · ×{step['ratchet']}"
+            self.panel_control(
+                controls[f"arp_step_{index}"], active=active,
+                color=ORANGE if step["accent"] else (TEAL if active else MUTED),
+                label=str(index + 1), sublabel=detail,
+            )
+        gate_spec = ("arp_gate", "GATE", 0.05, 1, TEAL, "%", "lin")
+        voice_spec = ("arp_voice_mix", "ARP VOICE", 0, 1, BLUE, "%", "lin")
+        self.fader(self.control_rect(controls["arp_gate"]), gate_spec[4],
+                   self.state["arp_gate"], gate_spec[2], gate_spec[3],
+                   gate_spec[1], gate_spec[5], gate_spec[6])
+        self.fader(self.control_rect(controls["arp_voice"]), voice_spec[4],
+                   self.state["arp_voice_mix"], voice_spec[2], voice_spec[3],
+                   voice_spec[1], voice_spec[5], voice_spec[6])
+        self.panel_control(controls["arp_swing"], color=GOLD,
+                           label=f"{round(self.state['arp_swing'] * 100)}%",
+                           sublabel="SWING")
+        self.panel_control(controls["arp_notes"], color=GREEN)
+        self.panel_control(controls["arp_onset_reset"], color=PURPLE,
+                           active=pattern.to_dict()["onset_reset"],
+                           sublabel="RESET ON ATTACK")
+        self.panel_control(controls["arp_reset"], color=BLUE)
+        self.panel_control(controls["arp_seed"], color=ORANGE,
+                           sublabel=str(pattern.to_dict()["seed"]))
+
+    def arp_step_page_v2(self):
+        self.header_v2("ARP BUILDER · STEP")
+        controls = {control.key: control for control in arp_step_controls()}
+        self.panel_control(controls["browser_back"], color=BLUE)
+        self.panel_control(controls["browser_done"], active=True, color=TEAL)
+        pattern = self.arp_pattern_state()
+        index = max(0, min(15, self.arp_selected_step))
+        step = pattern.steps[index]
+        self.panel_control(controls["arp_step_previous"], color=BLUE)
+        self.panel_control(controls["arp_step_status"], active=step["enabled"], color=TEAL,
+                           label=f"STEP {index + 1}",
+                           sublabel="ACTIVE" if step["enabled"] else "MUTED")
+        self.panel_control(controls["arp_step_next"], color=BLUE)
+        offsets = self.arp_note_offsets(pattern)
+        for note_index in range(8):
+            offset = offsets[note_index % len(offsets)]
+            self.panel_control(
+                controls[f"arp_step_note_{note_index}"],
+                active=step["note"] == note_index, color=GREEN,
+                label=f"{offset:+d} st", sublabel=f"NOTE {note_index + 1}",
+            )
+        self.panel_control(controls["arp_step_enabled"], active=step["enabled"], color=TEAL,
+                           label="STEP ON" if step["enabled"] else "STEP OFF")
+        self.panel_control(controls["arp_step_accent"], active=step["accent"], color=ORANGE)
+        self.panel_control(controls["arp_step_probability"], color=PURPLE,
+                           label=f"{round(step['probability'] * 100)}%",
+                           sublabel="PROBABILITY · TAP TO CYCLE")
+        self.panel_control(controls["arp_step_ratchet"], color=GOLD,
+                           label=f"×{step['ratchet']}",
+                           sublabel="RATCHET · TAP TO CYCLE")
+
+    def arp_notes_page_v2(self):
+        self.header_v2("ARP BUILDER · USER NOTES")
+        controls = {control.key: control for control in arp_note_controls()}
+        self.panel_control(controls["browser_back"], color=BLUE)
+        self.panel_control(controls["browser_done"], active=True, color=TEAL)
+        pattern = self.arp_pattern_state()
+        for index in range(8):
+            enabled = index < len(pattern.user_notes)
+            value = pattern.user_notes[index] if enabled else 0
+            self.panel_control(
+                controls[f"arp_user_note_{index}"],
+                active=enabled and index == self.arp_selected_note,
+                color=GREEN if enabled else MUTED,
+                label=f"{value:+d} st" if enabled else "OFF",
+                sublabel=f"NOTE {index + 1}",
+            )
+        self.panel_control(controls["arp_note_down"], color=BLUE)
+        self.panel_control(controls["arp_note_up"], color=BLUE)
+        self.panel_control(controls["arp_note_count"], color=GOLD,
+                           label=str(len(pattern.user_notes)), sublabel="NOTE COUNT")
+        self.panel_control(controls["arp_note_reset"], color=ORANGE,
+                           sublabel="DEFAULT CHORD")
+        chord = "  ".join(f"{note:+d}" for note in pattern.user_notes)
+        self.panel_control(controls["arp_note_preview"], active=True, color=GREEN,
+                           label=chord, sublabel="SEMITONE OFFSETS FROM ROOT")
 
     def menu_page_v2(self):
         self.header_v2("MENU")
@@ -3846,6 +4028,12 @@ class PocketcosmUI:
             self.sound_browser_page_v2()
         elif route == "advanced_sound":
             self.advanced_sound_page_v2()
+        elif route == "arp_pattern":
+            self.arp_pattern_page_v2()
+        elif route == "arp_step":
+            self.arp_step_page_v2()
+        elif route == "arp_notes":
+            self.arp_notes_page_v2()
         elif route == "loop_tools":
             self.loop_tools_page_v2()
         elif route in ("source_detail", "fx_detail", "layer_a_detail",
@@ -3885,7 +4073,8 @@ class PocketcosmUI:
         k, label, lo, hi, c, unit, curve = spec
         amount = max(0.0, min(1.0, (x - rect.x) / rect.width))
         value = self.denormalized(lo, hi, amount, curve)
-        if k in ("bpm", "pitch", "tone"):
+        if k in ("bpm", "pitch", "tone", "arp_length", "arp_octaves",
+                 "arp_scale", "arp_direction"):
             value = round(value)
         if k.startswith("ambient_"):
             self.set_performance_value(k, value)
@@ -4293,8 +4482,11 @@ class PocketcosmUI:
 
         if route == "advanced_sound":
             pages, _group_index, specs = self.advanced_sound_specs()
+            is_arp = self.active_effect() == (2, 2)
             controls = {
-                control.key: control for control in advanced_sound_group_controls(len(specs))
+                control.key: control for control in advanced_sound_group_controls(
+                    len(specs), include_builder=is_arp
+                )
             }
             control = controls_at(controls.values(), pos)
             if control is None:
@@ -4314,6 +4506,9 @@ class PocketcosmUI:
                 rect = self.control_rect(control)
                 self.drag = ("fader", rect, spec)
                 self._fader_value(rect, spec, pos[0])
+            elif control.key == "advanced_builder":
+                self.send_arp_pattern()
+                self.router.push("arp_pattern")
             elif control.key == "advanced_demo":
                 self.toggle("demo")
             elif control.key == "advanced_sync":
@@ -4329,6 +4524,134 @@ class PocketcosmUI:
                 self.flash("preset_save")
                 self.save_motion_preset()
                 self.save_layer_preset()
+            return True
+
+        if route == "arp_pattern":
+            controls = {control.key: control for control in arp_pattern_controls()}
+            control = controls_at(controls.values(), pos)
+            if control is None:
+                return False
+            if control.key == "browser_back":
+                self.router.back()
+            elif control.key == "browser_done":
+                self.router.return_to_root()
+                self.set_root_route(self.router.root)
+            elif control.key == "arp_scale":
+                self.cycle_arp_parameter("scale", len(ARP_SCALE_NAMES))
+            elif control.key == "arp_direction":
+                self.cycle_arp_parameter("direction", len(ARP_DIRECTION_NAMES))
+            elif control.key == "arp_length":
+                self.cycle_arp_parameter("pattern_length", 16)
+            elif control.key == "arp_octaves":
+                self.cycle_arp_parameter("octave_range", 4)
+            elif control.key.startswith("arp_step_") and control.key[9:].isdigit():
+                self.arp_selected_step = int(control.payload)
+                self.router.push("arp_step")
+            elif control.key in ("arp_gate", "arp_voice"):
+                spec = (
+                    ("arp_gate", "GATE", 0.05, 1, TEAL, "%", "lin")
+                    if control.key == "arp_gate" else
+                    ("arp_voice_mix", "ARP VOICE", 0, 1, BLUE, "%", "lin")
+                )
+                rect = self.control_rect(control)
+                self.drag = ("fader", rect, spec)
+                self._fader_value(rect, spec, pos[0])
+            elif control.key == "arp_swing":
+                choices = (0.0, 0.08, 0.16, 0.25, 0.33, 0.5, 0.67, 0.75)
+                current = min(range(len(choices)), key=lambda i: abs(
+                    choices[i] - self.state["arp_swing"]
+                ))
+                self.set_effect_parameter("arp.swing", choices[(current + 1) % len(choices)])
+            elif control.key == "arp_notes":
+                self.router.push("arp_notes")
+            elif control.key == "arp_onset_reset":
+                pattern = self.arp_pattern_state()
+                pattern.toggle_onset_reset()
+                self.store_arp_pattern(pattern, ("arp_onset_reset",))
+            elif control.key == "arp_reset":
+                self.action("arp_reset")
+                self.flash("arp_reset")
+            elif control.key == "arp_seed":
+                pattern = self.arp_pattern_state()
+                seed = pattern.to_dict()["seed"]
+                pattern.set_seed((seed * 25173 + 13849) % 65536)
+                self.store_arp_pattern(pattern, ("arp_seed",))
+                self.action("arp_reset")
+            return True
+
+        if route == "arp_step":
+            controls = {control.key: control for control in arp_step_controls()}
+            control = controls_at(controls.values(), pos)
+            if control is None:
+                return False
+            if control.key == "browser_back":
+                self.router.back()
+                return True
+            if control.key == "browser_done":
+                self.router.return_to_root()
+                self.set_root_route(self.router.root)
+                return True
+            if control.key == "arp_step_previous":
+                self.arp_selected_step = (self.arp_selected_step - 1) % 16
+                return True
+            if control.key == "arp_step_next":
+                self.arp_selected_step = (self.arp_selected_step + 1) % 16
+                return True
+            pattern = self.arp_pattern_state()
+            index = self.arp_selected_step
+            step = pattern.steps[index]
+            if control.key.startswith("arp_step_note_"):
+                pattern.set_step(index, note=int(control.payload))
+            elif control.key == "arp_step_enabled":
+                pattern.set_step(index, enabled=not step["enabled"])
+            elif control.key == "arp_step_accent":
+                pattern.set_step(index, accent=not step["accent"])
+            elif control.key == "arp_step_probability":
+                choices = (1.0, 0.75, 0.5, 0.25, 0.0)
+                current = min(range(len(choices)), key=lambda i: abs(
+                    choices[i] - step["probability"]
+                ))
+                pattern.set_step(index, probability=choices[(current + 1) % len(choices)])
+            elif control.key == "arp_step_ratchet":
+                pattern.set_step(index, ratchet=step["ratchet"] % 4 + 1)
+            else:
+                return True
+            self.store_arp_pattern(pattern, (f"arp_step_{index}",))
+            return True
+
+        if route == "arp_notes":
+            controls = {control.key: control for control in arp_note_controls()}
+            control = controls_at(controls.values(), pos)
+            if control is None:
+                return False
+            if control.key == "browser_back":
+                self.router.back()
+            elif control.key == "browser_done":
+                self.router.return_to_root()
+                self.set_root_route(self.router.root)
+            else:
+                pattern = self.arp_pattern_state()
+                if control.key.startswith("arp_user_note_"):
+                    index = int(control.payload)
+                    if index < len(pattern.user_notes):
+                        self.arp_selected_note = index
+                elif control.key == "arp_note_down":
+                    index = min(self.arp_selected_note, len(pattern.user_notes) - 1)
+                    pattern.set_user_note(index, pattern.user_notes[index] - 1)
+                    self.store_arp_pattern(pattern, (f"arp_note_{index}",))
+                elif control.key == "arp_note_up":
+                    index = min(self.arp_selected_note, len(pattern.user_notes) - 1)
+                    pattern.set_user_note(index, pattern.user_notes[index] + 1)
+                    self.store_arp_pattern(pattern, (f"arp_note_{index}",))
+                elif control.key == "arp_note_count":
+                    count = 4 + (len(pattern.user_notes) - 3) % 5
+                    pattern.set_user_note_count(count)
+                    self.arp_selected_note = min(self.arp_selected_note, count - 1)
+                    self.store_arp_pattern(pattern)
+                elif control.key == "arp_note_reset":
+                    pattern.reset_notes()
+                    self.arp_selected_note = 0
+                    self.store_arp_pattern(pattern)
             return True
 
         if route == "menu":

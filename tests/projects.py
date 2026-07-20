@@ -14,6 +14,7 @@ def main():
     import sys
     sys.path.insert(0, str(ROOT))
     from pocketcosm_projects import ProjectError, ProjectManager
+    from pocketcosm_steps import StepPatternState
 
     with tempfile.TemporaryDirectory(prefix="pocketcosm-projects-") as temp:
         root = pathlib.Path(temp)
@@ -34,12 +35,15 @@ def main():
             root / "projects", motion_path=motion, layer_path=layers,
             midi_path=midi, live_loops=loops,
         )
+        arp_pattern = StepPatternState()
+        arp_pattern.set_step(5, note=7, probability=0.5, ratchet=3)
+        arp_pattern = arp_pattern.to_dict()
         created = manager.create(
             "First Session", {"bpm": 123, "mix": 0.91, "loop_valid": 1, "unknown": 99},
             motion={"gesture": [[0, 0.1, 0.2]]},
             effects={"version": 1, "effects": {"arp": {"variations": {"0": {
                 "arp.note_length": 144, "arp.root_pitch": -5,
-            }}}}},
+            }}, "patterns": {"0": arp_pattern}}}},
         )
         project_id = created["id"]
         project_path = manager._path(project_id)
@@ -62,6 +66,8 @@ def main():
         arp = loaded["effects"]["effects"]["arp"]["variations"]["0"]
         if arp != {"arp.note_length": 144.0, "arp.root_pitch": -5.0}:
             raise SystemExit(f"namespaced effect state did not round-trip: {arp}")
+        if loaded["effects"]["effects"]["arp"]["patterns"]["0"] != arp_pattern:
+            raise SystemExit("authored ARP pattern did not round-trip with project")
         if json.loads(motion.read_text(encoding="utf-8"))["motion"] != 1:
             raise SystemExit("motion preset companion was not restored")
         if not (loops / "slot-2.wav").exists():

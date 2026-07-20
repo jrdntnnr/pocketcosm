@@ -1,0 +1,205 @@
+"""Reusable, versioned step-pattern data for Pocketcosm sequenced effects.
+
+The model is intentionally independent from pygame and Pure Data.  ARP is its
+first consumer; SEQ, BLOCKS, INTERRUPT, and PATTERN can reuse the same touch
+editor and persistence contract in later roadmap phases.
+"""
+
+from __future__ import annotations
+
+from copy import deepcopy
+import math
+
+
+STEP_PATTERN_VERSION = 1
+MAX_PATTERN_STEPS = 16
+MAX_NOTE_SLOTS = 8
+
+ARP_SCALE_NAMES = (
+    "CHROMATIC", "MAJOR", "MINOR", "PENTATONIC", "FIFTHS", "OCTAVES", "USER",
+)
+ARP_DIRECTION_NAMES = ("UP", "DOWN", "BOUNCE", "RANDOM", "AS PLAYED")
+ARP_SCALE_OFFSETS = (
+    (0, 1, 2, 3, 4, 5, 6, 7),
+    (0, 2, 4, 5, 7, 9, 11, 12),
+    (0, 2, 3, 5, 7, 8, 10, 12),
+    (0, 2, 4, 7, 9, 12, 14, 16),
+    (0, 7, 12, 19, 24, 31, 36, 43),
+    (0, 12, 24, 36, 48, 60, 72, 84),
+)
+DEFAULT_USER_NOTES = (0, 2, 3, 7, 10, 12, 15, 19)
+
+
+def _finite(value, fallback):
+    try:
+        value = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return fallback
+    return value if math.isfinite(value) else fallback
+
+
+def _integer(value, fallback, low, high):
+    value = _finite(value, fallback)
+    return max(low, min(high, int(round(value))))
+
+
+def default_step(index=0):
+    return {
+        "note": int(index) % MAX_NOTE_SLOTS,
+        "enabled": True,
+        "probability": 1.0,
+        "accent": False,
+        "ratchet": 1,
+    }
+
+
+def normalize_step(step, index=0):
+    if not isinstance(step, dict):
+        step = {}
+    return {
+        "note": _integer(step.get("note", index), index, 0, MAX_NOTE_SLOTS - 1),
+        "enabled": bool(step.get("enabled", True)),
+        "probability": max(0.0, min(1.0, _finite(step.get("probability", 1.0), 1.0))),
+        "accent": bool(step.get("accent", False)),
+        "ratchet": _integer(step.get("ratchet", 1), 1, 1, 4),
+    }
+
+
+def default_arp_pattern():
+    return {
+        "version": STEP_PATTERN_VERSION,
+        "steps": [default_step(index) for index in range(MAX_PATTERN_STEPS)],
+        "user_notes": list(DEFAULT_USER_NOTES),
+        "seed": 1701,
+        "onset_reset": False,
+    }
+
+
+def normalize_arp_pattern(pattern):
+    """Return a complete, bounded ARP pattern; malformed data cannot leak in."""
+    if not isinstance(pattern, dict):
+        return default_arp_pattern()
+    try:
+        version = int(pattern.get("version", 0))
+    except (TypeError, ValueError, OverflowError):
+        version = 0
+    if version != STEP_PATTERN_VERSION:
+        return default_arp_pattern()
+
+    raw_steps = pattern.get("steps", [])
+    if not isinstance(raw_steps, (list, tuple)):
+        raw_steps = []
+    steps = [
+        normalize_step(raw_steps[index] if index < len(raw_steps) else {}, index)
+        for index in range(MAX_PATTERN_STEPS)
+    ]
+
+    raw_notes = pattern.get("user_notes", DEFAULT_USER_NOTES)
+    if not isinstance(raw_notes, (list, tuple)):
+        raw_notes = DEFAULT_USER_NOTES
+    notes = [
+        _integer(value, DEFAULT_USER_NOTES[index], -24, 48)
+        for index, value in enumerate(raw_notes[:MAX_NOTE_SLOTS])
+    ]
+    minimum = min(4, MAX_NOTE_SLOTS)
+    while len(notes) < minimum:
+        notes.append(DEFAULT_USER_NOTES[len(notes)])
+    return {
+        "version": STEP_PATTERN_VERSION,
+        "steps": steps,
+        "user_notes": notes,
+        "seed": _integer(pattern.get("seed", 1701), 1701, 0, 65535),
+        "onset_reset": bool(pattern.get("onset_reset", False)),
+    }
+
+
+def encode_step(step):
+    """Pack one step into a Pd-safe 14-bit integer transport value."""
+    step = normalize_step(step)
+    probability = _integer(step["probability"] * 100.0, 100, 0, 100)
+    return (
+        step["note"]
+        + (8 if step["enabled"] else 0)
+        + probability * 16
+        + (2048 if step["accent"] else 0)
+        + (step["ratchet"] - 1) * 4096
+    )
+
+
+def decode_step(value):
+    value = _integer(value, 0, 0, 16383)
+    return normalize_step({
+        "note": value % 8,
+        "enabled": (value // 8) % 2,
+        "probability": ((value // 16) % 128) / 100.0,
+        "accent": (value // 2048) % 2,
+        "ratchet": ((value // 4096) % 4) + 1,
+    })
+
+
+class StepPatternState:
+    """Small mutable facade shared by touch editors and persistence adapters."""
+
+    def __init__(self, pattern=None):
+        self._pattern = normalize_arp_pattern(pattern)
+
+    def to_dict(self):
+        return deepcopy(normalize_arp_pattern(self._pattern))
+
+    @property
+    def steps(self):
+        return self._pattern["steps"]
+
+    @property
+    def user_notes(self):
+        return self._pattern["user_notes"]
+
+    def set_step(self, index, **changes):
+        index = _integer(index, 0, 0, MAX_PATTERN_STEPS - 1)
+        updated = dict(self.steps[index])
+        updated.update(changes)
+        self.steps[index] = normalize_step(updated, index)
+        return dict(self.steps[index])
+
+    def set_user_note(self, index, semitones):
+        index = _integer(index, 0, 0, MAX_NOTE_SLOTS - 1)
+        while len(self.user_notes) <= index:
+            self.user_notes.append(DEFAULT_USER_NOTES[len(self.user_notes)])
+        self.user_notes[index] = _integer(semitones, 0, -24, 48)
+        return self.user_notes[index]
+
+    def set_user_note_count(self, count):
+        count = _integer(count, 8, 4, MAX_NOTE_SLOTS)
+        del self.user_notes[count:]
+        while len(self.user_notes) < count:
+            self.user_notes.append(DEFAULT_USER_NOTES[len(self.user_notes)])
+
+    def reset_notes(self):
+        self._pattern["user_notes"] = list(DEFAULT_USER_NOTES)
+
+    def reset_steps(self):
+        self._pattern["steps"] = [
+            default_step(index) for index in range(MAX_PATTERN_STEPS)
+        ]
+
+    def set_seed(self, seed):
+        self._pattern["seed"] = _integer(seed, 1701, 0, 65535)
+
+    def toggle_onset_reset(self):
+        self._pattern["onset_reset"] = not self._pattern["onset_reset"]
+
+    def bridge_values(self):
+        values = {
+            f"arp_step_{index}": encode_step(step)
+            for index, step in enumerate(self.steps)
+        }
+        values.update({
+            f"arp_note_{index}": self.user_notes[
+                min(index, len(self.user_notes) - 1)
+            ]
+            for index in range(MAX_NOTE_SLOTS)
+        })
+        values["arp_note_count"] = len(self.user_notes)
+        values["arp_seed"] = self._pattern["seed"]
+        values["arp_onset_reset"] = 1 if self._pattern["onset_reset"] else 0
+        return values

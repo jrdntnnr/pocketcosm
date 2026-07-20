@@ -14,6 +14,7 @@ def main():
     import sys
     sys.path.insert(0, str(ROOT))
     from pocketcosm_recovery import AutosaveScheduler, RecoveryJournal
+    from pocketcosm_steps import StepPatternState
 
     with tempfile.TemporaryDirectory(prefix="pocketcosm-recovery-") as temp:
         journal = RecoveryJournal(temp)
@@ -28,9 +29,11 @@ def main():
             raise SystemExit("interrupted audio checkpoint lacked previous-generation fallback")
         if journal.audio_dir.joinpath("layer-a.wav").stat().st_size <= 44:
             raise SystemExit("previous good loop audio was not restored atomically")
+        arp_pattern = StepPatternState()
+        arp_pattern.set_step(2, enabled=False, accent=True)
         effect_state = {"version": 1, "effects": {"arp": {"variations": {"0": {
             "arp.note_length": 140,
-        }}}}}
+        }}, "patterns": {"0": arp_pattern.to_dict()}}}}
         first = journal.checkpoint(
             {"bpm": 100, "mix": 0.8}, {"routes": []}, "alpha",
             effects=effect_state, now=10,

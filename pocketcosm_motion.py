@@ -23,6 +23,7 @@ PARAM_KEYS = (
     "grain", "delay", "bpm", "pitch", "pitchmix", "texture",
     "density", "onset", "tone", "feedback", "space", "mix",
     "ambient_time", "ambient_evolution", "ambient_regenerate",
+    "arp_gate", "arp_voice_mix", "arp_length", "arp_swing",
 )
 
 PARAM_SPECS = {
@@ -41,12 +42,17 @@ PARAM_SPECS = {
     "ambient_time": (0.0, 1.0, "lin"),
     "ambient_evolution": (0.0, 1.0, "lin"),
     "ambient_regenerate": (0.0, 1.0, "lin"),
+    "arp_gate": (0.05, 1.0, "lin"),
+    "arp_voice_mix": (0.0, 1.0, "lin"),
+    "arp_length": (1.0, 16.0, "lin"),
+    "arp_swing": (0.0, 0.75, "lin"),
 }
 
 ROUTE_SOURCES = ("OFF", "LFO 1", "LFO 2", "ENVELOPE", "RANDOM")
 ROUTE_TARGETS = (
     "EVOLUTION", "REGENERATE", "TIME", "PITCH", "FEEDBACK",
     "MIX", "SPACE", "TONE", "GRAIN", "MEMORY",
+    "ARP GATE", "ARP VOICE", "ARP LENGTH", "ARP SWING",
 )
 LFO_DIVISIONS = (
     ("4 BAR", 1.0 / 16.0),
@@ -345,6 +351,8 @@ class MotionEngine:
             "PITCH": "pitch", "FEEDBACK": "feedback",
             "MIX": "mix", "SPACE": "space", "TONE": "tone",
             "GRAIN": "grain", "MEMORY": "delay",
+            "ARP GATE": "arp_gate", "ARP VOICE": "arp_voice_mix",
+            "ARP LENGTH": "arp_length", "ARP SWING": "arp_swing",
         }[target]
         values[key] = denormalized(key, normalized(key, values[key]) + delta * 0.5)
         mirror_ambient(values, key, values[key])

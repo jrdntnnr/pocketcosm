@@ -50,7 +50,8 @@ def main():
         "ambient_time", "ambient_evolution", "ambient_regenerate",
     }
     for identity, parameters in EFFECT_STORAGE_SCHEMAS.items():
-        if {parameter.bridge_key for parameter in parameters} != expected_legacy:
+        if not expected_legacy.issubset(
+                {parameter.bridge_key for parameter in parameters}):
             raise SystemExit(f"effect {identity} does not preserve its complete sound base")
         if any(not parameter.visible and parameter.key in all_keys for parameter in parameters):
             raise SystemExit("hidden compatibility state leaked into the editor schema")
@@ -109,8 +110,9 @@ def main():
     if "bpm" in mosaic_bridges:
         raise SystemExit("MOSAIC still exposes an inactive ambient tempo control")
     arp_labels = {parameter.label for parameter in schema_for(arp)}
-    if "PITCH VOICE" in arp_labels or "SOURCE PITCH LAYER" not in arp_labels:
-        raise SystemExit("ARP shared source pitch path is still misleadingly labelled")
+    if "PITCH VOICE" in arp_labels or "SOURCE PITCH LAYER" in arp_labels \
+            or "ARP VOICE" not in arp_labels:
+        raise SystemExit("ARP still presents the old shared source pitch path")
 
     print("Effect parameter schema/state test passed")
 

@@ -137,8 +137,12 @@ Interface:
   are marked instead of being filled with generic controls. The editor changes with the recalled effect:
   BLOOM exposes Memory, Evolution,
   and Regenerate; BLOCKS exposes Block Size, Activity, Trigger, and Repeats;
-  ARP exposes note length, tempo, root pitch, source pitch layer, activity, and
-  repeats; WARP exposes rate, regeneration,
+  ARP exposes note length, independent gate, tempo, pattern length, swing,
+  root pitch, scale, octave range, direction, activity, repeats, and its own
+  voice blend. Tap **Build ARP** for the 16-step pattern editor: each step has
+  note slot, on/off, probability, accent, and ratchet controls. The builder
+  also edits four-to-eight User chord offsets, sequence reset, deterministic
+  random seed, and optional reset-on-attack. WARP exposes rate, regeneration,
   filter, event age, and bend shape. Shared controls appear only where they
   actually feed that effect's signal or event path.
   If a phrase loop exists, SAVE also writes its true-stereo

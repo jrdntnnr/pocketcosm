@@ -37,13 +37,13 @@ def main():
     label_signatures = set()
     for identity in sorted(identities):
         specs = ui.edit_sliders_for_effect(identity)
-        if not 6 <= len(specs) <= 8:
+        if not 6 <= len(specs) <= 16:
             raise AssertionError(f"{identity} editor has an implausible control count")
         keys = [spec[0] for spec in specs]
         labels = tuple(spec[1] for spec in specs)
         if len(keys) != len(set(keys)):
             raise AssertionError(f"{identity} repeats a parameter: {keys}")
-        if not set(keys).issubset(ui.PARAM_KEYS):
+        if not set(keys).issubset(ui.DEFAULTS):
             raise AssertionError(f"{identity} exposes an unpersisted parameter")
         if labels in label_signatures:
             raise AssertionError(f"{identity} reuses another effect's generic editor")

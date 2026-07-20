@@ -23,6 +23,9 @@ if str(ROOT) not in sys.path:
 from pocketcosm_ui_shell import (
     advanced_sound_controls,
     advanced_sound_group_controls,
+    arp_note_controls,
+    arp_pattern_controls,
+    arp_step_controls,
     audio_setup_controls,
     exit_controls,
     loop_controls,
@@ -140,6 +143,43 @@ def main():
         controller.pointer_down(center(by_key(advanced, "advanced_save")))
         if messages.count("action preset_save") != save_count + 1:
             raise SystemExit("v2 current-sound editor did not save its active preset slot")
+
+        # ARP has a dedicated construction flow rather than forcing discrete
+        # musical choices and 16 steps through generic horizontal faders.
+        controller.select_effect(2, 2)
+        route(controller, "play", "sound_home", "advanced_sound")
+        arp_advanced = advanced_sound_group_controls(
+            len(controller.advanced_sound_specs()[2]), include_builder=True
+        )
+        controller.pointer_down(center(by_key(arp_advanced, "advanced_builder")))
+        if controller.router.current != "arp_pattern":
+            raise SystemExit("ARP editor did not open its pattern builder")
+        overview = arp_pattern_controls()
+        old_scale = controller.state["arp_scale"]
+        controller.pointer_down(center(by_key(overview, "arp_scale")))
+        if controller.state["arp_scale"] == old_scale:
+            raise SystemExit("ARP scale selection did not change")
+        controller.pointer_down(center(by_key(overview, "arp_step_3")))
+        step_controls = arp_step_controls()
+        controller.pointer_down(center(by_key(step_controls, "arp_step_note_7")))
+        controller.pointer_down(center(by_key(step_controls, "arp_step_accent")))
+        controller.pointer_down(center(by_key(step_controls, "arp_step_probability")))
+        controller.pointer_down(center(by_key(step_controls, "arp_step_ratchet")))
+        step = controller.arp_pattern_state().steps[3]
+        if (step["note"], step["accent"], step["probability"], step["ratchet"]) \
+                != (7, True, 0.75, 2):
+            raise SystemExit(f"ARP per-step touch editing failed: {step}")
+        controller.pointer_down(center(by_key(step_controls, "browser_back")))
+        controller.pointer_down(center(by_key(overview, "arp_notes")))
+        note_controls = arp_note_controls()
+        controller.pointer_down(center(by_key(note_controls, "arp_user_note_2")))
+        before_note = controller.arp_pattern_state().user_notes[2]
+        controller.pointer_down(center(by_key(note_controls, "arp_note_up")))
+        if controller.arp_pattern_state().user_notes[2] != before_note + 1:
+            raise SystemExit("ARP custom note touch editing failed")
+        arp_payload = controller.effect_snapshot()["effects"]["arp"]
+        if "patterns" not in arp_payload:
+            raise SystemExit("ARP touch edits were not included in persistence snapshot")
 
         # Layer transport, modifiers, and contextual tools.
         route(controller, "loop")
