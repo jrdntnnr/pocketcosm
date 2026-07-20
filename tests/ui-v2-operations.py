@@ -131,11 +131,32 @@ def main():
             raise SystemExit("v2 preset save did not reach the existing protocol")
         controller.pointer_down(center(by_key(presets, "preset_advanced")))
         grouped = advanced_sound_group_controls(
-            len(controller.advanced_sound_specs()[2])
+            len(controller.advanced_sound_specs()[2]),
+            group_count=len(ui.ADVANCED_GROUPS),
         )
         controller.pointer_down(center(by_key(grouped, "advanced_group_2")))
         if controller.advanced_group_index != 2:
             raise SystemExit("v2 advanced editor did not open Character page")
+        controller.pointer_down(center(by_key(grouped, "advanced_group_4")))
+        if controller.advanced_group_index != 4 or {
+                spec[0] for spec in controller.advanced_sound_specs()[2]
+        } != {
+            "ambient_pitch_set", "ambient_pitch_probability",
+            "ambient_harmonic_level", "ambient_pitch_range",
+        }:
+            raise SystemExit("v2 advanced editor did not expose the Ambient Pitch page")
+        identity = controller.active_effect()
+        if identity not in ((1, 0), (1, 1), (1, 2), (0, 0)):
+            controller.select_effect(1, 0)
+            identity = (1, 0)
+        controller.autosave.dirty_since = None
+        controller.set_value("ambient_harmonic_level", 0.37)
+        if controller.autosave.dirty_since is None:
+            raise SystemExit("deep effect edit did not request crash-safe autosave")
+        controller.select_effect(1, (identity[1] + 1) % 3)
+        controller.select_effect(*identity)
+        if abs(controller.state["ambient_harmonic_level"] - 0.37) > 1e-6:
+            raise SystemExit("effect switching discarded a deep Ambient parameter")
         advanced = advanced_sound_controls()
         for key in ("advanced_demo", "advanced_sync", "advanced_verb", "advanced_clock"):
             controller.pointer_down(center(by_key(advanced, key)))
@@ -149,7 +170,8 @@ def main():
         controller.select_effect(2, 2)
         route(controller, "play", "sound_home", "advanced_sound")
         arp_advanced = advanced_sound_group_controls(
-            len(controller.advanced_sound_specs()[2]), include_builder=True
+            len(controller.advanced_sound_specs()[2]), include_builder=True,
+            group_count=len(ui.ADVANCED_GROUPS),
         )
         controller.pointer_down(center(by_key(arp_advanced, "advanced_builder")))
         if controller.router.current != "arp_pattern":

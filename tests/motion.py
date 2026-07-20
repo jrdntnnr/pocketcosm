@@ -23,6 +23,10 @@ def base_state():
         "tone": 110.0, "feedback": 0.45, "space": 0.3, "mix": 0.82,
         "ambient_time": 0.2, "ambient_evolution": 0.5,
         "ambient_regenerate": 0.45,
+        "ambient_particle_life": 1.0, "ambient_attack": 320.0,
+        "ambient_release": 1800.0, "ambient_width": 0.85,
+        "ambient_diffusion_depth": 0.72, "ambient_damping": 0.35,
+        "ambient_pitch_probability": 1.0, "ambient_harmonic_level": 1.0,
         "arp_gate": 0.72, "arp_voice_mix": 0.82,
         "arp_length": 8.0, "arp_swing": 0.0,
     }
@@ -64,6 +68,16 @@ def main():
     if abs(arp_b["arp_swing"] - arp_a["arp_swing"]) < 0.01:
         raise SystemExit("Motion cannot reach high-value ARP controls")
 
+    engine.routes[0] = {
+        "source": 1, "target": motion.ROUTE_TARGETS.index("HARMONICS"), "depth": 1.0,
+    }
+    engine.reset_smoothing()
+    pitch_base = dict(base_state(), ambient_harmonic_level=0.5)
+    pitch_a = engine.tick(12.0, pitch_base, 120, -30, load_ui().AMBIENT_XY_SPEC)
+    pitch_b = engine.tick(12.5, pitch_base, 120, -30, load_ui().AMBIENT_XY_SPEC)
+    if abs(pitch_b["ambient_harmonic_level"] - pitch_a["ambient_harmonic_level"]) < 0.01:
+        raise SystemExit("Motion cannot reach Ambient pitch depth")
+
     # Gesture capture is bounded, automatically loops, and interpolates rather
     # than stepping between sparse touch events.
     engine = motion.MotionEngine()
@@ -84,7 +98,7 @@ def main():
                  mode=4, variant=2, effect_variation=3,
                  subdivision=0.25, reverb_style=2)
     left_effects = {"version": 1, "effects": {"bloom": {"variations": {"0": {
-        "bloom.memory": 0.2,
+        "bloom.memory": 0.2, "bloom.pitch_probability": 0.44,
     }}}}}
     right_effects = {"version": 1, "effects": {"warp": {"variations": {"3": {
         "warp.rate": 146,

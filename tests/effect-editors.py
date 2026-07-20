@@ -37,7 +37,7 @@ def main():
     label_signatures = set()
     for identity in sorted(identities):
         specs = ui.edit_sliders_for_effect(identity)
-        if not 6 <= len(specs) <= 16:
+        if not 6 <= len(specs) <= 20:
             raise AssertionError(f"{identity} editor has an implausible control count")
         keys = [spec[0] for spec in specs]
         labels = tuple(spec[1] for spec in specs)
@@ -59,7 +59,9 @@ def main():
                 raise AssertionError(f"{identity} {group} page is too dense")
             if page:
                 failures = validate_touch_geometry(
-                    advanced_sound_group_controls(len(page))
+                    advanced_sound_group_controls(
+                        len(page), group_count=len(ui.ADVANCED_GROUPS)
+                    )
                 )
                 if failures:
                     raise AssertionError(

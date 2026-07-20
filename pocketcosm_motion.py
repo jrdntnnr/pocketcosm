@@ -23,6 +23,9 @@ PARAM_KEYS = (
     "grain", "delay", "bpm", "pitch", "pitchmix", "texture",
     "density", "onset", "tone", "feedback", "space", "mix",
     "ambient_time", "ambient_evolution", "ambient_regenerate",
+    "ambient_particle_life", "ambient_attack", "ambient_release",
+    "ambient_width", "ambient_diffusion_depth", "ambient_damping",
+    "ambient_pitch_probability", "ambient_harmonic_level",
     "arp_gate", "arp_voice_mix", "arp_length", "arp_swing",
 )
 
@@ -42,6 +45,14 @@ PARAM_SPECS = {
     "ambient_time": (0.0, 1.0, "lin"),
     "ambient_evolution": (0.0, 1.0, "lin"),
     "ambient_regenerate": (0.0, 1.0, "lin"),
+    "ambient_particle_life": (0.25, 2.0, "lin"),
+    "ambient_attack": (10.0, 2000.0, "log"),
+    "ambient_release": (50.0, 6000.0, "log"),
+    "ambient_width": (0.0, 1.0, "lin"),
+    "ambient_diffusion_depth": (0.0, 1.0, "lin"),
+    "ambient_damping": (0.0, 1.0, "lin"),
+    "ambient_pitch_probability": (0.0, 1.0, "lin"),
+    "ambient_harmonic_level": (0.0, 1.0, "lin"),
     "arp_gate": (0.05, 1.0, "lin"),
     "arp_voice_mix": (0.0, 1.0, "lin"),
     "arp_length": (1.0, 16.0, "lin"),
@@ -53,6 +64,8 @@ ROUTE_TARGETS = (
     "EVOLUTION", "REGENERATE", "TIME", "PITCH", "FEEDBACK",
     "MIX", "SPACE", "TONE", "GRAIN", "MEMORY",
     "ARP GATE", "ARP VOICE", "ARP LENGTH", "ARP SWING",
+    "PARTICLE LIFE", "ATTACK", "RELEASE", "WIDTH", "DIFFUSION",
+    "DAMPING", "PITCH CHANCE", "HARMONICS",
 )
 LFO_DIVISIONS = (
     ("4 BAR", 1.0 / 16.0),
@@ -353,6 +366,12 @@ class MotionEngine:
             "GRAIN": "grain", "MEMORY": "delay",
             "ARP GATE": "arp_gate", "ARP VOICE": "arp_voice_mix",
             "ARP LENGTH": "arp_length", "ARP SWING": "arp_swing",
+            "PARTICLE LIFE": "ambient_particle_life",
+            "ATTACK": "ambient_attack", "RELEASE": "ambient_release",
+            "WIDTH": "ambient_width", "DIFFUSION": "ambient_diffusion_depth",
+            "DAMPING": "ambient_damping",
+            "PITCH CHANCE": "ambient_pitch_probability",
+            "HARMONICS": "ambient_harmonic_level",
         }[target]
         values[key] = denormalized(key, normalized(key, values[key]) + delta * 0.5)
         mirror_ambient(values, key, values[key])

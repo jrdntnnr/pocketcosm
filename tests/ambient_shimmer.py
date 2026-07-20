@@ -29,6 +29,9 @@ def main():
         raise AssertionError("profile pitch messages substitute abstraction arguments at load time")
     if "pack f 2500;" not in patch or "line~ 1;" not in patch:
         raise AssertionError("profile injection amount is not smoothly transitioned")
+    if ("r pc-ambient-harmonic-level;" not in patch
+            or "pack f 250;" not in patch or patch.count("pt-ambient-pitch-interval;") != 2):
+        raise AssertionError("editable harmonic level/range does not reach both pitch voices")
     if EXPECTED[1][0] >= 0 or EXPECTED[1][1] >= 0:
         raise AssertionError("TUNNEL does not remain exclusively downshifted")
     if EXPECTED[3][2] >= EXPECTED[0][2]:

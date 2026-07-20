@@ -97,6 +97,8 @@ def main():
             ("sound-variation", "play", ("sound_home", "sound_bank", "sound_effect", "sound_variation"), {}),
             ("sound-preset", "play", ("sound_home", "sound_preset"), {}),
             ("advanced-sound", "play", ("sound_home", "sound_preset", "advanced_sound"), {}),
+            ("advanced-pitch", "play", ("sound_home", "sound_preset", "advanced_sound"),
+             {"advanced_group_index": 4}),
             ("arp-pattern", "play", ("sound_home", "advanced_sound", "arp_pattern"), {}),
             ("arp-step", "play", ("sound_home", "advanced_sound", "arp_pattern", "arp_step"), {}),
             ("arp-notes", "play", ("sound_home", "advanced_sound", "arp_pattern", "arp_notes"), {}),

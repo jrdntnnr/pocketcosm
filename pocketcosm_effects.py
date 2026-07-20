@@ -62,7 +62,8 @@ class EffectParameter:
         value = max(self.low, min(self.high, value))
         if self.bridge_key in (
                 "arp_length", "arp_octaves", "arp_scale", "arp_direction",
-                "ambient_capture_policy", "ambient_voice_count"):
+                "ambient_capture_policy", "ambient_voice_count",
+                "ambient_pitch_set", "ambient_pitch_range"):
             value = round(value)
         return value
 
@@ -80,13 +81,24 @@ _BRIDGE_DEFAULTS = {
     "ambient_particle_life": 1, "ambient_attack": 320,
     "ambient_release": 1800, "ambient_width": 0.85,
     "ambient_diffusion_depth": 0.72, "ambient_damping": 0.35,
+    "ambient_pitch_set": 3, "ambient_pitch_probability": 1,
+    "ambient_harmonic_level": 1, "ambient_pitch_range": 2,
+}
+
+_EFFECT_BRIDGE_DEFAULTS = {
+    ("bloom", "ambient_pitch_set"): 3,
+    ("tunnel", "ambient_pitch_set"): 4,
+    ("constellation", "ambient_pitch_set"): 0,
+    ("mosaic", "ambient_pitch_set"): 1,
 }
 
 
 def _p(effect, name, bridge, label, low, high, unit, curve, group, *receivers,
        modulation_safe=True, visible=True, default=None):
     low, high = float(low), float(high)
-    default = _BRIDGE_DEFAULTS.get(bridge, low) if default is None else float(default)
+    default = _EFFECT_BRIDGE_DEFAULTS.get(
+        (effect, bridge), _BRIDGE_DEFAULTS.get(bridge, low)
+    ) if default is None else float(default)
     return EffectParameter(
         effect=effect, name=name, bridge_key=bridge, label=label,
         low=low, high=high, unit=unit, curve=curve, group=group,
@@ -116,6 +128,10 @@ _DEFINITIONS = {
         ("tone", "tone", "TONE", 50, 120, "midi", "lin", "SHARED", "pt-ambient-core.pd", "pt-output.pd"),
         ("mix", "mix", "WET MIX", 0, 1, "%", "lin", "SHARED", "pt-output.pd"),
         ("damping", "ambient_damping", "REGEN DAMPING", 0, 1, "%", "lin", "SHARED", "pt-ambient-core.pd"),
+        ("pitch_set", "ambient_pitch_set", "PITCH SET", 0, 4, "pitchset", "lin", "PITCH", "pt-ambient-voice.pd"),
+        ("pitch_probability", "ambient_pitch_probability", "PITCH CHANCE", 0, 1, "%", "lin", "PITCH", "pt-ambient-voice.pd"),
+        ("harmonic_level", "ambient_harmonic_level", "HARMONIC LEVEL", 0, 1, "%", "lin", "PITCH", "pt-ambient-shimmer.pd"),
+        ("pitch_range", "ambient_pitch_range", "PITCH RANGE", 0, 2, "pitchrange", "lin", "PITCH", "pt-ambient-voice.pd", "pt-ambient-shimmer.pd"),
     ),
     "seq": (
         ("step_length", "grain", "STEP LENGTH", 40, 900, "ms", "log", "CORE", "pt-microloop.pd"),
@@ -153,6 +169,10 @@ _DEFINITIONS = {
         ("mix", "mix", "WET MIX", 0, 1, "%", "lin", "SHARED", "pt-output.pd"),
         ("diffusion", "ambient_diffusion_depth", "DIFFUSION", 0, 1, "%", "lin", "SHARED", "pt-ambient-diffusion.pd"),
         ("damping", "ambient_damping", "REGEN DAMPING", 0, 1, "%", "lin", "SHARED", "pt-ambient-core.pd"),
+        ("pitch_set", "ambient_pitch_set", "HARMONIC SET", 0, 4, "pitchset", "lin", "PITCH", "pt-ambient-voice.pd"),
+        ("pitch_probability", "ambient_pitch_probability", "LIFT CHANCE", 0, 1, "%", "lin", "PITCH", "pt-ambient-voice.pd"),
+        ("harmonic_level", "ambient_harmonic_level", "HARMONIC MIX", 0, 1, "%", "lin", "PITCH", "pt-ambient-shimmer.pd"),
+        ("pitch_range", "ambient_pitch_range", "HARMONIC RANGE", 0, 2, "pitchrange", "lin", "PITCH", "pt-ambient-voice.pd", "pt-ambient-shimmer.pd"),
     ),
     "tunnel": (
         ("cycle_depth", "ambient_time", "CYCLE DEPTH", 0, 1, "%", "lin", "CORE", "pt-ambient-scheduler.pd"),
@@ -170,6 +190,10 @@ _DEFINITIONS = {
         ("mix", "mix", "WET MIX", 0, 1, "%", "lin", "SHARED", "pt-output.pd"),
         ("diffusion", "ambient_diffusion_depth", "DIFFUSION", 0, 1, "%", "lin", "SHARED", "pt-ambient-diffusion.pd"),
         ("damping", "ambient_damping", "TUNNEL DAMPING", 0, 1, "%", "lin", "SHARED", "pt-ambient-core.pd"),
+        ("pitch_set", "ambient_pitch_set", "DESCENT SET", 0, 4, "pitchset", "lin", "PITCH", "pt-ambient-voice.pd"),
+        ("pitch_probability", "ambient_pitch_probability", "DESCENT CHANCE", 0, 1, "%", "lin", "PITCH", "pt-ambient-voice.pd"),
+        ("harmonic_level", "ambient_harmonic_level", "DESCENT MIX", 0, 1, "%", "lin", "PITCH", "pt-ambient-shimmer.pd"),
+        ("pitch_range", "ambient_pitch_range", "DESCENT RANGE", 0, 2, "pitchrange", "lin", "PITCH", "pt-ambient-voice.pd", "pt-ambient-shimmer.pd"),
     ),
     "constellation": (
         ("memory_range", "ambient_time", "MEMORY RANGE", 0, 1, "%", "lin", "CORE", "pt-ambient-scheduler.pd"),
@@ -187,6 +211,10 @@ _DEFINITIONS = {
         ("mix", "mix", "WET MIX", 0, 1, "%", "lin", "SHARED", "pt-output.pd"),
         ("diffusion", "ambient_diffusion_depth", "DIFFUSION", 0, 1, "%", "lin", "SHARED", "pt-ambient-diffusion.pd"),
         ("damping", "ambient_damping", "TAIL DAMPING", 0, 1, "%", "lin", "SHARED", "pt-ambient-core.pd"),
+        ("pitch_set", "ambient_pitch_set", "PARTICLE SET", 0, 4, "pitchset", "lin", "PITCH", "pt-ambient-voice.pd"),
+        ("pitch_probability", "ambient_pitch_probability", "PITCH CHANCE", 0, 1, "%", "lin", "PITCH", "pt-ambient-voice.pd"),
+        ("harmonic_level", "ambient_harmonic_level", "HARMONIC LEVEL", 0, 1, "%", "lin", "PITCH", "pt-ambient-shimmer.pd"),
+        ("pitch_range", "ambient_pitch_range", "PITCH RANGE", 0, 2, "pitchrange", "lin", "PITCH", "pt-ambient-voice.pd", "pt-ambient-shimmer.pd"),
     ),
     "blocks": (
         ("block_size", "grain", "BLOCK SIZE", 30, 350, "ms", "log", "CORE", "pt-glitch.pd"),
@@ -304,6 +332,11 @@ def schema_for(identity):
     except (TypeError, ValueError):
         return ()
     return EFFECT_SCHEMAS.get(identity, ())
+
+
+def default_bridge_values(identity):
+    """Return deterministic visible defaults for a newly selected effect."""
+    return {parameter.bridge_key: parameter.default for parameter in schema_for(identity)}
 
 
 def storage_schema_for(identity):

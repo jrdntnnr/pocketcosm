@@ -43,7 +43,9 @@ def main():
             motion={"gesture": [[0, 0.1, 0.2]]},
             effects={"version": 1, "effects": {"arp": {"variations": {"0": {
                 "arp.note_length": 144, "arp.root_pitch": -5,
-            }}, "patterns": {"0": arp_pattern}}}},
+            }}, "patterns": {"0": arp_pattern}}, "bloom": {"variations": {"2": {
+                "bloom.pitch_probability": 0.42, "bloom.harmonic_level": 0.73,
+            }}}}},
         )
         project_id = created["id"]
         project_path = manager._path(project_id)
@@ -68,6 +70,9 @@ def main():
             raise SystemExit(f"namespaced effect state did not round-trip: {arp}")
         if loaded["effects"]["effects"]["arp"]["patterns"]["0"] != arp_pattern:
             raise SystemExit("authored ARP pattern did not round-trip with project")
+        bloom = loaded["effects"]["effects"]["bloom"]["variations"]["2"]
+        if bloom != {"bloom.pitch_probability": 0.42, "bloom.harmonic_level": 0.73}:
+            raise SystemExit(f"Ambient pitch state did not round-trip: {bloom}")
         if json.loads(motion.read_text(encoding="utf-8"))["motion"] != 1:
             raise SystemExit("motion preset companion was not restored")
         if not (loops / "slot-2.wav").exists():

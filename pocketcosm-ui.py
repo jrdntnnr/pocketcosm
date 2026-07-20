@@ -49,6 +49,7 @@ from pocketcosm_recovery import AutosaveScheduler, RecoveryJournal
 from pocketcosm_effects import (
     PARAMETER_BY_KEY,
     EffectParameterState,
+    default_bridge_values,
     effect_name,
     schema_for,
 )
@@ -579,8 +580,8 @@ EDIT_SLIDERS_BY_EFFECT = {
     ),
 }
 
-ADVANCED_GROUPS = ("CORE", "RHYTHM", "CHARACTER", "SHARED")
-ADVANCED_GROUP_COLORS = (TEAL, GOLD, ORANGE, PURPLE)
+ADVANCED_GROUPS = ("CORE", "RHYTHM", "CHARACTER", "SHARED", "PITCH")
+ADVANCED_GROUP_COLORS = (TEAL, GOLD, ORANGE, PURPLE, GREEN)
 
 
 def edit_sliders_for_group(identity, group):
@@ -612,6 +613,8 @@ _EFFECT_PARAMETER_COLORS = {
     "ambient_particle_life": TEAL, "ambient_attack": BLUE,
     "ambient_release": PURPLE, "ambient_width": BLUE,
     "ambient_diffusion_depth": TEAL, "ambient_damping": ORANGE,
+    "ambient_pitch_set": GREEN, "ambient_pitch_probability": GOLD,
+    "ambient_harmonic_level": BLUE, "ambient_pitch_range": PURPLE,
 }
 EDIT_SLIDERS_BY_EFFECT = {
     identity: tuple(
@@ -655,10 +658,17 @@ LOOP_BARS = (("FREE", 0), ("1 BAR", 1), ("2 BARS", 2), ("4 BARS", 4), ("8 BARS",
 LAYER_SOURCES = ("INPUT", "FX RETURN", "FINAL BUS", "LAYER A")
 EVENT_DIRECTIONS = ("FORWARD", "REVERSE", "ALTERNATE", "RANDOM")
 CAPTURE_POLICIES = ("ALWAYS", "ONSET", "MANUAL", "HOLD EXISTING")
+AMBIENT_PITCH_SETS = ("OCTAVES", "FIFTH FIELD", "FOURTHS", "UPWARD", "DOWNWARD")
+AMBIENT_PITCH_RANGES = ("UNISON", "FIFTH", "OCTAVE")
 # Sound params remembered per engine (Phase 16 per-effect memory).
 PARAM_KEYS = ("grain", "delay", "bpm", "pitch", "pitchmix", "texture",
               "density", "onset", "tone", "feedback", "space", "mix",
               "ambient_time", "ambient_evolution", "ambient_regenerate",
+              "ambient_capture_policy", "ambient_voice_count",
+              "ambient_particle_life", "ambient_attack", "ambient_release",
+              "ambient_width", "ambient_diffusion_depth", "ambient_damping",
+              "ambient_pitch_set", "ambient_pitch_probability",
+              "ambient_harmonic_level", "ambient_pitch_range",
               "arp_gate", "arp_voice_mix", "arp_length", "arp_swing")
 
 
@@ -680,6 +690,8 @@ DEFAULTS = {
     "ambient_particle_life": 1.0, "ambient_attack": 320.0,
     "ambient_release": 1800.0, "ambient_width": 0.85,
     "ambient_diffusion_depth": 0.72, "ambient_damping": 0.35,
+    "ambient_pitch_set": 3.0, "ambient_pitch_probability": 1.0,
+    "ambient_harmonic_level": 1.0, "ambient_pitch_range": 2.0,
     "ambient_capture": 0.82, "ambient_time": 0.1875,
     "ambient_evolution": 0.5, "ambient_regenerate": 0.45,
     "ambient_seed": 1701.0,
@@ -1005,14 +1017,18 @@ class PocketcosmUI:
         if key in PARAM_KEYS:
             self.motion_base[key] = value
         self.state[key] = value
+        effect_parameter_changed = False
         if hasattr(self, "effect_parameters"):
             identity = self.active_effect()
             if identity is not None:
                 variation = max(0, min(3, round(self.state.get("effect_variation", 0))))
-                self.effect_parameters.set_bridge_value(identity, variation, key, value)
+                effect_parameter_changed = self.effect_parameters.set_bridge_value(
+                    identity, variation, key, value
+                )
         self.send(f"set {key} {value:.6g}")
         self.previous[key] = value
-        if hasattr(self, "autosave") and key in PROJECT_STATE_KEYS:
+        if (hasattr(self, "autosave")
+                and (key in PROJECT_STATE_KEYS or effect_parameter_changed)):
             self.autosave.mark_dirty(time.monotonic())
 
     def action(self, key):
@@ -1921,6 +1937,7 @@ class PocketcosmUI:
                 else:
                     old_value = self.state.get(key)
                     is_motion_echo = False
+                    is_effect_parameter = False
                     if key in PARAM_KEYS:
                         sent = self.motion_sent.get(key)
                         is_motion_echo = (
@@ -1934,12 +1951,13 @@ class PocketcosmUI:
                                 variation = max(0, min(
                                     3, round(self.state.get("effect_variation", 0))
                                 ))
-                                self.effect_parameters.set_bridge_value(
+                                is_effect_parameter = self.effect_parameters.set_bridge_value(
                                     identity, variation, key, value
                                 )
                     self.state[key] = value
                     self.previous[key] = value
-                    if (key in PROJECT_STATE_KEYS and not is_motion_echo
+                    if ((key in PROJECT_STATE_KEYS or is_effect_parameter)
+                            and not is_motion_echo
                             and (old_value is None or abs(float(old_value) - value) > 1e-7)):
                         self.autosave.mark_dirty(time.monotonic())
                     if (key in ("loop_record", "layer2_record", "overdub_active",
@@ -2039,10 +2057,11 @@ class PocketcosmUI:
             self.set_value("effect_variation", variation)
             values = self.effect_parameters.bridge_values(target, variation)
             if not values:
-                values = self.variation_mem.get(
+                macro = self.variation_mem.get(
                     (bank, effect, variation),
                     VARIATION_MACROS_BY_BANK[bank][effect][variation],
                 )
+                values = {**default_bridge_values(target), **macro}
         else:
             self.set_value("effect_variation", 0)
             values = self.effect_mem.get(target, VARIANTS[mode][variant])
@@ -2076,10 +2095,11 @@ class PocketcosmUI:
             self.effect_parameters = EffectParameterState()
         values = self.effect_parameters.bridge_values(identity, variation)
         if not values:
-            values = self.variation_mem.get(
+            macro = self.variation_mem.get(
                 (bank, effect, variation),
                 VARIATION_MACROS_BY_BANK[bank][effect][variation],
             )
+            values = {**default_bridge_values(identity), **macro}
         for key, value in values.items():
             self.set_value(key, value)
         if identity == (2, 2) and hasattr(self, "send_arp_pattern"):
@@ -2127,6 +2147,10 @@ class PocketcosmUI:
             return f"{round(value)} voices"
         if unit == "policy":
             return CAPTURE_POLICIES[max(0, min(3, round(value)))]
+        if unit == "pitchset":
+            return AMBIENT_PITCH_SETS[max(0, min(4, round(value)))]
+        if unit == "pitchrange":
+            return AMBIENT_PITCH_RANGES[max(0, min(2, round(value)))]
         if unit == "depth":
             return f"{value:.1f} st"
         if unit == "Hz":
@@ -3046,7 +3070,8 @@ class PocketcosmUI:
         is_arp = self.active_effect() == (2, 2)
         controls = {
             control.key: control for control in advanced_sound_group_controls(
-                len(specs), include_builder=is_arp
+                len(specs), include_builder=is_arp,
+                group_count=len(ADVANCED_GROUPS),
             )
         }
         self.panel_control(controls["browser_back"], color=BLUE)
@@ -4087,7 +4112,8 @@ class PocketcosmUI:
         value = self.denormalized(lo, hi, amount, curve)
         if k in ("bpm", "pitch", "tone", "arp_length", "arp_octaves",
                  "arp_scale", "arp_direction", "ambient_capture_policy",
-                 "ambient_voice_count"):
+                 "ambient_voice_count", "ambient_pitch_set",
+                 "ambient_pitch_range"):
             value = round(value)
         if k.startswith("ambient_"):
             self.set_performance_value(k, value)
@@ -4498,7 +4524,8 @@ class PocketcosmUI:
             is_arp = self.active_effect() == (2, 2)
             controls = {
                 control.key: control for control in advanced_sound_group_controls(
-                    len(specs), include_builder=is_arp
+                    len(specs), include_builder=is_arp,
+                    group_count=len(ADVANCED_GROUPS),
                 )
             }
             control = controls_at(controls.values(), pos)

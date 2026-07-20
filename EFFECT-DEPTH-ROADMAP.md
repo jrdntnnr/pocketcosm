@@ -143,7 +143,7 @@ discontinuities; legacy ARP Down/Random preset routing remains active.
 - [x] Expose Capture policy: Always, Onset, Manual, and Hold Existing.
 - [x] Expose voice density/count, particle life, attack/release, stereo width,
   diffusion, and retained-spectrum damping.
-- [ ] Expose pitch set, pitch probability, harmonic level, and safe pitch range.
+- [x] Expose pitch set, pitch probability, harmonic level, and safe pitch range.
 - [x] Separate regeneration amount from regeneration damping and topology.
 - [x] Preserve the simple TIME × EVOLUTION × REGENERATE performance surface;
   deeper parameters belong on paged editors.
@@ -180,7 +180,7 @@ have measurably different event arcs and stereo/feedback topology; the hero can
 evolve for two minutes without requiring Motion automation.
 
 Implementation note, 2026-07-20: schema-v1 Ambient Core effects now expose
-eight bounded deep controls on the existing touch-safe editor pages. Capture
+eight bounded topology controls on the existing touch-safe editor pages. Capture
 policy preserves the former energy/onset union as the default while adding
 Onset, Manual, and protected Hold Existing modes. Behaviour reaches the live
 scheduler cadence, voice count/life/envelopes/pan, diffusion, harmonic
@@ -189,8 +189,13 @@ TIME × EVOLUTION × REGENERATE Play surface is unchanged. The default envelope
 math remains level-compatible with the established core; a dedicated render
 fixture proves four Mosaic Behaviours are measurably distinct, and one-minute
 isolated renders of all four ambient heroes remain stereo, unclipped, active,
-and non-repeating. Hero-specific pitch probability/range and topology controls
-remain open below.
+and non-repeating. A fifth, touch-safe Pitch page now adds each hero's
+established pitch-set default, deterministic per-particle pitch probability,
+smoothed harmonic level, and Unison/Fifth/Octave safety range. Both reservoir
+voices and stereo harmonic injection obey the range; neutral and fully pitched
+offline renders are measurably distinct. These controls round-trip with effect
+memory, projects, recovery, A/B scenes, MIDI, and safe continuous Motion routes.
+Hero-specific interval, direction, and topology controls remain open below.
 
 ## Phase 3 — Micro Loop construction
 

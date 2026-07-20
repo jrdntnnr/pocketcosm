@@ -33,7 +33,9 @@ def main():
             if (not parameter.key.startswith(f"{parameter.effect}.")
                     or parameter.low >= parameter.high
                     or parameter.curve not in ("lin", "log")
-                    or parameter.group not in ("CORE", "RHYTHM", "CHARACTER", "SHARED")
+                    or parameter.group not in (
+                        "CORE", "RHYTHM", "CHARACTER", "SHARED", "PITCH"
+                    )
                     or not parameter.low <= parameter.default <= parameter.high
                     or not parameter.receivers):
                 raise SystemExit(f"invalid schema parameter: {parameter}")

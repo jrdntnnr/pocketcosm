@@ -25,6 +25,13 @@ def main():
     if not {"master_volume", "record_request", "scene_morph"}.issubset(arp_targets):
         raise SystemExit("effect-aware MIDI page lost global performance controls")
 
+    bloom_targets = {item[0] for item in midi_destinations_for_effect((1, 0))}
+    if not {
+        "bloom.pitch_set", "bloom.pitch_probability",
+        "bloom.harmonic_level", "bloom.pitch_range",
+    }.issubset(bloom_targets):
+        raise SystemExit("MIDI learn lacks the Ambient Pitch page")
+
     arp_midi = MidiMappingEngine()
     arp_midi.arm("arp.note_length")
     arp_midi.handle("cc", 71, 0, 1, {"arp.note_length": 120})

@@ -16,7 +16,8 @@ from pocketcosm_effects import EffectParameterState, schema_for  # noqa: E402
 AMBIENT_IDENTITIES = ((0, 0), (1, 0), (1, 1), (1, 2))
 SHARED_DEPTH = {
     "capture_policy", "voice_count", "particle_life", "attack", "release",
-    "width", "diffusion", "damping",
+    "width", "diffusion", "damping", "pitch_set", "pitch_probability",
+    "harmonic_level", "pitch_range",
 }
 
 
@@ -31,7 +32,7 @@ def main():
         names = {parameter.name for parameter in parameters}
         if not SHARED_DEPTH.issubset(names):
             raise AssertionError(f"ambient editor {identity} lacks topology depth")
-        for group in ("CORE", "RHYTHM", "CHARACTER", "SHARED"):
+        for group in ("CORE", "RHYTHM", "CHARACTER", "SHARED", "PITCH"):
             if len([parameter for parameter in parameters if parameter.group == group]) > 4:
                 raise AssertionError(f"ambient editor {identity}/{group} exceeds touch page")
 

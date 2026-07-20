@@ -139,7 +139,11 @@ Interface:
   attack/release, stereo width, diffusion, and regeneration damping. Capture
   Policy selects **Always** (the legacy energy/onset union), **Onset**,
   **Manual** (controlled by the Play-page Capture amount), or **Hold Existing**
-  (no new source writes). BLOCKS exposes Block Size, Activity, Trigger, and Repeats;
+  (no new source writes). A dedicated **Pitch** page selects Octaves, Fifth
+  Field, Fourths, Upward, or Downward material; Pitch Chance controls how many
+  particles are shifted, Harmonic Level controls the stereo injection, and
+  Pitch Range safely limits both paths to Unison, Fifth, or Octave. BLOCKS
+  exposes Block Size, Activity, Trigger, and Repeats;
   ARP exposes note length, independent gate, tempo, pattern length, swing,
   root pitch, scale, octave range, direction, activity, repeats, and its own
   voice blend. Tap **Build ARP** for the 16-step pattern editor: each step has
@@ -355,7 +359,8 @@ Performance motion:
 - ROUTES provides four independent source/destination/depth assignments. Tap a
   source or destination to cycle it, drag DEPTH left for inverted movement or
   right for positive movement, and tap the three clock buttons to change LFO
-  and random divisions.
+  and random divisions. Ambient routes include particle life, envelopes,
+  width, diffusion, damping, pitch probability, and harmonic level.
 - On GESTURE, tap ARM RECORD and draw either on its large pad or return to the
   Play XY pad. Lifting the finger closes and immediately loops up to 16
   seconds of interpolated Evolution/Regenerate movement. PLAY pauses or resumes it;

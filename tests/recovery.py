@@ -33,7 +33,9 @@ def main():
         arp_pattern.set_step(2, enabled=False, accent=True)
         effect_state = {"version": 1, "effects": {"arp": {"variations": {"0": {
             "arp.note_length": 140,
-        }}, "patterns": {"0": arp_pattern.to_dict()}}}}
+        }}, "patterns": {"0": arp_pattern.to_dict()}}, "tunnel": {"variations": {"3": {
+            "tunnel.pitch_range": 1, "tunnel.harmonic_level": 0.61,
+        }}}}}
         first = journal.checkpoint(
             {"bpm": 100, "mix": 0.8}, {"routes": []}, "alpha",
             effects=effect_state, now=10,

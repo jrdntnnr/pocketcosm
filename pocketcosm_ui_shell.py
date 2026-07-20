@@ -214,16 +214,21 @@ def advanced_sound_controls(slider_count: int = 8) -> tuple[TouchControl, ...]:
 
 
 def advanced_sound_group_controls(
-        slider_count: int = 3, *, include_builder: bool = False
+        slider_count: int = 3, *, include_builder: bool = False,
+        group_count: int = 4,
 ) -> tuple[TouchControl, ...]:
-    """Touch-safe paged editor: four purpose tabs and up to four controls."""
+    """Touch-safe paged editor with up to five purpose tabs."""
     if not 1 <= slider_count <= 4:
         raise ValueError("advanced sound group supports one to four sliders")
+    if not 1 <= group_count <= 5:
+        raise ValueError("advanced sound editor supports one to five groups")
     controls = list(browser_header_controls())
-    groups = ("CORE", "RHYTHM", "CHARACTER", "SHARED")
+    groups = ("CORE", "RHYTHM", "CHARACTER", "SHARED", "PITCH")[:group_count]
+    tab_width = 143 if group_count == 4 else 114
     for index, label in enumerate(groups):
         controls.append(TouchControl(
-            f"advanced_group_{index}", (18 + index * 151, 64, 143, 52),
+            f"advanced_group_{index}",
+            (18 + index * (tab_width + 8), 64, tab_width, 52),
             label, "selection", payload=index,
         ))
     for index in range(slider_count):
