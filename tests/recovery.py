@@ -28,9 +28,17 @@ def main():
             raise SystemExit("interrupted audio checkpoint lacked previous-generation fallback")
         if journal.audio_dir.joinpath("layer-a.wav").stat().st_size <= 44:
             raise SystemExit("previous good loop audio was not restored atomically")
-        first = journal.checkpoint({"bpm": 100, "mix": 0.8}, {"routes": []}, "alpha", now=10)
+        effect_state = {"version": 1, "effects": {"arp": {"variations": {"0": {
+            "arp.note_length": 140,
+        }}}}}
+        first = journal.checkpoint(
+            {"bpm": 100, "mix": 0.8}, {"routes": []}, "alpha",
+            effects=effect_state, now=10,
+        )
         if first["clean"] or journal.unclean_session()["controls"]["bpm"] != 100:
             raise SystemExit("unclean recovery checkpoint did not load")
+        if journal.unclean_session()["effects"] != effect_state:
+            raise SystemExit("namespaced effect state did not enter recovery journal")
         second = journal.checkpoint({"bpm": 120, "mix": 0.9}, {"routes": [1]}, "alpha", now=20)
         if second["sequence"] != 2 or not journal.previous.exists():
             raise SystemExit("recovery journal did not retain last-known-good generation")

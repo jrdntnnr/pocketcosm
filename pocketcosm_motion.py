@@ -16,6 +16,8 @@ import os
 import pathlib
 import random
 
+from pocketcosm_effects import normalize_effect_document
+
 
 PARAM_KEYS = (
     "grain", "delay", "bpm", "pitch", "pitchmix", "texture",
@@ -179,7 +181,7 @@ class MotionEngine:
         self.expression_value = clamp(value)
         self.expression_seen = True
 
-    def capture_scene(self, name, state):
+    def capture_scene(self, name, state, effects=None):
         name = "B" if name == "B" else "A"
         scene = {
             key: float(state.get(key, denormalized(key, 0.5)))
@@ -188,6 +190,7 @@ class MotionEngine:
         for key in ("mode", "variant", "effect_variation", "subdivision", "reverb_style"):
             if key in state:
                 scene[key] = float(state[key])
+        scene["effects"] = normalize_effect_document(effects)
         self.scenes[name] = scene
 
     def scene_base(self, fallback):
@@ -215,6 +218,17 @@ class MotionEngine:
             for key in ("mode", "variant", "effect_variation", "subdivision", "reverb_style")
             if key in scene
         }
+
+    def scene_effects(self):
+        """Return the selected A/B endpoint's validated effect document."""
+        left, right = self.scenes["A"], self.scenes["B"]
+        if left is None or right is None:
+            return normalize_effect_document(None)
+        amount = self.expression_value if (
+            self.expression_seen and EXPRESSION_TARGETS[self.expression_target] == "MORPH"
+        ) else self.morph
+        scene = right if amount >= 0.5 else left
+        return normalize_effect_document(scene.get("effects"))
 
     def arm_gesture(self):
         self.gesture_armed = True
@@ -417,6 +431,12 @@ class MotionEngine:
         scenes = data.get("scenes", {})
         if isinstance(scenes, dict):
             self.scenes = {"A": scenes.get("A"), "B": scenes.get("B")}
+            for name in ("A", "B"):
+                scene = self.scenes[name]
+                if isinstance(scene, dict):
+                    scene = dict(scene)
+                    scene["effects"] = normalize_effect_document(scene.get("effects"))
+                    self.scenes[name] = scene
         self.morph = clamp(data.get("morph", 0.0))
         gesture = data.get("gesture", [])
         self.gesture = [
@@ -450,7 +470,7 @@ class MotionPresetStore:
         slots = data.get("slots", {}) if isinstance(data, dict) else {}
         self.slots = slots if isinstance(slots, dict) else {}
 
-    def save_slot(self, slot, engine, ambient=None):
+    def save_slot(self, slot, engine, ambient=None, effects=None):
         payload = engine.to_dict()
         if isinstance(ambient, dict):
             payload["ambient"] = {
@@ -459,6 +479,7 @@ class MotionPresetStore:
                             "ambient_regenerate", "ambient_seed")
                 if key in ambient
             }
+        payload["effects"] = normalize_effect_document(effects)
         self.slots[str(max(0, min(15, int(slot))))] = payload
         self.path.parent.mkdir(parents=True, exist_ok=True)
         temporary = self.path.with_suffix(self.path.suffix + ".tmp")
@@ -482,3 +503,8 @@ class MotionPresetStore:
             except (KeyError, TypeError, ValueError):
                 pass
         return result
+
+    def load_effect_slot(self, slot):
+        data = self.slots.get(str(max(0, min(15, int(slot)))))
+        effects = data.get("effects") if isinstance(data, dict) else None
+        return normalize_effect_document(effects)

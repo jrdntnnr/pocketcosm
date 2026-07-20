@@ -11,7 +11,23 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 def main():
     import sys
     sys.path.insert(0, str(ROOT))
-    from pocketcosm_midi import MidiMappingEngine, MidiMappingStore
+    from pocketcosm_midi import (
+        MidiMappingEngine, MidiMappingStore, midi_destinations_for_effect,
+    )
+
+    arp_destinations = midi_destinations_for_effect((2, 2))
+    arp_targets = {destination[0] for destination in arp_destinations}
+    if "arp.note_length" not in arp_targets or "bloom.memory" in arp_targets:
+        raise SystemExit("MIDI page is not scoped to the active effect")
+    if not {"master_volume", "record_request", "scene_morph"}.issubset(arp_targets):
+        raise SystemExit("effect-aware MIDI page lost global performance controls")
+
+    arp_midi = MidiMappingEngine()
+    arp_midi.arm("arp.note_length")
+    arp_midi.handle("cc", 71, 0, 1, {"arp.note_length": 120})
+    arp_output = arp_midi.handle("cc", 71, 127, 1, {"arp.note_length": 120})
+    if arp_output != [("set", "arp.note_length", 350.0)]:
+        raise SystemExit(f"namespaced ARP MIDI destination has wrong range: {arp_output}")
 
     engine = MidiMappingEngine()
     engine.arm("mix")

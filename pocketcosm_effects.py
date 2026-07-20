@@ -1,0 +1,408 @@
+"""Versioned, namespaced effect parameters for Pocketcosm.
+
+The first schema version deliberately maps the existing audible controls onto
+their legacy Pd message names.  Storage is namespaced by canonical effect and
+behaviour, so future controls can gain dedicated Pd receivers without changing
+the old 30-value preset format or overloading another legacy parameter.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+import math
+
+
+EFFECT_PARAMETER_VERSION = 1
+
+EFFECT_IDENTITIES = {
+    (0, 0): "mosaic",
+    (0, 1): "seq",
+    (0, 2): "glide",
+    (1, 0): "bloom",
+    (1, 1): "tunnel",
+    (1, 2): "constellation",
+    (2, 0): "blocks",
+    (2, 1): "interrupt",
+    (2, 2): "arp",
+    (3, 0): "pattern",
+    (3, 1): "warp",
+}
+IDENTITY_BY_EFFECT = {name: identity for identity, name in EFFECT_IDENTITIES.items()}
+
+
+@dataclass(frozen=True)
+class EffectParameter:
+    effect: str
+    name: str
+    bridge_key: str
+    label: str
+    low: float
+    high: float
+    unit: str
+    curve: str
+    group: str
+    receivers: tuple[str, ...]
+    default: float
+    modulation_safe: bool = True
+    visible: bool = True
+
+    @property
+    def key(self):
+        return f"{self.effect}.{self.name}"
+
+    def clamp(self, value):
+        try:
+            value = float(value)
+        except (TypeError, ValueError, OverflowError):
+            value = self.low
+        if not math.isfinite(value):
+            value = self.low
+        return max(self.low, min(self.high, value))
+
+
+_BRIDGE_DEFAULTS = {
+    "grain": 220, "delay": 480, "bpm": 100, "pitch": 0,
+    "pitchmix": 0, "texture": 0.55, "density": 0.5, "onset": 0.5,
+    "tone": 110, "feedback": 0.45, "space": 0.3, "mix": 0.82,
+    "ambient_time": 0.1875, "ambient_evolution": 0.5,
+    "ambient_regenerate": 0.45,
+}
+
+
+def _p(effect, name, bridge, label, low, high, unit, curve, group, *receivers,
+       modulation_safe=True, visible=True, default=None):
+    low, high = float(low), float(high)
+    default = _BRIDGE_DEFAULTS.get(bridge, low) if default is None else float(default)
+    return EffectParameter(
+        effect=effect, name=name, bridge_key=bridge, label=label,
+        low=low, high=high, unit=unit, curve=curve, group=group,
+        receivers=tuple(receivers), default=max(low, min(high, default)),
+        modulation_safe=modulation_safe, visible=visible,
+    )
+
+
+# Groups are UI semantics, not layout coordinates.  CORE and RHYTHM belong to
+# the processor; CHARACTER shapes its event/spectral behavior; SHARED is an
+# explicitly common post-processor rather than pretending to be unique DSP.
+_DEFINITIONS = {
+    "mosaic": (
+        ("memory", "ambient_time", "MEMORY / FRAGMENT", 0, 1, "%", "lin", "CORE", "pt-ambient-scheduler.pd"),
+        ("evolution", "ambient_evolution", "EVOLUTION / OVERLAP", 0, 1, "%", "lin", "CORE", "pt-ambient-scheduler.pd"),
+        ("regenerate", "ambient_regenerate", "REGENERATE", 0, 1, "%", "lin", "CORE", "pt-ambient-core.pd"),
+        ("capture_sensitivity", "onset", "CAPTURE SENS", 0, 1, "%", "lin", "CHARACTER", "pt-ambient-memory.pd"),
+        ("source_pitch", "pitch", "SOURCE PITCH", -24, 24, "st", "lin", "SHARED", "pt-pitch.pd"),
+        ("space", "space", "FIELD SIZE", 0, 1, "%", "lin", "CHARACTER", "pt-ambient-core.pd"),
+        ("tone", "tone", "TONE", 50, 120, "midi", "lin", "SHARED", "pt-ambient-core.pd", "pt-output.pd"),
+        ("mix", "mix", "WET MIX", 0, 1, "%", "lin", "SHARED", "pt-output.pd"),
+    ),
+    "seq": (
+        ("step_length", "grain", "STEP LENGTH", 40, 900, "ms", "log", "CORE", "pt-microloop.pd"),
+        ("tempo", "bpm", "TEMPO", 40, 200, "bpm", "lin", "RHYTHM", "pt-pattern-clock.pd"),
+        ("transpose", "pitch", "TRANSPOSE", -24, 24, "st", "lin", "CHARACTER", "pt-microloop.pd"),
+        ("activity", "density", "STEP ACTIVITY", 0, 1, "%", "lin", "RHYTHM", "pt-event-input.pd"),
+        ("repeats", "feedback", "REPEATS", 0, 0.97, "%", "lin", "CORE", "pt-microloop.pd"),
+        ("trigger", "onset", "TRIGGER", 0, 1, "%", "lin", "RHYTHM", "pt-onset.pd"),
+        ("space", "space", "SHARED SPACE", 0, 1, "%", "lin", "SHARED", "pt-output.pd"),
+        ("tone", "tone", "SHARED TONE", 50, 120, "midi", "lin", "SHARED", "pt-output.pd"),
+    ),
+    "glide": (
+        ("window", "grain", "WINDOW", 40, 900, "ms", "log", "CORE", "pt-microloop.pd"),
+        ("tempo", "bpm", "TEMPO", 40, 200, "bpm", "lin", "RHYTHM", "pt-pattern-clock.pd"),
+        ("base_pitch", "pitch", "BASE PITCH", -24, 24, "st", "lin", "CHARACTER", "pt-microloop.pd"),
+        ("motion", "density", "MOTION", 0, 1, "%", "lin", "RHYTHM", "pt-event-input.pd"),
+        ("trails", "feedback", "TRAILS", 0, 0.97, "%", "lin", "CORE", "pt-microloop.pd"),
+        ("trigger", "onset", "TRIGGER", 0, 1, "%", "lin", "RHYTHM", "pt-onset.pd"),
+        ("space", "space", "SHARED SPACE", 0, 1, "%", "lin", "SHARED", "pt-output.pd"),
+        ("tone", "tone", "SHARED TONE", 50, 120, "midi", "lin", "SHARED", "pt-output.pd"),
+    ),
+    "bloom": (
+        ("memory", "ambient_time", "MEMORY", 0, 1, "%", "lin", "CORE", "pt-ambient-scheduler.pd"),
+        ("evolution", "ambient_evolution", "EVOLUTION", 0, 1, "%", "lin", "CORE", "pt-ambient-scheduler.pd"),
+        ("regenerate", "ambient_regenerate", "REGENERATE", 0, 1, "%", "lin", "CORE", "pt-ambient-core.pd"),
+        ("capture_sensitivity", "onset", "CAPTURE SENS", 0, 1, "%", "lin", "CHARACTER", "pt-ambient-memory.pd"),
+        ("space", "space", "BLOOM SPACE", 0, 1, "%", "lin", "CHARACTER", "pt-ambient-core.pd"),
+        ("brightness", "tone", "BRIGHTNESS", 50, 120, "midi", "lin", "CHARACTER", "pt-ambient-core.pd"),
+        ("mix", "mix", "WET MIX", 0, 1, "%", "lin", "SHARED", "pt-output.pd"),
+    ),
+    "tunnel": (
+        ("cycle_depth", "ambient_time", "CYCLE DEPTH", 0, 1, "%", "lin", "CORE", "pt-ambient-scheduler.pd"),
+        ("drift", "ambient_evolution", "DRIFT", 0, 1, "%", "lin", "CORE", "pt-ambient-scheduler.pd"),
+        ("sustain", "ambient_regenerate", "SUSTAIN", 0, 1, "%", "lin", "CORE", "pt-ambient-core.pd"),
+        ("capture_sensitivity", "onset", "CAPTURE SENS", 0, 1, "%", "lin", "CHARACTER", "pt-ambient-memory.pd"),
+        ("chamber", "space", "CHAMBER", 0, 1, "%", "lin", "CHARACTER", "pt-ambient-core.pd"),
+        ("filter", "tone", "FILTER", 50, 120, "midi", "lin", "CHARACTER", "pt-ambient-core.pd"),
+        ("mix", "mix", "WET MIX", 0, 1, "%", "lin", "SHARED", "pt-output.pd"),
+    ),
+    "constellation": (
+        ("memory_range", "ambient_time", "MEMORY RANGE", 0, 1, "%", "lin", "CORE", "pt-ambient-scheduler.pd"),
+        ("movement", "ambient_evolution", "MOVEMENT", 0, 1, "%", "lin", "CORE", "pt-ambient-scheduler.pd"),
+        ("tail", "ambient_regenerate", "TAIL", 0, 1, "%", "lin", "CORE", "pt-ambient-core.pd"),
+        ("attack_sensitivity", "onset", "ATTACK SENS", 0, 1, "%", "lin", "CHARACTER", "pt-ambient-memory.pd"),
+        ("field_size", "space", "FIELD SIZE", 0, 1, "%", "lin", "CHARACTER", "pt-ambient-core.pd"),
+        ("tone", "tone", "TONE", 50, 120, "midi", "lin", "CHARACTER", "pt-ambient-core.pd"),
+        ("mix", "mix", "WET MIX", 0, 1, "%", "lin", "SHARED", "pt-output.pd"),
+    ),
+    "blocks": (
+        ("block_size", "grain", "BLOCK SIZE", 30, 350, "ms", "log", "CORE", "pt-glitch.pd"),
+        ("tempo", "bpm", "TEMPO", 40, 200, "bpm", "lin", "RHYTHM", "pt-pattern-clock.pd"),
+        ("activity", "density", "ACTIVITY", 0, 1, "%", "lin", "RHYTHM", "pt-glitch.pd"),
+        ("trigger_sensitivity", "onset", "TRIGGER SENS", 0, 1, "%", "lin", "RHYTHM", "pt-glitch.pd"),
+        ("repeats", "feedback", "REPEATS", 0, 0.97, "%", "lin", "CORE", "pt-glitch.pd"),
+        ("shape", "texture", "BLOCK SHAPE", 0, 1, "%", "lin", "CHARACTER", "pt-event-engine.pd"),
+        ("tone", "tone", "SHARED TONE", 50, 120, "midi", "lin", "SHARED", "pt-output.pd"),
+        ("space", "space", "SHARED SPACE", 0, 1, "%", "lin", "SHARED", "pt-output.pd"),
+    ),
+    "interrupt": (
+        ("stutter_size", "grain", "STUTTER SIZE", 30, 350, "ms", "log", "CORE", "pt-glitch.pd"),
+        ("tempo", "bpm", "TEMPO", 40, 200, "bpm", "lin", "RHYTHM", "pt-pattern-clock.pd"),
+        ("probability", "density", "PROBABILITY", 0, 1, "%", "lin", "RHYTHM", "pt-glitch.pd"),
+        ("trigger_sensitivity", "onset", "TRIGGER SENS", 0, 1, "%", "lin", "RHYTHM", "pt-glitch.pd"),
+        ("burst_length", "feedback", "BURST LENGTH", 0, 0.97, "%", "lin", "CORE", "pt-glitch.pd"),
+        ("variation", "texture", "EVENT SHAPE", 0, 1, "%", "lin", "CHARACTER", "pt-event-engine.pd"),
+        ("tone", "tone", "SHARED TONE", 50, 120, "midi", "lin", "SHARED", "pt-output.pd"),
+        ("space", "space", "SHARED SPACE", 0, 1, "%", "lin", "SHARED", "pt-output.pd"),
+    ),
+    "arp": (
+        ("note_length", "grain", "NOTE LENGTH", 40, 350, "ms", "log", "CORE", "pt-arp.pd"),
+        ("tempo", "bpm", "TEMPO", 40, 200, "bpm", "lin", "RHYTHM", "pt-pattern-clock.pd"),
+        ("root_pitch", "pitch", "ROOT PITCH", -24, 24, "st", "lin", "CHARACTER", "pt-arp.pd"),
+        ("source_pitch_layer", "pitchmix", "SOURCE PITCH LAYER", 0, 1, "%", "lin", "SHARED", "pt-pitch.pd"),
+        ("activity", "density", "ACTIVITY", 0, 1, "%", "lin", "RHYTHM", "pt-event-input.pd"),
+        ("repeats", "feedback", "REPEATS", 0, 0.97, "%", "lin", "CORE", "pt-arp.pd"),
+        ("tone", "tone", "SHARED TONE", 50, 120, "midi", "lin", "SHARED", "pt-output.pd"),
+        ("space", "space", "SHARED SPACE", 0, 1, "%", "lin", "SHARED", "pt-output.pd"),
+    ),
+    "pattern": (
+        ("tempo", "bpm", "TEMPO", 40, 200, "bpm", "lin", "RHYTHM", "pt-multidelay.pd"),
+        ("feedback", "feedback", "FEEDBACK", 0, 0.97, "%", "lin", "CORE", "pt-multidelay.pd"),
+        ("filter", "tone", "FILTER", 50, 120, "midi", "lin", "CHARACTER", "pt-multidelay.pd"),
+        ("event_size", "grain", "EVENT SIZE", 40, 1000, "ms", "log", "CORE", "pt-event-engine.pd"),
+        ("event_rate", "density", "EVENT RATE", 0, 1, "%", "lin", "RHYTHM", "pt-event-engine.pd"),
+        ("trigger_sensitivity", "onset", "TRIGGER SENS", 0, 1, "%", "lin", "RHYTHM", "pt-onset.pd"),
+        ("space", "space", "SHARED SPACE", 0, 1, "%", "lin", "SHARED", "pt-output.pd"),
+        ("mix", "mix", "WET MIX", 0, 1, "%", "lin", "SHARED", "pt-output.pd"),
+    ),
+    "warp": (
+        ("rate", "bpm", "WARP RATE", 40, 200, "bpm", "lin", "RHYTHM", "pt-multidelay.pd"),
+        ("regeneration", "feedback", "REGEN", 0, 0.97, "%", "lin", "CORE", "pt-multidelay.pd"),
+        ("filter", "tone", "FILTER", 50, 120, "midi", "lin", "CHARACTER", "pt-multidelay.pd"),
+        ("phrase_size", "grain", "PHRASE SIZE", 40, 1000, "ms", "log", "CORE", "pt-event-engine.pd"),
+        ("event_age", "delay", "EVENT AGE", 20, 1800, "ms", "log", "CORE", "pt-event-engine.pd"),
+        ("bend_shape", "texture", "BEND SHAPE", 0, 1, "%", "lin", "CHARACTER", "pt-event-engine.pd"),
+        ("space", "space", "SHARED SPACE", 0, 1, "%", "lin", "SHARED", "pt-output.pd"),
+        ("mix", "mix", "WET MIX", 0, 1, "%", "lin", "SHARED", "pt-output.pd"),
+    ),
+}
+
+
+EFFECT_SCHEMAS = {
+    IDENTITY_BY_EFFECT[effect]: tuple(
+        _p(effect, name, bridge, label, low, high, unit, curve, group, *receivers)
+        for name, bridge, label, low, high, unit, curve, group, *receivers in definitions
+    )
+    for effect, definitions in _DEFINITIONS.items()
+}
+
+# Preserve the complete legacy sound base for every effect/behaviour, not only
+# the controls currently shown in its editor.  Hidden compatibility fields are
+# never offered as MIDI or UI destinations; they prevent an effect switch,
+# project reload, or recovery from inheriting an unrelated effect's old shared
+# values while the Pd migration is in progress.
+_COMPATIBILITY_RANGES = {
+    "grain": (30, 1000, "log"), "delay": (20, 1800, "log"),
+    "bpm": (40, 200, "lin"), "pitch": (-24, 24, "lin"),
+    "pitchmix": (0, 1, "lin"), "texture": (0, 1, "lin"),
+    "density": (0, 1, "lin"), "onset": (0, 1, "lin"),
+    "tone": (50, 120, "lin"), "feedback": (0, 0.97, "lin"),
+    "space": (0, 1, "lin"), "mix": (0, 1, "lin"),
+    "ambient_time": (0, 1, "lin"), "ambient_evolution": (0, 1, "lin"),
+    "ambient_regenerate": (0, 1, "lin"),
+}
+
+
+def _storage_schema(identity):
+    visible = EFFECT_SCHEMAS[identity]
+    effect = EFFECT_IDENTITIES[identity]
+    existing = {parameter.bridge_key for parameter in visible}
+    hidden = tuple(
+        _p(
+            effect, f"compat_{bridge}", bridge, f"COMPAT {bridge.upper()}",
+            low, high, "", curve, "SHARED", "pt-ui-bridge.pd",
+            modulation_safe=False, visible=False,
+        )
+        for bridge, (low, high, curve) in _COMPATIBILITY_RANGES.items()
+        if bridge not in existing
+    )
+    return visible + hidden
+
+
+EFFECT_STORAGE_SCHEMAS = {
+    identity: _storage_schema(identity) for identity in EFFECT_SCHEMAS
+}
+PARAMETER_BY_KEY = {
+    parameter.key: parameter
+    for parameters in EFFECT_SCHEMAS.values()
+    for parameter in parameters
+}
+
+
+def schema_for(identity):
+    try:
+        identity = tuple(int(item) for item in identity)
+    except (TypeError, ValueError):
+        return ()
+    return EFFECT_SCHEMAS.get(identity, ())
+
+
+def storage_schema_for(identity):
+    try:
+        identity = tuple(int(item) for item in identity)
+    except (TypeError, ValueError):
+        return ()
+    return EFFECT_STORAGE_SCHEMAS.get(identity, ())
+
+
+def effect_name(identity):
+    try:
+        return EFFECT_IDENTITIES.get(tuple(int(item) for item in identity))
+    except (TypeError, ValueError):
+        return None
+
+
+def empty_effect_document():
+    return {"version": EFFECT_PARAMETER_VERSION, "effects": {}}
+
+
+def normalize_effect_document(document):
+    """Return only known, finite, range-safe namespaced parameters."""
+    result = empty_effect_document()
+    if not isinstance(document, dict):
+        return result
+    try:
+        if int(document.get("version", 0)) != EFFECT_PARAMETER_VERSION:
+            return result
+    except (TypeError, ValueError):
+        return result
+    effects = document.get("effects", {})
+    if not isinstance(effects, dict):
+        return result
+    for name, effect_payload in effects.items():
+        identity = IDENTITY_BY_EFFECT.get(str(name))
+        if identity is None or not isinstance(effect_payload, dict):
+            continue
+        variations = effect_payload.get("variations", {})
+        if not isinstance(variations, dict):
+            continue
+        clean_variations = {}
+        allowed = {parameter.key: parameter for parameter in storage_schema_for(identity)}
+        for variation, values in variations.items():
+            try:
+                variation_index = max(0, min(3, int(variation)))
+            except (TypeError, ValueError):
+                continue
+            if not isinstance(values, dict):
+                continue
+            clean = {
+                key: allowed[key].clamp(value)
+                for key, value in values.items()
+                if key in allowed
+            }
+            if clean:
+                clean_variations[str(variation_index)] = clean
+        if clean_variations:
+            result["effects"][name] = {"variations": clean_variations}
+    return result
+
+
+class EffectParameterState:
+    """In-memory values keyed by canonical effect, behaviour, and parameter."""
+
+    def __init__(self, document=None):
+        self._document = normalize_effect_document(document)
+
+    def to_dict(self):
+        # Normalization also gives callers an independent deep structure.
+        return normalize_effect_document(self._document)
+
+    def load_dict(self, document, *, merge=False):
+        clean = normalize_effect_document(document)
+        if not merge:
+            self._document = clean
+            return
+        for name, effect_payload in clean["effects"].items():
+            destination = self._document["effects"].setdefault(name, {"variations": {}})
+            destination["variations"].update(effect_payload["variations"])
+
+    def has(self, identity, variation=0):
+        name = effect_name(identity)
+        return bool(name and self._document["effects"].get(name, {}).get(
+            "variations", {}).get(str(max(0, min(3, int(variation)))))
+        )
+
+    def capture(self, identity, variation, controls):
+        name = effect_name(identity)
+        if name is None or not isinstance(controls, dict):
+            return {}
+        values = {}
+        for parameter in storage_schema_for(identity):
+            if parameter.bridge_key in controls:
+                values[parameter.key] = parameter.clamp(controls[parameter.bridge_key])
+        if values:
+            effect_payload = self._document["effects"].setdefault(
+                name, {"variations": {}}
+            )
+            effect_payload["variations"][str(max(0, min(3, int(variation))))] = values
+        return dict(values)
+
+    def set_bridge_value(self, identity, variation, bridge_key, value):
+        name = effect_name(identity)
+        if name is None:
+            return False
+        matches = [
+            parameter for parameter in storage_schema_for(identity)
+            if parameter.bridge_key == bridge_key
+        ]
+        if not matches:
+            return False
+        effect_payload = self._document["effects"].setdefault(
+            name, {"variations": {}}
+        )
+        values = effect_payload["variations"].setdefault(
+            str(max(0, min(3, int(variation)))), {}
+        )
+        for parameter in matches:
+            values[parameter.key] = parameter.clamp(value)
+        return True
+
+    def bridge_values(self, identity, variation=0):
+        name = effect_name(identity)
+        if name is None:
+            return {}
+        values = self._document["effects"].get(name, {}).get(
+            "variations", {}).get(str(max(0, min(3, int(variation)))), {})
+        result = {}
+        parameters = storage_schema_for(identity)
+        # Compatibility adapters watch grain/density/feedback and mirror them
+        # into semantic ambient controls.  Send hidden aliases first so an
+        # explicit semantic value is authoritative, matching live UI writes.
+        for parameter in tuple(p for p in parameters if not p.visible) + tuple(
+                p for p in parameters if p.visible):
+            if parameter.key in values:
+                result[parameter.bridge_key] = parameter.clamp(values[parameter.key])
+        return result
+
+    def effect_dict(self, identity, variation=None):
+        name = effect_name(identity)
+        if name is None or name not in self._document["effects"]:
+            return empty_effect_document()
+        effect_payload = self._document["effects"][name]
+        if variation is None:
+            selected = {name: effect_payload}
+        else:
+            key = str(max(0, min(3, int(variation))))
+            values = effect_payload.get("variations", {}).get(key)
+            selected = {name: {"variations": {key: values}}} if values else {}
+        return normalize_effect_document({
+            "version": EFFECT_PARAMETER_VERSION,
+            "effects": selected,
+        })

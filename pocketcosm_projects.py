@@ -12,6 +12,8 @@ import tempfile
 import uuid
 import zipfile
 
+from pocketcosm_effects import normalize_effect_document
+
 
 PROJECT_VERSION = 1
 PROJECT_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,79}$")
@@ -154,7 +156,7 @@ class ProjectManager:
                 continue
         return sorted(projects, key=lambda item: item.get("updated", ""), reverse=True)
 
-    def create(self, name, state=None, motion=None):
+    def create(self, name, state=None, motion=None, effects=None):
         name = _name(name)
         project_id = f"{_slug(name)}-{uuid.uuid4().hex[:8]}"
         path = self._path(project_id)
@@ -166,16 +168,17 @@ class ProjectManager:
             "created": now, "updated": now,
             "assets": {"layer_a": "audio/layer-a.wav", "layer_b": "audio/layer-b.wav"},
         })
-        self.save(project_id, state or {}, motion=motion)
+        self.save(project_id, state or {}, motion=motion, effects=effects)
         return self._manifest(project_id)
 
-    def save(self, project_id, state, *, motion=None):
+    def save(self, project_id, state, *, motion=None, effects=None):
         path = self._path(project_id)
         manifest = self._manifest(project_id)
         _atomic_json(path / "state.json", {
             "version": PROJECT_VERSION,
             "controls": project_state(state),
             "motion": motion if isinstance(motion, dict) else {},
+            "effects": normalize_effect_document(effects),
         })
         companions = path / "companions"
         if self.motion_path:
@@ -214,6 +217,7 @@ class ProjectManager:
         motion = payload.get("motion", {})
         if not isinstance(motion, dict):
             motion = {}
+        effects = normalize_effect_document(payload.get("effects"))
         if restore_companions:
             companions = path / "companions"
             if self.motion_path:
@@ -229,7 +233,7 @@ class ProjectManager:
                 for source in (path / "preset-loops").glob("slot-*.wav"):
                     _atomic_copy(source, self.live_loops / source.name)
         return {"manifest": manifest, "controls": controls, "motion": motion,
-                "path": path}
+                "effects": effects, "path": path}
 
     def rename(self, project_id, name):
         path = self._path(project_id)

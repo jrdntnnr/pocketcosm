@@ -3,6 +3,9 @@
 A lightweight Pure Data granular memory effect for PocketTerm35 / Raspberry Pi 5,
 with a dedicated native Pygame touchscreen interface.
 
+Current implementation work is split between the broad [project roadmap](ROADMAP.md)
+and the focused [effect-depth roadmap](EFFECT-DEPTH-ROADMAP.md).
+
 ## Requirements
 
 - Raspberry Pi OS or Debian on a Raspberry Pi 5
@@ -128,7 +131,8 @@ Interface:
   edit the resulting sound, and save it to the active slot.
   The editor changes with the recalled effect: BLOOM exposes Memory, Evolution,
   and Regenerate; BLOCKS exposes Block Size, Activity, Trigger, and Repeats;
-  ARP exposes note length and root pitch; WARP exposes rate, regeneration,
+  ARP exposes note length, tempo, root pitch, source pitch layer, activity, and
+  repeats; WARP exposes rate, regeneration,
   filter, event age, and bend shape. Shared controls appear only where they
   actually feed that effect's signal or event path.
   If a phrase loop exists, SAVE also writes its true-stereo

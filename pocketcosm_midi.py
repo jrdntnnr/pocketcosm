@@ -8,8 +8,10 @@ import os
 import pathlib
 import tempfile
 
+from pocketcosm_effects import EFFECT_SCHEMAS
 
-MIDI_DESTINATIONS = (
+
+_LEGACY_MIDI_DESTINATIONS = (
     ("ambient_time", "TIME", "continuous", 0.0, 1.0),
     ("ambient_evolution", "EVOLUTION", "continuous", 0.0, 1.0),
     ("ambient_regenerate", "REGENERATE", "continuous", 0.0, 1.0),
@@ -52,7 +54,41 @@ MIDI_DESTINATIONS = (
     ("project_save", "SAVE PROJECT", "ui_action", 0.0, 1.0),
     ("project_load", "LOAD PROJECT", "ui_action", 0.0, 1.0),
 )
+
+EFFECT_MIDI_DESTINATIONS = tuple(
+    (parameter.key, f"{parameter.effect.upper()} · {parameter.label}",
+     "continuous", parameter.low, parameter.high)
+    for identity in sorted(EFFECT_SCHEMAS)
+    for parameter in EFFECT_SCHEMAS[identity]
+)
+MIDI_DESTINATIONS = _LEGACY_MIDI_DESTINATIONS + EFFECT_MIDI_DESTINATIONS
 DESTINATION_BY_KEY = {item[0]: item for item in MIDI_DESTINATIONS}
+
+_GLOBAL_MIDI_KEYS = {
+    "input_gain", "output_gain", "master_volume", "layer_crossfade",
+    "loop_gain", "layer2_gain", "loop_pan", "layer2_pan", "scene_morph",
+    "freeze", "ambient_capture", "ambient_panic", "bypass", "loop_play",
+    "layer2_play", "loop_mute", "layer2_mute", "record_request",
+    "overdub_request", "undo", "layer2_record_request",
+    "layer2_overdub_request", "layer2_undo", "scene_a", "scene_b",
+    "output_record", "project_save", "project_load",
+}
+_GLOBAL_MIDI_DESTINATIONS = tuple(
+    destination for destination in _LEGACY_MIDI_DESTINATIONS
+    if destination[0] in _GLOBAL_MIDI_KEYS
+)
+
+
+def midi_destinations_for_effect(identity):
+    """Show active-effect parameters plus genuinely global destinations."""
+    try:
+        parameters = EFFECT_SCHEMAS.get(tuple(int(item) for item in identity), ())
+    except (TypeError, ValueError):
+        parameters = ()
+    effect_destinations = tuple(
+        DESTINATION_BY_KEY[parameter.key] for parameter in parameters
+    )
+    return effect_destinations + _GLOBAL_MIDI_DESTINATIONS
 
 
 def _normalize_mapping(mapping):

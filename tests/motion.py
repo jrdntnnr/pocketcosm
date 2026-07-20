@@ -68,17 +68,27 @@ def main():
     right = dict(base_state(), grain=880, feedback=0.85, mix=0.95,
                  mode=4, variant=2, effect_variation=3,
                  subdivision=0.25, reverb_style=2)
-    engine.capture_scene("A", left)
-    engine.capture_scene("B", right)
+    left_effects = {"version": 1, "effects": {"bloom": {"variations": {"0": {
+        "bloom.memory": 0.2,
+    }}}}}
+    right_effects = {"version": 1, "effects": {"warp": {"variations": {"3": {
+        "warp.rate": 146,
+    }}}}}
+    engine.capture_scene("A", left, effects=left_effects)
+    engine.capture_scene("B", right, effects=right_effects)
     engine.morph = 0.25
     quarter = engine.scene_base(base_state())
     if not left["grain"] < quarter["grain"] < right["grain"]:
         raise SystemExit("scene controls did not interpolate")
     if round(engine.discrete_scene()["mode"]) != 0:
         raise SystemExit("scene algorithm switched before midpoint")
+    if engine.scene_effects() != left_effects:
+        raise SystemExit("scene A lost its namespaced effect parameters")
     engine.morph = 0.75
     if round(engine.discrete_scene()["mode"]) != 4:
         raise SystemExit("scene algorithm did not switch after midpoint")
+    if engine.scene_effects() != right_effects:
+        raise SystemExit("scene B did not switch namespaced effect parameters")
     engine.expression_target = motion.EXPRESSION_TARGETS.index("MORPH")
     engine.set_expression(0.1)
     if round(engine.discrete_scene()["mode"]) != 0:
@@ -87,7 +97,13 @@ def main():
     with tempfile.TemporaryDirectory(prefix="pocketcosm-motion-") as temp:
         path = pathlib.Path(temp) / "motion-presets.json"
         store = motion.MotionPresetStore(path)
-        store.save_slot(7, engine, {"ambient_seed": 4242, "ambient_evolution": 0.73})
+        effect_state = {"version": 1, "effects": {"arp": {"variations": {"2": {
+            "arp.note_length": 105,
+        }}}}}
+        store.save_slot(
+            7, engine, {"ambient_seed": 4242, "ambient_evolution": 0.73},
+            effects=effect_state,
+        )
         restored = motion.MotionEngine()
         if not store.load_slot(7, restored):
             raise SystemExit("motion companion preset did not reload")
@@ -98,6 +114,8 @@ def main():
         ambient = store.load_ambient_slot(7)
         if ambient != {"ambient_evolution": 0.73, "ambient_seed": 4242.0}:
             raise SystemExit(f"ambient preset seed was not preserved: {ambient}")
+        if store.load_effect_slot(7) != effect_state:
+            raise SystemExit("namespaced effect preset companion was not preserved")
         if not path.exists() or path.with_suffix(".json.tmp").exists():
             raise SystemExit("motion companion preset was not written atomically")
 

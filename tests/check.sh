@@ -33,11 +33,13 @@ bash -n build-dsp.sh launch-pocketcosm.sh pocketcosm-audio-devices.sh restore-de
 python3 -m py_compile pocketcosm-ui.py
 python3 -m py_compile pocketcosm_ui_shell.py
 python3 -m py_compile pocketcosm_calibration.py
+python3 -m py_compile pocketcosm_effects.py
 python3 -m py_compile tests/ui-v2.py
 python3 -m py_compile tests/ui-v2-screenshots.py
 python3 -m py_compile tests/ui-v2-operations.py
 python3 -m py_compile tests/docs-ui-v2.py
 python3 -m py_compile tests/effect-editors.py
+python3 -m py_compile tests/effect-parameters.py
 python3 -m py_compile tests/audio_metrics.py
 python3 -m py_compile tests/ambient_evolution.py
 python3 -m py_compile tests/preset_loudness.py
@@ -111,6 +113,7 @@ tests/ui-v2-screenshots.py
 tests/ui-v2-operations.py
 tests/docs-ui-v2.py
 tests/effect-editors.py
+tests/effect-parameters.py
 tests/bank_mapping.py
 tests/ambient-ui.py
 tests/pd_structure.py

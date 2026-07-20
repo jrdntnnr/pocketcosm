@@ -46,8 +46,19 @@ from pocketcosm_layers import (
 )
 from pocketcosm_projects import PROJECT_STATE_KEYS, ProjectError, ProjectManager
 from pocketcosm_recovery import AutosaveScheduler, RecoveryJournal
+from pocketcosm_effects import (
+    PARAMETER_BY_KEY,
+    EffectParameterState,
+    effect_name,
+    schema_for,
+)
 from pocketcosm_recordings import RecordingError, RecordingLibrary
-from pocketcosm_midi import MIDI_DESTINATIONS, MidiMappingEngine, MidiMappingStore
+from pocketcosm_midi import (
+    MIDI_DESTINATIONS,
+    MidiMappingEngine,
+    MidiMappingStore,
+    midi_destinations_for_effect,
+)
 from pocketcosm_calibration import CalibrationJournal, assess_input_peak
 from pocketcosm_listening import (
     ListeningReviewStore,
@@ -550,6 +561,34 @@ EDIT_SLIDERS_BY_EFFECT = {
     ),
 }
 
+# Phase 0 namespaced schema is the runtime authority.  The legacy literal
+# above remains temporarily as a readable migration reference while presets
+# still use the old Pd keys; editor labels/ranges now come from the validated
+# schema and can no longer drift independently from persistence metadata.
+_EFFECT_PARAMETER_COLORS = {
+    "grain": TEAL, "ambient_time": BLUE,
+    "bpm": GOLD, "subdivision": GOLD,
+    "pitch": BLUE, "pitchmix": BLUE,
+    "density": PURPLE, "onset": RED,
+    "feedback": ORANGE, "ambient_regenerate": ORANGE,
+    "texture": ORANGE, "ambient_evolution": TEAL,
+    "tone": GREEN, "space": PURPLE, "mix": TEAL,
+}
+EDIT_SLIDERS_BY_EFFECT = {
+    identity: tuple(
+        (parameter.bridge_key, parameter.label, parameter.low, parameter.high,
+         _EFFECT_PARAMETER_COLORS.get(parameter.bridge_key, TEAL),
+         parameter.unit, parameter.curve)
+        for parameter in schema_for(identity)
+    )
+    for identity in (
+        (0, 0), (0, 1), (0, 2),
+        (1, 0), (1, 1), (1, 2),
+        (2, 0), (2, 1), (2, 2),
+        (3, 0), (3, 1),
+    )
+}
+
 
 def edit_sliders_for_effect(identity):
     """Return the truthful continuous editor for a canonical effect."""
@@ -670,6 +709,7 @@ class PocketcosmUI:
         self._lens: dict = {}
 
         self.state = dict(DEFAULTS)
+        self.effect_parameters = EffectParameterState()
         self._legacy_page_override = False
         self.page = 0
         self.router = RouteStack("play")
@@ -681,6 +721,7 @@ class PocketcosmUI:
         self.bank = 1
         self.bank_effect = [0, 0, 0, 0]
         self.effect_variation = [[0 for _ in effects] for effects in BANK_EFFECTS]
+        self.effect_parameters.capture((1, 0), 0, self.state)
         self.preset_bank = 0
         self.reference_mode = False
         self.reference_return_slot = int(self.state["preset_slot"])
@@ -802,7 +843,8 @@ class PocketcosmUI:
         if self.pending_recovery is not None:
             self.restore_recovery(self.pending_recovery)
         self.recovery_journal.checkpoint(
-            self.state, self.motion.to_dict(), self.current_project_id, clean=False
+            self.state, self.motion.to_dict(), self.current_project_id,
+            effects=self.effect_snapshot(), clean=False,
         )
 
         self.faceplate = self._build_faceplate()
@@ -912,6 +954,11 @@ class PocketcosmUI:
         if key in PARAM_KEYS:
             self.motion_base[key] = value
         self.state[key] = value
+        if hasattr(self, "effect_parameters"):
+            identity = self.active_effect()
+            if identity is not None:
+                variation = max(0, min(3, round(self.state.get("effect_variation", 0))))
+                self.effect_parameters.set_bridge_value(identity, variation, key, value)
         self.send(f"set {key} {value:.6g}")
         self.previous[key] = value
         if hasattr(self, "autosave") and key in PROJECT_STATE_KEYS:
@@ -935,10 +982,22 @@ class PocketcosmUI:
         if hasattr(self, "autosave"):
             self.autosave.mark_dirty(time.monotonic())
 
+    def available_midi_destinations(self):
+        return midi_destinations_for_effect(self.active_effect())
+
     def selected_midi_target(self):
-        return MIDI_DESTINATIONS[
-            max(0, min(self.midi_target_index, len(MIDI_DESTINATIONS) - 1))
+        destinations = self.available_midi_destinations()
+        return destinations[
+            max(0, min(self.midi_target_index, len(destinations) - 1))
         ][0]
+
+    def set_effect_parameter(self, key, value):
+        parameter = PARAMETER_BY_KEY.get(key)
+        identity = self.active_effect()
+        if parameter is None or identity is None or parameter.effect != effect_name(identity):
+            return False
+        self.set_value(parameter.bridge_key, parameter.clamp(value))
+        return True
 
     def save_midi_mappings(self):
         project_path = None
@@ -976,6 +1035,15 @@ class PocketcosmUI:
         was_armed = self.midi.armed_target is not None
         current = dict(self.state)
         current["scene_morph"] = self.motion.morph
+        identity = self.active_effect()
+        if identity is not None:
+            document = self.effect_parameters.effect_dict(
+                identity, self.active_variation(identity)
+            )
+            payload = document["effects"].get(effect_name(identity), {})
+            current.update(payload.get("variations", {}).get(
+                str(self.active_variation(identity)), {}
+            ))
         outputs = self.midi.handle(event_type, number, value, channel, current)
         if was_armed and self.midi.armed_target is None:
             learned = self.midi.mapping_for(self.selected_midi_target())
@@ -991,7 +1059,9 @@ class PocketcosmUI:
                     self.motion.reset_smoothing()
                     self.autosave.mark_dirty(time.monotonic())
                 else:
-                    if target.startswith("ambient_") and target != "ambient_capture":
+                    if target in PARAMETER_BY_KEY:
+                        self.set_effect_parameter(target, mapped)
+                    elif target.startswith("ambient_") and target != "ambient_capture":
                         self.set_performance_value(target, mapped)
                     else:
                         self.set_value(target, mapped)
@@ -1290,10 +1360,19 @@ class PocketcosmUI:
         snapshot.update(self.motion_base)
         return snapshot
 
+    def effect_snapshot(self):
+        """Return validated namespaced effect/behaviour state for persistence."""
+        identity = self.active_effect()
+        if identity is not None:
+            self.effect_parameters.capture(identity, self.active_variation(identity),
+                                           self.session_snapshot())
+        return self.effect_parameters.to_dict()
+
     def save_motion_preset(self):
         try:
             self.motion_store.save_slot(
-                int(self.state["preset_slot"]), self.motion, self.session_snapshot()
+                int(self.state["preset_slot"]), self.motion, self.session_snapshot(),
+                effects=self.effect_snapshot(),
             )
         except OSError:
             self.flash("motion_error")
@@ -1411,7 +1490,8 @@ class PocketcosmUI:
     def create_project(self, name):
         try:
             project = self.project_manager.create(
-                name, self.session_snapshot(), motion=self.motion.to_dict()
+                name, self.session_snapshot(), motion=self.motion.to_dict(),
+                effects=self.effect_snapshot(),
             )
             self.current_project_id = project["id"]
             self.refresh_projects(project["id"])
@@ -1428,7 +1508,8 @@ class PocketcosmUI:
             return
         try:
             self.project_manager.save(
-                project["id"], self.session_snapshot(), motion=self.motion.to_dict()
+                project["id"], self.session_snapshot(), motion=self.motion.to_dict(),
+                effects=self.effect_snapshot(),
             )
             self.current_project_id = project["id"]
             self.queue_project_audio("project_save", self.project_manager._path(project["id"]))
@@ -1450,6 +1531,15 @@ class PocketcosmUI:
                     self.set_value(key, value)
                 else:
                     self.state[key] = value
+            self.effect_parameters.load_dict(loaded.get("effects"))
+            identity = self.active_effect()
+            if identity is not None:
+                variation = self.active_variation(identity)
+                if not self.effect_parameters.has(identity, variation):
+                    self.effect_parameters.capture(identity, variation, self.state)
+                for key, value in self.effect_parameters.bridge_values(
+                        identity, variation).items():
+                    self.set_value(key, value)
             if self.state.get("loop_valid", 0.0) < 0.5:
                 self.action("clear")
             if self.state.get("layer2_valid", 0.0) < 0.5:
@@ -1550,6 +1640,15 @@ class PocketcosmUI:
                 self.state[key] = value
             else:
                 self.set_value(key, value)
+        self.effect_parameters.load_dict(payload.get("effects"))
+        identity = self.active_effect()
+        if identity is not None:
+            variation = self.active_variation(identity)
+            if not self.effect_parameters.has(identity, variation):
+                self.effect_parameters.capture(identity, variation, self.state)
+            for key, value in self.effect_parameters.bridge_values(
+                    identity, variation).items():
+                self.set_value(key, value)
         replacement = MotionEngine()
         replacement.load_dict(payload.get("motion", {}))
         self.motion = replacement
@@ -1589,6 +1688,17 @@ class PocketcosmUI:
                 self.set_performance_value(key, value)
             else:
                 self.set_value(key, value)
+        effect_document = self.motion_store.load_effect_slot(slot)
+        if effect_document.get("effects"):
+            self.effect_parameters.load_dict(effect_document, merge=True)
+        identity = self.active_effect()
+        if identity is not None:
+            variation = self.active_variation(identity)
+            if not self.effect_parameters.has(identity, variation):
+                self.effect_parameters.capture(identity, variation, self.state)
+            for key, value in self.effect_parameters.bridge_values(
+                    identity, variation).items():
+                self.set_value(key, value)
         self.motion = replacement
         self.motion_sent = {}
         self.motion_discrete = None
@@ -1596,7 +1706,9 @@ class PocketcosmUI:
         self.motion_base = {key: self.state[key] for key in PARAM_KEYS}
 
     def capture_motion_scene(self, name):
-        self.motion.capture_scene(name, self.motion_snapshot())
+        self.motion.capture_scene(
+            name, self.motion_snapshot(), effects=self.effect_snapshot()
+        )
         self.mark_motion_dirty()
         self.flash(f"scene_{name.lower()}")
 
@@ -1633,13 +1745,23 @@ class PocketcosmUI:
             return
 
         discrete = self.motion.discrete_scene()
-        signature = tuple(sorted(discrete.items())) if discrete else None
+        scene_effects = self.motion.scene_effects()
+        signature = (
+            tuple(sorted(discrete.items())), repr(scene_effects)
+        ) if discrete else None
         if signature != self.motion_discrete:
             if discrete:
                 self.action("transition")
                 for key in ("mode", "variant", "effect_variation", "subdivision", "reverb_style"):
                     if key in discrete:
                         self.set_value(key, discrete[key])
+                if scene_effects.get("effects"):
+                    self.effect_parameters.load_dict(scene_effects, merge=True)
+                    identity = self.active_effect()
+                    if identity is not None:
+                        for key, value in self.effect_parameters.bridge_values(
+                                identity, self.active_variation(identity)).items():
+                            self.set_value(key, value)
             self.motion_discrete = signature
 
         mode = int(self.state["mode"]) % len(XY_SPECS)
@@ -1716,6 +1838,14 @@ class PocketcosmUI:
                         )
                         if not is_motion_echo:
                             self.motion_base[key] = value
+                            identity = self.active_effect()
+                            if identity is not None:
+                                variation = max(0, min(
+                                    3, round(self.state.get("effect_variation", 0))
+                                ))
+                                self.effect_parameters.set_bridge_value(
+                                    identity, variation, key, value
+                                )
                     self.state[key] = value
                     self.previous[key] = value
                     if (key in PROJECT_STATE_KEYS and not is_motion_echo
@@ -1790,6 +1920,9 @@ class PocketcosmUI:
         if identity is None:
             return
         values = {key: self.state[key] for key in PARAM_KEYS}
+        if not hasattr(self, "effect_parameters"):
+            self.effect_parameters = EffectParameterState()
+        self.effect_parameters.capture(identity, self.active_variation(identity), values)
         self.effect_mem[identity] = values
         if identity[0] in VARIATION_NAMES_BY_BANK:
             self.variation_mem[(*identity, self.active_variation(identity))] = values
@@ -1813,10 +1946,12 @@ class PocketcosmUI:
         if bank in VARIATION_NAMES_BY_BANK:
             variation = self.effect_variation[bank][effect]
             self.set_value("effect_variation", variation)
-            values = self.variation_mem.get(
-                (bank, effect, variation),
-                VARIATION_MACROS_BY_BANK[bank][effect][variation],
-            )
+            values = self.effect_parameters.bridge_values(target, variation)
+            if not values:
+                values = self.variation_mem.get(
+                    (bank, effect, variation),
+                    VARIATION_MACROS_BY_BANK[bank][effect][variation],
+                )
         else:
             self.set_value("effect_variation", 0)
             values = self.effect_mem.get(target, VARIANTS[mode][variant])
@@ -1844,10 +1979,14 @@ class PocketcosmUI:
         self.effect_variation[bank][effect] = variation
         self.action("transition")
         self.set_value("effect_variation", variation)
-        values = self.variation_mem.get(
-            (bank, effect, variation),
-            VARIATION_MACROS_BY_BANK[bank][effect][variation],
-        )
+        if not hasattr(self, "effect_parameters"):
+            self.effect_parameters = EffectParameterState()
+        values = self.effect_parameters.bridge_values(identity, variation)
+        if not values:
+            values = self.variation_mem.get(
+                (bank, effect, variation),
+                VARIATION_MACROS_BY_BANK[bank][effect][variation],
+            )
         for key, value in values.items():
             self.set_value(key, value)
 
@@ -2453,10 +2592,11 @@ class PocketcosmUI:
         controls = {control.key: control for control in midi_controls()}
         self.panel_control(controls["midi_back"], color=BLUE)
         page_size = 4
-        page_count = max(1, math.ceil(len(MIDI_DESTINATIONS) / page_size))
+        destinations = self.available_midi_destinations()
+        page_count = max(1, math.ceil(len(destinations) / page_size))
         self.midi_page_index %= page_count
         start = self.midi_page_index * page_size
-        visible = MIDI_DESTINATIONS[start:start + page_size]
+        visible = destinations[start:start + page_size]
         type_colors = {"continuous": TEAL, "toggle": ORANGE,
                        "action": RED, "ui_action": PURPLE}
         for offset, destination in enumerate(visible):
@@ -3571,10 +3711,11 @@ class PocketcosmUI:
 
         else:
             page_size = 4
-            page_count = max(1, math.ceil(len(MIDI_DESTINATIONS) / page_size))
+            destinations = self.available_midi_destinations()
+            page_count = max(1, math.ceil(len(destinations) / page_size))
             self.midi_page_index %= page_count
             start = self.midi_page_index * page_size
-            visible = MIDI_DESTINATIONS[start:start + page_size]
+            visible = destinations[start:start + page_size]
             type_colors = {"continuous": TEAL, "toggle": ORANGE,
                            "action": RED, "ui_action": PURPLE}
             for offset, (rect, destination) in enumerate(zip(L["midi_rows"], visible)):
@@ -4180,15 +4321,16 @@ class PocketcosmUI:
                 self.router.back()
                 return True
             page_size = 4
+            destinations = self.available_midi_destinations()
             if control.key.startswith("midi_row_"):
                 index = self.midi_page_index * page_size + int(control.payload)
-                if index < len(MIDI_DESTINATIONS):
+                if index < len(destinations):
                     self.midi_target_index = index
             elif control.key == "midi_page":
-                page_count = max(1, math.ceil(len(MIDI_DESTINATIONS) / page_size))
+                page_count = max(1, math.ceil(len(destinations) / page_size))
                 self.midi_page_index = (self.midi_page_index + 1) % page_count
                 self.midi_target_index = min(
-                    self.midi_page_index * page_size, len(MIDI_DESTINATIONS) - 1)
+                    self.midi_page_index * page_size, len(destinations) - 1)
             else:
                 target = self.selected_midi_target()
                 index = int(control.payload)
@@ -4816,17 +4958,18 @@ class PocketcosmUI:
                     self.mark_motion_dirty()
             else:
                 page_size = 4
+                destinations = self.available_midi_destinations()
                 start = self.midi_page_index * page_size
                 for offset, rect in enumerate(L["midi_rows"]):
                     index = start + offset
-                    if rect.collidepoint(pos) and index < len(MIDI_DESTINATIONS):
+                    if rect.collidepoint(pos) and index < len(destinations):
                         self.midi_target_index = index
                         return
                 if L["midi_page"].collidepoint(pos):
-                    page_count = max(1, math.ceil(len(MIDI_DESTINATIONS) / page_size))
+                    page_count = max(1, math.ceil(len(destinations) / page_size))
                     self.midi_page_index = (self.midi_page_index + 1) % page_count
                     self.midi_target_index = min(
-                        self.midi_page_index * page_size, len(MIDI_DESTINATIONS) - 1
+                        self.midi_page_index * page_size, len(destinations) - 1
                     )
                     return
                 target = self.selected_midi_target()
@@ -4837,7 +4980,9 @@ class PocketcosmUI:
                         self.midi_message = "MIDI LEARN CANCELLED"
                     else:
                         self.midi.arm(target)
-                        self.midi_message = f"MOVE A CONTROL FOR {MIDI_DESTINATIONS[self.midi_target_index][1]}"
+                        self.midi_message = (
+                            f"MOVE A CONTROL FOR {destinations[self.midi_target_index][1]}"
+                        )
                 elif actions[1].collidepoint(pos):
                     self.midi.cycle_mode(target)
                     self.save_midi_mappings()
@@ -5090,7 +5235,7 @@ class PocketcosmUI:
             try:
                 self.recovery_journal.checkpoint(
                     self.session_snapshot(), self.motion.to_dict(),
-                    self.current_project_id, clean=False,
+                    self.current_project_id, effects=self.effect_snapshot(), clean=False,
                 )
             except OSError:
                 self.flash("recovery_error")
@@ -5151,7 +5296,7 @@ class PocketcosmUI:
             try:
                 self.recovery_journal.checkpoint(
                     self.session_snapshot(), self.motion.to_dict(),
-                    self.current_project_id, clean=True,
+                    self.current_project_id, effects=self.effect_snapshot(), clean=True,
                 )
             except OSError:
                 pass

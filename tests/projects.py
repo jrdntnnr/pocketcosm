@@ -37,6 +37,9 @@ def main():
         created = manager.create(
             "First Session", {"bpm": 123, "mix": 0.91, "loop_valid": 1, "unknown": 99},
             motion={"gesture": [[0, 0.1, 0.2]]},
+            effects={"version": 1, "effects": {"arp": {"variations": {"0": {
+                "arp.note_length": 144, "arp.root_pitch": -5,
+            }}}}},
         )
         project_id = created["id"]
         project_path = manager._path(project_id)
@@ -56,6 +59,9 @@ def main():
             raise SystemExit(f"project controls did not round-trip: {loaded['controls']}")
         if loaded["motion"].get("gesture") != [[0, 0.1, 0.2]]:
             raise SystemExit("active motion state did not round-trip")
+        arp = loaded["effects"]["effects"]["arp"]["variations"]["0"]
+        if arp != {"arp.note_length": 144.0, "arp.root_pitch": -5.0}:
+            raise SystemExit(f"namespaced effect state did not round-trip: {arp}")
         if json.loads(motion.read_text(encoding="utf-8"))["motion"] != 1:
             raise SystemExit("motion preset companion was not restored")
         if not (loops / "slot-2.wav").exists():

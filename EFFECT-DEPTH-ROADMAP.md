@@ -1,0 +1,277 @@
+# Pocketcosm Effect Depth Roadmap
+
+Status: proposed after code-path audit, 2026-07-20
+
+This roadmap covers the musical depth of Pocketcosm's processors. It is
+separate from `ROADMAP.md`, which remains the source for hardware validation,
+reliability, broad UX, and Microcosm-parity gates.
+
+The objective is not to fill the touchscreen with knobs. Each effect should
+have a small performance surface, a truthful Core editor, and optional Rhythm
+and Character pages for deeper construction. No existing effect, legacy
+preset, looper function, or performance control should be removed.
+
+## Audit summary
+
+Pocketcosm presents 11 canonical effects in four banks, but most of them share
+15 legacy continuous state keys. The labels in Advanced Sound are specific;
+the underlying parameter model usually is not. Fixed four-way Behaviours add
+useful variety, but many musical decisions remain compiled into Pd expressions
+and cannot be edited or stored independently.
+
+| Effect | What is genuinely controllable now | Important missing depth |
+| --- | --- | --- |
+| MOSAIC | memory/fragment proxy, evolution/overlap proxy, regeneration, capture sensitivity, space, tone | Ambient-core behaviours, fragment position and jitter, pitch set, voice count/overlap, stereo spread, reverse chance, repeat decay |
+| SEQ | step length, tempo/sync, transpose, activity, repeats, trigger, shared tone/space | Editable steps, pattern length, per-step pitch/on/off/probability, ratchets, direction, swing, reset |
+| GLIDE | window, tempo/sync, base pitch, motion, trails, trigger, shared tone/space | Glide range, rate, direction, curve, quantization, overlap/crossfade, stereo phase, random deviation |
+| BLOOM | memory, evolution, regenerate, capture sensitivity, space, brightness, wet mix | Behaviour-specific ambient topology, harmonic interval/mix, swell attack/release, diffusion, voice density, stereo width, feedback damping |
+| TUNNEL | cycle-depth proxy, drift, sustain, capture sensitivity, chamber, filter, wet mix | Cycle period/depth separation, scan direction, downward interval/mix, resonance, feedback damping, stereo motion, attack/release |
+| CONSTELLATION | memory range, movement, tail, attack sensitivity, field size, tone, wet mix | Particle rate and life, voice count, pitch set/range, direction probability, pan spread, diffusion, attack/release |
+| BLOCKS | block size, tempo/sync, activity, trigger sensitivity, repeats, shape, shared tone/space | Pattern length, gate envelope, size jitter, repeat count independent of feedback, stereo offset, reverse/pitch probability, swing |
+| INTERRUPT | stutter size, tempo/sync, probability, trigger sensitivity, burst proxy, variation, shared tone/space | Gate depth/length, burst count/rate, probability independent of event activity, envelope, stereo alternation, retrigger policy, swing |
+| ARP | note length, tempo/sync, root pitch, activity, repeats, shared tone/space; Up/Down/Bounce/Random behaviours | Scale/chord, custom note set, octave range, step count, gate length, swing, per-step pattern, ratchets and note probability |
+| PATTERN | tempo/sync, feedback, filter, event size/rate, trigger, shared space/mix; four fixed stereo layouts | Left/right divisions, tap count/levels/pan, editable mask and length, rotation, swing, diffusion, feedback damping, stereo width |
+| WARP | rate/sync, regeneration, filter, phrase size, event age, bend shape, shared space/mix; four fixed motions | Pitch interval/depth, delay range, modulation waveform/rate/depth, filter resonance, stereo phase/width, damping, drive, wow/flutter |
+
+The legacy TAPE REVERSE, REVERSE SWELL, REVERSE WARP, CHOP, PING, ARP DOWN,
+and ARP RANDOM states remain recallable but do not have equivalent dedicated
+editors. Reverse DSP currently exposes only window length, read offset, and
+three fixed speed ratios internally. Preserving functionality requires giving
+these states a migration path or a truthful compatibility editor.
+
+### Correctness findings
+
+- BLOOM, TUNNEL, CONSTELLATION, and MOSAIC use the protected Ambient Core.
+  Their selected Behaviour currently applies a macro, but
+  `pc-effect-variation` does not reach the Ambient Core topology. The older
+  Clouds or Micro Loop topology that consumes it is muted while the hero core
+  is active. Behaviour names must either drive real Ambient Core differences
+  or be labelled honestly as starting variations.
+- MOSAIC is an Ambient Core profile. Its Advanced Sound Tempo control does not
+  drive the ambient scheduler, and Pitch affects a shared dry pitch layer
+  rather than selecting the core's pitch set. Its editor needs semantic
+  ambient controls.
+- ARP's Pitch Voice is the shared `pt-pitch.pd` dry-input voice. The ARP's own
+  repeat-and-pitch voices are always fully shifted after their event fires.
+  Replace the misleading label with a real ARP voice blend, or present the
+  current control explicitly as a parallel source-pitch layer.
+- Tone, Space, and Mix are valid audible controls but are mostly shared output
+  processing. They should be visibly grouped as Shared Output rather than
+  implying a unique implementation in every effect.
+- Repeat amount often controls both repeat count/topology and feedback gain.
+  These are musically different jobs and should be separated where the DSP
+  supports regeneration.
+
+## Phase 0 — Truthful parameter foundation
+
+- [x] Introduce namespaced effect parameters instead of adding more meanings
+  to `grain`, `texture`, `density`, and `feedback`.
+- [x] Define a versioned parameter schema with type, range, curve, unit,
+  default, display label, effect ownership, and modulation safety metadata.
+- [ ] Add crash-safe preset migration: all existing 30-value presets must load
+  identically, while new fields use deterministic defaults.
+- [x] Retain per-effect parameter memory when switching effects and behaviours.
+- [ ] Build Core, Rhythm, Character, and Shared Output editor groups. Show only
+  applicable groups, use paging instead of a denser screen, and keep primary
+  performance controls one tap away.
+- [ ] Make every displayed control pass an automated send-to-DSP contract test;
+  reject controls that have no consumer on the active signal path.
+- [ ] Distinguish **Behaviour** (a topology or sequence) from **Variation** (a
+  parameter starting point). Do not imply topology when only a macro changes.
+- [x] Extend preset, project, recovery, A/B scene, Motion, and MIDI persistence
+  to the new parameter schema before adding large numbers of controls.
+- [ ] Add bounded modulation ranges so Motion and MIDI cannot destabilize
+  feedback, delay time, pitch, or event density.
+
+Acceptance gate: old presets null-test or remain within the existing render
+tolerance; every new control survives save/restart/recall and measurably changes
+the intended active DSP path.
+
+Implementation note, 2026-07-20: schema v1 stores every canonical
+effect/behaviour under a unique namespace and retains all 15 legacy sound-base
+values as hidden compatibility fields. Visible controls come from the schema;
+MOSAIC no longer presents an inactive tempo control, and ARP identifies its
+parallel dry pitch path as SOURCE PITCH LAYER. Preset companions, projects,
+checksummed recovery, A/B scenes, Motion storage, and effect-aware MIDI pages
+round-trip the document without modifying `presets.txt`. Schema, UI, switching,
+persistence, recovery, MIDI, Pd load, render-safety, and long-core tests pass.
+The old-preset null/tolerance gate and paged editor remain open.
+
+## Phase 1 — ARP becomes a musical arpeggiator
+
+- [ ] Add scale/chord selection: Chromatic, Major, Minor, Pentatonic, Fifths,
+  Octaves, and User.
+- [ ] Add a custom note set with 4–8 semitone offsets, including an easy reset.
+- [ ] Add octave range from one to four octaves.
+- [ ] Make direction independent: Up, Down, Bounce, Random, and As Played.
+- [ ] Add pattern length/step count from 1–16.
+- [ ] Add gate length independently from captured note or repeat-window length.
+- [ ] Add swing for non-MIDI clock and preserve phase when changing it.
+- [ ] Add a compact per-step editor for note index, on/off, probability, accent,
+  and optional ratchet.
+- [ ] Add an actual ARP voice blend; relabel the existing shared Pitch Voice if
+  it is retained.
+- [ ] Add sequence reset, deterministic random seed, and optional onset reset.
+- [ ] Store all ARP data in presets/projects and expose high-value controls to
+  Motion and MIDI learn.
+
+Acceptance gate: ARP can produce at least four clearly different user-built
+patterns without changing Behaviour presets, remains clock-stable, and does not
+click when its gate, scale, length, or direction changes.
+
+## Phase 2 — Ambient heroes become editable topologies
+
+### Shared Ambient Core
+
+- [ ] Route Behaviour into active Ambient Core scheduling, voice, pitch,
+  diffusion, and feedback topology rather than only applying parameter macros.
+- [ ] Expose Capture policy: Always, Onset, Manual, and Hold Existing.
+- [ ] Expose voice density/count, particle life, attack/release, stereo width,
+  diffusion, and retained-spectrum damping.
+- [ ] Expose pitch set, pitch probability, harmonic level, and safe pitch range.
+- [ ] Separate regeneration amount from regeneration damping and topology.
+- [ ] Preserve the simple TIME × EVOLUTION × REGENERATE performance surface;
+  deeper parameters belong on paged editors.
+
+### BLOOM
+
+- [ ] Add harmonic interval/mix, swell attack/release, bloom density, and spread.
+- [ ] Make MIST, BLOOM, PULSE, and BACKWASH distinct scheduler/voice/feedback
+  behaviours in the active core.
+
+### TUNNEL
+
+- [ ] Add cycle period, cycle depth, scan direction, descent interval/mix,
+  resonance, damping, and stereo orbit.
+- [ ] Make DRONE, DESCEND, RESONATE, and INFINITE distinct safe topologies.
+
+### CONSTELLATION
+
+- [ ] Add particle rate/life, voice count, pitch set/range, direction chance,
+  stereo spread, and diffusion.
+- [ ] Make FORWARD, REVERSE, ALTERNATE, and RANDOM control the active core's
+  read direction and scheduling.
+
+### MOSAIC
+
+- [ ] Replace the legacy-style editor with Memory, Fragment Size, Position
+  Jitter, Evolution, Regenerate, Pitch Set, Overlap, Reverse Chance, and Spread.
+- [ ] Remove or repurpose Tempo only after confirming no active-core consumer.
+- [ ] Make SHARDS, OCTAVES, FIFTHS, and DRIFT alter the active Ambient Core
+  pitch/scheduler topology.
+
+Acceptance gate: each hero's four behaviours remain recognizably related but
+have measurably different event arcs and stereo/feedback topology; the hero can
+evolve for two minutes without requiring Motion automation.
+
+## Phase 3 — Micro Loop construction
+
+### SEQ
+
+- [ ] Add 1–16-step length, step enable, per-step pitch, probability, accent,
+  ratchet, direction, rotation, swing, and reset.
+- [ ] Allow direct touch editing without shrinking controls below the existing
+  touch target standard.
+
+### GLIDE
+
+- [ ] Add glide start/end or span, direction, rate, curve, quantization,
+  deviation, overlap/crossfade, and stereo phase.
+- [ ] Smooth all live time/rate changes and protect repeater bounds.
+
+### Shared Micro Loop
+
+- [ ] Expose capture position/jitter, reverse probability, pitch set, repeat
+  decay, and stereo pan/spread where they are actually consumed.
+- [ ] Separate repeat count from feedback and decay.
+
+Acceptance gate: MOSAIC, SEQ, and GLIDE can be reconstructed from controls
+rather than relying on hard-coded Pd expressions, while factory behaviours
+remain instant starting points.
+
+## Phase 4 — Glitch rhythm construction
+
+### BLOCKS
+
+- [ ] Add pattern length/mask, block-size jitter, gate attack/release, stereo
+  offset, reverse chance, pitch chance/range, swing, and reset.
+- [ ] Separate repeat count, repeat spacing, and feedback decay.
+
+### INTERRUPT
+
+- [ ] Add gate depth/length, burst count/rate, event probability, retrigger
+  policy, stereo alternation, envelope, swing, and reset.
+- [ ] Separate source-onset sensitivity from clock-event probability.
+
+### Shared Glitch
+
+- [ ] Provide a compact 16-step mask editor reusable by BLOCKS, INTERRUPT,
+  ARP, SEQ, and PATTERN.
+- [ ] Add deterministic random seed and a one-tap regenerate/randomize action
+  with undo.
+
+Acceptance gate: BLOCKS and INTERRUPT can move from subtle rhythmic editing to
+full source replacement without clicks, runaway feedback, or forced dry sound.
+
+## Phase 5 — Multi Delay construction
+
+### PATTERN
+
+- [ ] Expose left/right beat divisions, tap count, tap level/pan, pattern
+  length/mask, rotation/direction, swing, diffusion, stereo width, and damping.
+- [ ] Allow topology edits without resetting the shared clock phase.
+
+### WARP
+
+- [ ] Expose pitch interval/depth, delay minimum/maximum, modulation
+  rate/depth/waveform, filter resonance, stereo phase/width, damping, drive,
+  and wow/flutter.
+- [ ] Keep feedback gain independent from modulation intensity and output
+  makeup; preserve the existing safe WARP regeneration bounds.
+
+Acceptance gate: PATTERN supports user-authored rhythmic stereo taps and WARP
+can move between stable resonant delay, tape-like drift, and pronounced pitch
+warping without a preset change.
+
+## Phase 6 — Legacy effect preservation
+
+- [ ] Add a Legacy Sounds page so old states are intentionally accessible, not
+  only encountered through preset recall.
+- [ ] Give Tape Reverse a truthful editor: window, read offset, speed ratio,
+  direction, crossfade, envelope, stereo offset, and feedback/send amount.
+- [ ] Map CHOP, PING, ARP DOWN/RANDOM, REVERSE SWELL, and REVERSE WARP either to
+  their exact compatibility DSP or to an explicit non-destructive migration.
+- [ ] Never rewrite a legacy user preset merely because it was auditioned.
+
+Acceptance gate: every legacy preset remains audible, editable, savable, and
+identifiable after the new schema ships.
+
+## Phase 7 — Presets, UX, and validation
+
+- [ ] Rebuild factory presets only after the effect controls and topology are
+  stable; preserve the current factory set as read-only references.
+- [ ] Add parameter reset, copy/paste effect, compare, and undo for deep edits.
+- [ ] Show a concise explanation and current value for unfamiliar controls.
+- [ ] Add effect-aware MIDI destinations and Motion routes without presenting
+  unavailable parameters for the current effect.
+- [ ] Add render fixtures for every new extreme, topology, pattern length,
+  clock source, and feedback path.
+- [ ] Test transitions for clicks, DC, clipping, tail loss, clock reset, stereo
+  collapse, CPU spikes, and preset corruption.
+- [ ] Complete direct hardware listening with guitar/line source, percussion,
+  sustained material, and full wet output before marking an effect complete.
+
+## Recommended build order
+
+1. Phase 0 schema, migration, truthful control contracts, and paged editor.
+2. ARP, because its missing musical structure is well-defined and its reusable
+   step editor unlocks SEQ, BLOCKS, INTERRUPT, and PATTERN.
+3. Ambient hero Behaviour wiring and MOSAIC editor correction.
+4. Shared step editor adoption across Micro Loop and Glitch.
+5. PATTERN and WARP deep topology controls.
+6. Legacy Reverse access and migration.
+7. Preset redesign and listening-led tuning.
+
+The roadmap is complete only when controls are both editable and audible. A Pd
+receiver, UI slider, or passing structural test alone is not evidence of a
+finished effect.
