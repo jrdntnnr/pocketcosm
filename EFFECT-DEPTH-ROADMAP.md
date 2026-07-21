@@ -251,15 +251,15 @@ are stereo, unclipped, measurably distinct, and free of positive tail growth.
 
 ### GLIDE
 
-- [ ] Add glide start/end or span, direction, rate, curve, quantization,
+- [x] Add glide start/end or span, direction, rate, curve, quantization,
   deviation, overlap/crossfade, and stereo phase.
-- [ ] Smooth all live time/rate changes and protect repeater bounds.
+- [x] Smooth all live time/rate changes and protect repeater bounds.
 
 ### Shared Micro Loop
 
-- [ ] Expose capture position/jitter, reverse probability, pitch set, repeat
+- [x] Expose capture position/jitter, reverse probability, pitch set, repeat
   decay, and stereo pan/spread where they are actually consumed.
-- [ ] Separate repeat count from feedback and decay.
+- [x] Separate repeat count from feedback and decay.
 
 Acceptance gate: MOSAIC, SEQ, and GLIDE can be reconstructed from controls
 rather than relying on hard-coded Pd expressions, while factory behaviours

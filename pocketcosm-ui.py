@@ -199,10 +199,10 @@ MICRO_VARIATION_MACROS = (
         {"grain": 380, "subdivision": 1.0, "feedback": 0.72, "space": 0.52, "mix": 0.93, "tone": 90},
     ),
     (
-        {"grain": 460, "subdivision": 0.75, "feedback": 0.62, "space": 0.58, "mix": 0.91, "tone": 90},
-        {"grain": 460, "subdivision": 0.75, "feedback": 0.62, "space": 0.52, "mix": 0.91, "tone": 94},
-        {"grain": 260, "subdivision": 0.5, "feedback": 0.54, "space": 0.42, "mix": 0.93, "tone": 102},
-        {"grain": 95, "subdivision": 0.333333, "feedback": 0.68, "space": 0.48, "mix": 0.95, "tone": 96},
+        {"grain": 460, "subdivision": 0.75, "feedback": 0.62, "space": 0.58, "mix": 0.91, "tone": 90, "glide_start": -12, "glide_end": 12, "glide_direction": 0, "glide_rate": 1, "glide_curve": 0.25, "glide_quantize": 1, "glide_deviation": 0, "glide_overlap": 0.45, "glide_stereo_phase": 0.2},
+        {"grain": 460, "subdivision": 0.75, "feedback": 0.62, "space": 0.52, "mix": 0.91, "tone": 94, "glide_start": -12, "glide_end": 12, "glide_direction": 1, "glide_rate": 1, "glide_curve": -0.25, "glide_quantize": 1, "glide_deviation": 0, "glide_overlap": 0.45, "glide_stereo_phase": 0.2},
+        {"grain": 260, "subdivision": 0.5, "feedback": 0.54, "space": 0.42, "mix": 0.93, "tone": 102, "glide_start": -7, "glide_end": 12, "glide_direction": 2, "glide_rate": 0.75, "glide_curve": 0, "glide_quantize": 2, "glide_deviation": 1, "glide_overlap": 0.65, "glide_stereo_phase": 0.45},
+        {"grain": 95, "subdivision": 0.333333, "feedback": 0.68, "space": 0.48, "mix": 0.95, "tone": 96, "glide_start": -19, "glide_end": 19, "glide_direction": 3, "glide_rate": 2, "glide_curve": -0.45, "glide_quantize": 1, "glide_deviation": 7, "glide_overlap": 0.8, "glide_stereo_phase": 0.75},
     ),
 )
 
@@ -628,6 +628,15 @@ _EFFECT_PARAMETER_COLORS = {
     "mosaic_reverse_chance": PURPLE,
     "seq_length": GOLD, "seq_direction": PURPLE,
     "seq_rotation": BLUE, "seq_swing": ORANGE,
+    "glide_start": BLUE, "glide_end": GREEN,
+    "glide_direction": PURPLE, "glide_rate": GOLD,
+    "glide_curve": ORANGE, "glide_quantize": GREEN,
+    "glide_deviation": RED, "glide_overlap": TEAL,
+    "glide_stereo_phase": BLUE,
+    "micro_capture_position": BLUE, "micro_capture_jitter": GOLD,
+    "micro_reverse_chance": PURPLE, "micro_pitch_set": GREEN,
+    "micro_repeat_count": GOLD, "micro_repeat_decay": ORANGE,
+    "micro_pan": BLUE, "micro_spread": TEAL,
 }
 EDIT_SLIDERS_BY_EFFECT = {
     identity: tuple(
@@ -689,6 +698,13 @@ PARAM_KEYS = ("grain", "delay", "bpm", "pitch", "pitchmix", "texture",
               "mosaic_fragment_size", "mosaic_position_jitter",
               "mosaic_reverse_chance",
               "seq_length", "seq_direction", "seq_rotation", "seq_swing",
+              "glide_start", "glide_end", "glide_direction", "glide_rate",
+              "glide_curve", "glide_quantize", "glide_deviation",
+              "glide_overlap", "glide_stereo_phase",
+              "micro_capture_position", "micro_capture_jitter",
+              "micro_reverse_chance", "micro_pitch_set",
+              "micro_repeat_count", "micro_repeat_decay",
+              "micro_pan", "micro_spread",
               "arp_gate", "arp_voice_mix", "arp_length", "arp_swing")
 
 
@@ -721,6 +737,14 @@ DEFAULTS = {
     "mosaic_reverse_chance": 0.0,
     "seq_length": 16.0, "seq_direction": 0.0, "seq_rotation": 0.0,
     "seq_swing": 0.0,
+    "glide_start": -12.0, "glide_end": 12.0, "glide_direction": 0.0,
+    "glide_rate": 1.0, "glide_curve": 0.0, "glide_quantize": 1.0,
+    "glide_deviation": 0.0, "glide_overlap": 0.45,
+    "glide_stereo_phase": 0.2,
+    "micro_capture_position": 0.12, "micro_capture_jitter": 0.1,
+    "micro_reverse_chance": 0.0, "micro_pitch_set": 0.0,
+    "micro_repeat_count": 2.0, "micro_repeat_decay": 0.45,
+    "micro_pan": 0.0, "micro_spread": 1.0,
     "ambient_capture": 0.82, "ambient_time": 0.1875,
     "ambient_evolution": 0.5, "ambient_regenerate": 0.45,
     "ambient_seed": 1701.0,
@@ -1691,8 +1715,11 @@ class PocketcosmUI:
                 variation = self.active_variation(identity)
                 if not self.effect_parameters.has(identity, variation):
                     self.effect_parameters.capture(identity, variation, self.state)
-                for key, value in self.effect_parameters.bridge_values(
-                        identity, variation).items():
+                restored_values = {
+                    **default_bridge_values(identity),
+                    **self.effect_parameters.bridge_values(identity, variation),
+                }
+                for key, value in restored_values.items():
                     self.set_value(key, value)
                 if identity == (2, 2):
                     self.send_arp_pattern()
@@ -1804,8 +1831,11 @@ class PocketcosmUI:
             variation = self.active_variation(identity)
             if not self.effect_parameters.has(identity, variation):
                 self.effect_parameters.capture(identity, variation, self.state)
-            for key, value in self.effect_parameters.bridge_values(
-                    identity, variation).items():
+            restored_values = {
+                **default_bridge_values(identity),
+                **self.effect_parameters.bridge_values(identity, variation),
+            }
+            for key, value in restored_values.items():
                 self.set_value(key, value)
             if identity == (2, 2):
                 self.send_arp_pattern()
@@ -1858,8 +1888,11 @@ class PocketcosmUI:
             variation = self.active_variation(identity)
             if not self.effect_parameters.has(identity, variation):
                 self.effect_parameters.capture(identity, variation, self.state)
-            for key, value in self.effect_parameters.bridge_values(
-                    identity, variation).items():
+            restored_values = {
+                **default_bridge_values(identity),
+                **self.effect_parameters.bridge_values(identity, variation),
+            }
+            for key, value in restored_values.items():
                 self.set_value(key, value)
             if identity == (2, 2):
                 self.send_arp_pattern()
@@ -1925,8 +1958,13 @@ class PocketcosmUI:
                     self.effect_parameters.load_dict(scene_effects, merge=True)
                     identity = self.active_effect()
                     if identity is not None:
-                        for key, value in self.effect_parameters.bridge_values(
-                                identity, self.active_variation(identity)).items():
+                        restored_values = {
+                            **default_bridge_values(identity),
+                            **self.effect_parameters.bridge_values(
+                                identity, self.active_variation(identity)
+                            ),
+                        }
+                        for key, value in restored_values.items():
                             self.set_value(key, value)
                         if identity == (2, 2):
                             self.send_arp_pattern()
@@ -2120,8 +2158,10 @@ class PocketcosmUI:
         if bank in VARIATION_NAMES_BY_BANK:
             variation = self.effect_variation[bank][effect]
             self.set_value("effect_variation", variation)
-            values = self.effect_parameters.bridge_values(target, variation)
-            if not values:
+            stored_values = self.effect_parameters.bridge_values(target, variation)
+            if stored_values:
+                values = {**default_bridge_values(target), **stored_values}
+            else:
                 macro = self.variation_mem.get(
                     (bank, effect, variation),
                     VARIATION_MACROS_BY_BANK[bank][effect][variation],
@@ -2160,8 +2200,10 @@ class PocketcosmUI:
         self.set_value("effect_variation", variation)
         if not hasattr(self, "effect_parameters"):
             self.effect_parameters = EffectParameterState()
-        values = self.effect_parameters.bridge_values(identity, variation)
-        if not values:
+        stored_values = self.effect_parameters.bridge_values(identity, variation)
+        if stored_values:
+            values = {**default_bridge_values(identity), **stored_values}
+        else:
             macro = self.variation_mem.get(
                 (bank, effect, variation),
                 VARIATION_MACROS_BY_BANK[bank][effect][variation],

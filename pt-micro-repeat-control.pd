@@ -1,0 +1,18 @@
+#N canvas 120 120 460 300 10;
+#X obj 20 20 r pc-micro-repeat-count;
+#X obj 20 50 expr max(1\,min(8\,round($f1)));
+#X msg 20 80 num \$1;
+#X obj 20 110 s pc-micro-repeat-message;
+#X obj 240 20 r pc-micro-repeat-decay;
+#X obj 240 50 expr max(0\,min(0.95\,$f1));
+#X msg 240 80 feedback \$1;
+#X obj 240 110 s pc-micro-repeat-message;
+#X obj 20 160 loadbang;
+#X msg 20 190 \; pc-micro-repeat-count 2 \; pc-micro-repeat-decay 0.45;
+#X connect 0 0 1 0;
+#X connect 1 0 2 0;
+#X connect 2 0 3 0;
+#X connect 4 0 5 0;
+#X connect 5 0 6 0;
+#X connect 6 0 7 0;
+#X connect 8 0 9 0;
