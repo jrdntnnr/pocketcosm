@@ -251,10 +251,10 @@ GLITCH_VARIATION_MACROS = (
         {"grain": 48, "bpm": 138, "subdivision": 0.25, "density": 0.88, "onset": 0.78, "feedback": 0.66, "space": 0.46, "tone": 90, "mix": 0.96},
     ),
     (
-        {"grain": 95, "bpm": 112, "subdivision": 0.5, "density": 0.46, "onset": 0.72, "feedback": 0.38, "space": 0.20, "tone": 110, "mix": 0.91},
-        {"grain": 55, "bpm": 124, "subdivision": 0.25, "density": 0.70, "onset": 0.76, "feedback": 0.52, "space": 0.28, "tone": 104, "mix": 0.94},
-        {"grain": 42, "bpm": 136, "subdivision": 0.25, "density": 0.86, "onset": 0.82, "feedback": 0.62, "space": 0.38, "tone": 96, "mix": 0.96},
-        {"grain": 135, "bpm": 108, "subdivision": 0.333333, "density": 0.58, "onset": 0.66, "feedback": 0.72, "space": 0.52, "tone": 88, "mix": 0.95},
+        {"grain": 95, "bpm": 112, "subdivision": 0.5, "density": 0.46, "onset": 0.72, "feedback": 0.38, "space": 0.20, "tone": 110, "mix": 0.91, "interrupt_gate_depth": 0.92, "interrupt_gate_length": 0.82, "interrupt_burst_count": 2, "interrupt_burst_rate": 115, "interrupt_probability": 0.48, "interrupt_retrigger_policy": 0, "interrupt_stereo_alternation": 0.08, "interrupt_attack": 5, "interrupt_release": 38, "interrupt_swing": 0},
+        {"grain": 55, "bpm": 124, "subdivision": 0.25, "density": 0.70, "onset": 0.76, "feedback": 0.52, "space": 0.28, "tone": 104, "mix": 0.94, "interrupt_gate_depth": 1.0, "interrupt_gate_length": 0.58, "interrupt_burst_count": 5, "interrupt_burst_rate": 58, "interrupt_probability": 0.72, "interrupt_retrigger_policy": 1, "interrupt_stereo_alternation": 0.3, "interrupt_attack": 2, "interrupt_release": 18, "interrupt_swing": 0.08},
+        {"grain": 42, "bpm": 136, "subdivision": 0.25, "density": 0.86, "onset": 0.82, "feedback": 0.62, "space": 0.38, "tone": 96, "mix": 0.96, "interrupt_gate_depth": 0.96, "interrupt_gate_length": 0.68, "interrupt_burst_count": 9, "interrupt_burst_rate": 34, "interrupt_probability": 0.88, "interrupt_retrigger_policy": 1, "interrupt_stereo_alternation": 0.72, "interrupt_attack": 1, "interrupt_release": 12, "interrupt_swing": 0.16},
+        {"grain": 135, "bpm": 108, "subdivision": 0.333333, "density": 0.58, "onset": 0.66, "feedback": 0.72, "space": 0.52, "tone": 88, "mix": 0.95, "interrupt_gate_depth": 0.78, "interrupt_gate_length": 0.9, "interrupt_burst_count": 4, "interrupt_burst_rate": 145, "interrupt_probability": 0.34, "interrupt_retrigger_policy": 2, "interrupt_stereo_alternation": 1.0, "interrupt_attack": 8, "interrupt_release": 65, "interrupt_swing": 0.28},
     ),
     (
         {"grain": 145, "bpm": 112, "subdivision": 0.5, "density": 0.50, "pitch": 0, "pitchmix": 0.35, "feedback": 0.40, "space": 0.28, "tone": 108, "mix": 0.92},
@@ -645,6 +645,12 @@ _EFFECT_PARAMETER_COLORS = {
     "blocks_pitch_chance": GREEN, "blocks_pitch_range": BLUE,
     "blocks_swing": ORANGE, "blocks_repeat_count": GOLD,
     "blocks_repeat_spacing": TEAL, "blocks_repeat_decay": ORANGE,
+    "interrupt_gate_depth": RED, "interrupt_gate_length": TEAL,
+    "interrupt_burst_count": GOLD, "interrupt_burst_rate": BLUE,
+    "interrupt_probability": PURPLE, "interrupt_retrigger_policy": ORANGE,
+    "interrupt_stereo_alternation": TEAL,
+    "interrupt_attack": BLUE, "interrupt_release": PURPLE,
+    "interrupt_swing": ORANGE,
 }
 EDIT_SLIDERS_BY_EFFECT = {
     identity: tuple(
@@ -718,6 +724,11 @@ PARAM_KEYS = ("grain", "delay", "bpm", "pitch", "pitchmix", "texture",
               "blocks_reverse_chance", "blocks_pitch_chance",
               "blocks_pitch_range", "blocks_swing", "blocks_repeat_count",
               "blocks_repeat_spacing", "blocks_repeat_decay",
+              "interrupt_gate_depth", "interrupt_gate_length",
+              "interrupt_burst_count", "interrupt_burst_rate",
+              "interrupt_probability", "interrupt_retrigger_policy",
+              "interrupt_stereo_alternation", "interrupt_attack",
+              "interrupt_release", "interrupt_swing",
               "arp_gate", "arp_voice_mix", "arp_length", "arp_swing")
 
 
@@ -764,6 +775,12 @@ DEFAULTS = {
     "blocks_pitch_chance": 0.25, "blocks_pitch_range": 12.0,
     "blocks_swing": 0.0, "blocks_repeat_count": 3.0,
     "blocks_repeat_spacing": 70.0, "blocks_repeat_decay": 0.4,
+    "interrupt_gate_depth": 0.9, "interrupt_gate_length": 0.72,
+    "interrupt_burst_count": 4.0, "interrupt_burst_rate": 70.0,
+    "interrupt_probability": 0.65, "interrupt_retrigger_policy": 1.0,
+    "interrupt_stereo_alternation": 0.35,
+    "interrupt_attack": 3.0, "interrupt_release": 28.0,
+    "interrupt_swing": 0.0,
     "ambient_capture": 0.82, "ambient_time": 0.1875,
     "ambient_evolution": 0.5, "ambient_regenerate": 0.45,
     "ambient_seed": 1701.0,

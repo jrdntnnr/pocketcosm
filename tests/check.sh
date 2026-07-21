@@ -24,6 +24,7 @@ bash -n build-dsp.sh launch-pocketcosm.sh pocketcosm-audio-devices.sh restore-de
   tests/rendered-glide-depth.sh \
   tests/rendered-micro-shared.sh \
   tests/rendered-blocks-depth.sh \
+  tests/rendered-interrupt-depth.sh \
   tests/rendered-ambient-core.sh \
   tests/rendered-ambient-behaviours.sh \
   tests/rendered-ambient-pitch.sh \
@@ -57,6 +58,7 @@ python3 -m py_compile tests/glide-depth.py
 python3 -m py_compile tests/micro-shared.py
 python3 -m py_compile tests/step-mask.py
 python3 -m py_compile tests/blocks-depth.py
+python3 -m py_compile tests/interrupt-depth.py
 python3 -m py_compile tests/audio_metrics.py
 python3 -m py_compile tests/ambient_evolution.py
 python3 -m py_compile tests/preset_loudness.py
@@ -144,6 +146,7 @@ tests/glide-depth.py
 tests/micro-shared.py
 tests/step-mask.py
 tests/blocks-depth.py
+tests/interrupt-depth.py
 tests/bank_mapping.py
 tests/ambient-ui.py
 tests/pd_structure.py
@@ -198,6 +201,7 @@ tests/rendered-seq-patterns.sh
 tests/rendered-glide-depth.sh
 tests/rendered-micro-shared.sh
 tests/rendered-blocks-depth.sh
+tests/rendered-interrupt-depth.sh
 tests/rendered-multidelay-variations.sh
 tests/rendered-loop-routes.sh
 tests/rendered-presets.sh

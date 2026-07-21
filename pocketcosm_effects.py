@@ -70,6 +70,7 @@ class EffectParameter:
                 "glide_direction", "glide_quantize",
                 "micro_repeat_count", "micro_pitch_set",
                 "blocks_length", "blocks_repeat_count",
+                "interrupt_burst_count", "interrupt_retrigger_policy",
                 "ambient_capture_policy", "ambient_voice_count",
                 "ambient_pitch_set", "ambient_pitch_range"):
             value = round(value)
@@ -113,6 +114,12 @@ _BRIDGE_DEFAULTS = {
     "blocks_pitch_chance": 0.25, "blocks_pitch_range": 12,
     "blocks_swing": 0, "blocks_repeat_count": 3,
     "blocks_repeat_spacing": 70, "blocks_repeat_decay": 0.4,
+    "interrupt_gate_depth": 0.9, "interrupt_gate_length": 0.72,
+    "interrupt_burst_count": 4, "interrupt_burst_rate": 70,
+    "interrupt_probability": 0.65, "interrupt_retrigger_policy": 1,
+    "interrupt_stereo_alternation": 0.35,
+    "interrupt_attack": 3, "interrupt_release": 28,
+    "interrupt_swing": 0,
 }
 
 _EFFECT_BRIDGE_DEFAULTS = {
@@ -306,11 +313,19 @@ _DEFINITIONS = {
     ),
     "interrupt": (
         ("stutter_size", "grain", "STUTTER SIZE", 30, 350, "ms", "log", "CORE", "pt-glitch.pd"),
+        ("gate_depth", "interrupt_gate_depth", "GATE DEPTH", 0, 1, "%", "lin", "CORE", "pt-interrupt-gate.pd"),
+        ("gate_length", "interrupt_gate_length", "GATE LENGTH", 0.05, 1, "%", "lin", "CORE", "pt-interrupt-gate.pd"),
+        ("burst_count", "interrupt_burst_count", "BURST COUNT", 1, 12, "hits", "lin", "CORE", "pt-interrupt-burst.pd"),
         ("tempo", "bpm", "TEMPO", 40, 200, "bpm", "lin", "RHYTHM", "pt-pattern-clock.pd"),
-        ("probability", "density", "PROBABILITY", 0, 1, "%", "lin", "RHYTHM", "pt-glitch.pd"),
-        ("trigger_sensitivity", "onset", "TRIGGER SENS", 0, 1, "%", "lin", "RHYTHM", "pt-glitch.pd"),
-        ("burst_length", "feedback", "BURST LENGTH", 0, 0.97, "%", "lin", "CORE", "pt-glitch.pd"),
-        ("variation", "texture", "EVENT SHAPE", 0, 1, "%", "lin", "CHARACTER", "pt-event-engine.pd"),
+        ("burst_rate", "interrupt_burst_rate", "BURST RATE", 10, 500, "ms", "log", "RHYTHM", "pt-interrupt-burst.pd"),
+        ("event_probability", "interrupt_probability", "EVENT PROBABILITY", 0, 1, "%", "lin", "RHYTHM", "pt-interrupt-control.pd"),
+        ("swing", "interrupt_swing", "SWING", 0, 0.75, "%", "lin", "RHYTHM", "pt-interrupt-control.pd"),
+        ("trigger_sensitivity", "onset", "ONSET SENSITIVITY", 0, 1, "%", "lin", "HERO", "pt-onset.pd"),
+        ("retrigger_policy", "interrupt_retrigger_policy", "RETRIGGER POLICY", 0, 2, "policy", "lin", "HERO", "pt-interrupt-control.pd"),
+        ("stereo_alternation", "interrupt_stereo_alternation", "STEREO ALTERNATE", 0, 1, "%", "lin", "CHARACTER", "pt-interrupt-gate.pd"),
+        ("attack", "interrupt_attack", "GATE ATTACK", 1, 50, "ms", "log", "CHARACTER", "pt-interrupt-gate.pd"),
+        ("release", "interrupt_release", "GATE RELEASE", 1, 200, "ms", "log", "CHARACTER", "pt-interrupt-gate.pd"),
+        ("variation", "texture", "EVENT SHAPE", 0, 1, "%", "lin", "CHARACTER", "pt-interrupt-repeat-control.pd"),
         ("tone", "tone", "SHARED TONE", 50, 120, "midi", "lin", "SHARED", "pt-output.pd"),
         ("space", "space", "SHARED SPACE", 0, 1, "%", "lin", "SHARED", "pt-output.pd"),
     ),

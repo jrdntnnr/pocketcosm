@@ -275,9 +275,9 @@ remain instant starting points.
 
 ### INTERRUPT
 
-- [ ] Add gate depth/length, burst count/rate, event probability, retrigger
+- [x] Add gate depth/length, burst count/rate, event probability, retrigger
   policy, stereo alternation, envelope, swing, and reset.
-- [ ] Separate source-onset sensitivity from clock-event probability.
+- [x] Separate source-onset sensitivity from clock-event probability.
 
 ### Shared Glitch
 
