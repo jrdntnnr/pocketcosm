@@ -84,6 +84,8 @@ _BRIDGE_DEFAULTS = {
     "ambient_pitch_set": 3, "ambient_pitch_probability": 1,
     "ambient_harmonic_level": 1, "ambient_pitch_range": 2,
     "bloom_harmonic_interval": 12,
+    "tunnel_cycle_period": 12000, "tunnel_scan_direction": -1,
+    "tunnel_descent_interval": -12, "tunnel_resonance": 0.45,
 }
 
 _EFFECT_BRIDGE_DEFAULTS = {
@@ -196,6 +198,10 @@ _DEFINITIONS = {
         ("pitch_probability", "ambient_pitch_probability", "DESCENT CHANCE", 0, 1, "%", "lin", "PITCH", "pt-ambient-voice.pd"),
         ("harmonic_level", "ambient_harmonic_level", "DESCENT MIX", 0, 1, "%", "lin", "PITCH", "pt-ambient-shimmer.pd"),
         ("pitch_range", "ambient_pitch_range", "DESCENT RANGE", 0, 2, "pitchrange", "lin", "PITCH", "pt-ambient-voice.pd", "pt-ambient-shimmer.pd"),
+        ("cycle_period", "tunnel_cycle_period", "CYCLE PERIOD", 2000, 30000, "ms", "log", "HERO", "pt-tunnel-cycle.pd"),
+        ("scan_direction", "tunnel_scan_direction", "SCAN DIRECTION", -1, 1, "bipolar", "lin", "HERO", "pt-ambient-scheduler.pd"),
+        ("descent_interval", "tunnel_descent_interval", "DESCENT INTERVAL", -24, 0, "st", "lin", "HERO", "pt-tunnel-harmonics.pd"),
+        ("resonance", "tunnel_resonance", "RESONANCE", 0, 1, "%", "lin", "HERO", "pt-tunnel-resonator.pd"),
     ),
     "constellation": (
         ("memory_range", "ambient_time", "MEMORY RANGE", 0, 1, "%", "lin", "CORE", "pt-ambient-scheduler.pd"),

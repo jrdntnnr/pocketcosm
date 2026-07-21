@@ -31,6 +31,12 @@ def main():
         "bloom.harmonic_level", "bloom.pitch_range", "bloom.harmonic_interval",
     }.issubset(bloom_targets):
         raise SystemExit("MIDI learn lacks the Ambient Pitch page")
+    tunnel_targets = {item[0] for item in midi_destinations_for_effect((1, 1))}
+    if not {
+        "tunnel.cycle_period", "tunnel.scan_direction",
+        "tunnel.descent_interval", "tunnel.resonance",
+    }.issubset(tunnel_targets):
+        raise SystemExit("MIDI learn lacks TUNNEL's Hero construction controls")
 
     arp_midi = MidiMappingEngine()
     arp_midi.arm("arp.note_length")

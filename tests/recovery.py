@@ -35,6 +35,8 @@ def main():
             "arp.note_length": 140,
         }}, "patterns": {"0": arp_pattern.to_dict()}}, "tunnel": {"variations": {"3": {
             "tunnel.pitch_range": 1, "tunnel.harmonic_level": 0.61,
+            "tunnel.cycle_period": 17600, "tunnel.scan_direction": 0.4,
+            "tunnel.descent_interval": -19, "tunnel.resonance": 0.81,
         }}}}}
         first = journal.checkpoint(
             {"bpm": 100, "mix": 0.8}, {"routes": []}, "alpha",

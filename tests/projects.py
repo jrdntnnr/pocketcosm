@@ -46,6 +46,9 @@ def main():
             }}, "patterns": {"0": arp_pattern}}, "bloom": {"variations": {"2": {
                 "bloom.pitch_probability": 0.42, "bloom.harmonic_level": 0.73,
                 "bloom.harmonic_interval": 5,
+            }}}, "tunnel": {"variations": {"1": {
+                "tunnel.cycle_period": 8400, "tunnel.scan_direction": -0.6,
+                "tunnel.descent_interval": -17, "tunnel.resonance": 0.72,
             }}}}},
         )
         project_id = created["id"]
@@ -76,6 +79,14 @@ def main():
                      "bloom.harmonic_level": 0.73,
                      "bloom.harmonic_interval": 5.0}:
             raise SystemExit(f"Ambient pitch state did not round-trip: {bloom}")
+        tunnel = loaded["effects"]["effects"]["tunnel"]["variations"]["1"]
+        if tunnel != {
+            "tunnel.cycle_period": 8400.0,
+            "tunnel.scan_direction": -0.6,
+            "tunnel.descent_interval": -17.0,
+            "tunnel.resonance": 0.72,
+        }:
+            raise SystemExit(f"TUNNEL Hero state did not round-trip: {tunnel}")
         if json.loads(motion.read_text(encoding="utf-8"))["motion"] != 1:
             raise SystemExit("motion preset companion was not restored")
         if not (loops / "slot-2.wav").exists():

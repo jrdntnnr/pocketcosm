@@ -73,6 +73,7 @@
 #X obj 700 525 r pc-ambient-damping;
 #X obj 700 555 clip 0 1;
 #X obj 700 585 expr max(180\,$f1*(1-(0.82*$f2)));
+#X obj 20 380 pt-tunnel-resonator;
 #X connect 0 0 2 0;
 #X connect 1 0 3 0;
 #X connect 0 0 8 0;
@@ -99,8 +100,10 @@
 #X connect 21 0 23 0;
 #X connect 22 0 24 0;
 #X connect 23 0 25 0;
-#X connect 24 0 26 0;
-#X connect 25 0 27 0;
+#X connect 24 0 74 0;
+#X connect 25 0 74 1;
+#X connect 74 0 26 0;
+#X connect 74 1 27 0;
 #X connect 28 0 29 0;
 #X connect 29 0 30 0;
 #X connect 29 1 31 0;

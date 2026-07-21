@@ -23,6 +23,7 @@ bash -n build-dsp.sh launch-pocketcosm.sh pocketcosm-audio-devices.sh restore-de
   tests/rendered-ambient-core.sh \
   tests/rendered-ambient-behaviours.sh \
   tests/rendered-ambient-pitch.sh \
+  tests/rendered-tunnel-depth.sh \
   tests/ambient-signal-path.sh \
   tests/factory-reference-path.sh \
   tests/ambient-hardware-preflight.sh tests/ambient-hardware-session.sh \
@@ -67,6 +68,7 @@ python3 -m py_compile tests/ambient_controls.py
 python3 -m py_compile tests/ambient-depth.py
 python3 -m py_compile tests/ambient-pitch.py
 python3 -m py_compile tests/bloom-depth.py
+python3 -m py_compile tests/tunnel-depth.py
 python3 -m py_compile tests/render_distinction.py
 python3 -m py_compile tests/hardware_session.py
 python3 -m py_compile tests/hardware_clock_soak.py
@@ -135,6 +137,7 @@ tests/ambient_controls.py
 tests/ambient-depth.py
 tests/ambient-pitch.py
 tests/bloom-depth.py
+tests/tunnel-depth.py
 tests/hardware_session.py
 tests/hardware_clock_soak.py
 tests/calibration.py
@@ -178,3 +181,4 @@ tests/rendered-stability.sh
 tests/rendered-ambient-core.sh
 tests/rendered-ambient-behaviours.sh
 tests/rendered-ambient-pitch.sh
+tests/rendered-tunnel-depth.sh

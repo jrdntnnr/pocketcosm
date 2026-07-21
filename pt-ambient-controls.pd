@@ -18,7 +18,7 @@
 #X obj 280 190 s pc-ambient-seed;
 #X msg 390 160 3;
 #X obj 390 190 s pc-ambient-pitch-set;
-#X msg 170 235 \; pc-ambient-capture-policy 0 \; pc-ambient-voice-count 8 \; pc-ambient-particle-life 1 \; pc-ambient-attack 320 \; pc-ambient-release 1800 \; pc-ambient-width 0.85 \; pc-ambient-diffusion-depth 0.72 \; pc-ambient-damping 0.35 \; pc-ambient-pitch-probability 1 \; pc-ambient-harmonic-level 1 \; pc-ambient-pitch-range 2 \; pc-bloom-harmonic-interval 12;
+#X msg 170 235 \; pc-ambient-capture-policy 0 \; pc-ambient-voice-count 8 \; pc-ambient-particle-life 1 \; pc-ambient-attack 320 \; pc-ambient-release 1800 \; pc-ambient-width 0.85 \; pc-ambient-diffusion-depth 0.72 \; pc-ambient-damping 0.35 \; pc-ambient-pitch-probability 1 \; pc-ambient-harmonic-level 1 \; pc-ambient-pitch-range 2 \; pc-bloom-harmonic-interval 12 \; pc-tunnel-cycle-period 12000 \; pc-tunnel-scan-direction -1 \; pc-tunnel-descent-interval -12 \; pc-tunnel-resonance 0.45;
 #X connect 0 0 1 0;
 #X connect 1 0 2 0;
 #X connect 3 0 4 0;

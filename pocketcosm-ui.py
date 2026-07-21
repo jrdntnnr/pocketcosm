@@ -616,6 +616,8 @@ _EFFECT_PARAMETER_COLORS = {
     "ambient_pitch_set": GREEN, "ambient_pitch_probability": GOLD,
     "ambient_harmonic_level": BLUE, "ambient_pitch_range": PURPLE,
     "bloom_harmonic_interval": RED,
+    "tunnel_cycle_period": GOLD, "tunnel_scan_direction": TEAL,
+    "tunnel_descent_interval": BLUE, "tunnel_resonance": ORANGE,
 }
 EDIT_SLIDERS_BY_EFFECT = {
     identity: tuple(
@@ -671,6 +673,8 @@ PARAM_KEYS = ("grain", "delay", "bpm", "pitch", "pitchmix", "texture",
               "ambient_pitch_set", "ambient_pitch_probability",
               "ambient_harmonic_level", "ambient_pitch_range",
               "bloom_harmonic_interval",
+              "tunnel_cycle_period", "tunnel_scan_direction",
+              "tunnel_descent_interval", "tunnel_resonance",
               "arp_gate", "arp_voice_mix", "arp_length", "arp_swing")
 
 
@@ -695,6 +699,8 @@ DEFAULTS = {
     "ambient_pitch_set": 3.0, "ambient_pitch_probability": 1.0,
     "ambient_harmonic_level": 1.0, "ambient_pitch_range": 2.0,
     "bloom_harmonic_interval": 12.0,
+    "tunnel_cycle_period": 12000.0, "tunnel_scan_direction": -1.0,
+    "tunnel_descent_interval": -12.0, "tunnel_resonance": 0.45,
     "ambient_capture": 0.82, "ambient_time": 0.1875,
     "ambient_evolution": 0.5, "ambient_regenerate": 0.45,
     "ambient_seed": 1701.0,
@@ -2154,6 +2160,10 @@ class PocketcosmUI:
             return AMBIENT_PITCH_SETS[max(0, min(4, round(value)))]
         if unit == "pitchrange":
             return AMBIENT_PITCH_RANGES[max(0, min(2, round(value)))]
+        if unit == "bipolar":
+            if abs(value) < 0.04:
+                return "STILL"
+            return f"{'FORWARD' if value > 0 else 'REVERSE'} {abs(value) * 100:.0f}%"
         if unit == "depth":
             return f"{value:.1f} st"
         if unit == "Hz":

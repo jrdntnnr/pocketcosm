@@ -156,9 +156,9 @@ discontinuities; legacy ARP Down/Random preset routing remains active.
 
 ### TUNNEL
 
-- [ ] Add cycle period, cycle depth, scan direction, descent interval/mix,
+- [x] Add cycle period, cycle depth, scan direction, descent interval/mix,
   resonance, damping, and stereo orbit.
-- [ ] Make DRONE, DESCEND, RESONATE, and INFINITE distinct safe topologies.
+- [x] Make DRONE, DESCEND, RESONATE, and INFINITE distinct safe topologies.
 
 ### CONSTELLATION
 
@@ -205,6 +205,16 @@ the full upward swell, PULSE uses short high-energy particles, and BACKWASH
 reverses the authored harmonic interval as well as using its long reverse-feel
 feedback arc. Three-way interval renders and all four Behaviour renders are
 stereo, unclipped, and measurably distinct.
+
+TUNNEL's Hero page now separates a 2–30 second Cycle Period from the existing
+Cycle Depth, adds bipolar Scan Direction, a stored 0 to -24 semitone Descent
+Interval, and bounded Resonance. The period drives a deterministic triangular
+reservoir scan; direction is interpreted differently by DRONE, DESCEND,
+RESONATE, and INFINITE, while their pitch pairs and harmonic emphasis also
+differ. A moving band-pass resonance is inserted as a unity-conscious
+crossfade inside TUNNEL's feedback return and is bypassed for other heroes.
+Neutral, descending, and resonant construction renders plus all four Behaviour
+renders are stereo, unclipped, safe, and measurably distinct.
 
 ## Phase 3 — Micro Loop construction
 

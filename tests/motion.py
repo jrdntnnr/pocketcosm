@@ -28,6 +28,8 @@ def base_state():
         "ambient_diffusion_depth": 0.72, "ambient_damping": 0.35,
         "ambient_pitch_probability": 1.0, "ambient_harmonic_level": 1.0,
         "bloom_harmonic_interval": 12.0,
+        "tunnel_cycle_period": 12000.0, "tunnel_scan_direction": -1.0,
+        "tunnel_descent_interval": -12.0, "tunnel_resonance": 0.45,
         "arp_gate": 0.72, "arp_voice_mix": 0.82,
         "arp_length": 8.0, "arp_swing": 0.0,
     }
@@ -88,6 +90,16 @@ def main():
     interval_b = engine.tick(13.5, interval_base, 120, -30, load_ui().AMBIENT_XY_SPEC)
     if abs(interval_b["bloom_harmonic_interval"] - interval_a["bloom_harmonic_interval"]) < 0.1:
         raise SystemExit("Motion cannot reach BLOOM's harmonic interval")
+    engine.routes[0] = {
+        "source": 1, "target": motion.ROUTE_TARGETS.index("TUNNEL PERIOD"),
+        "depth": 1.0,
+    }
+    engine.reset_smoothing()
+    tunnel_base = dict(base_state(), tunnel_cycle_period=12000.0)
+    tunnel_a = engine.tick(14.0, tunnel_base, 120, -30, load_ui().AMBIENT_XY_SPEC)
+    tunnel_b = engine.tick(14.5, tunnel_base, 120, -30, load_ui().AMBIENT_XY_SPEC)
+    if abs(tunnel_b["tunnel_cycle_period"] - tunnel_a["tunnel_cycle_period"]) < 10:
+        raise SystemExit("Motion cannot reach TUNNEL's cycle construction")
 
     # Gesture capture is bounded, automatically loops, and interpolates rather
     # than stepping between sparse touch events.
@@ -129,6 +141,21 @@ def main():
         raise SystemExit("scene algorithm did not switch after midpoint")
     if engine.scene_effects() != right_effects:
         raise SystemExit("scene B did not switch namespaced effect parameters")
+
+    # A/B snapshots from before effect-depth additions acquire musical
+    # defaults instead of arbitrary parameter-range midpoints.
+    legacy = motion.MotionEngine()
+    legacy.scenes = {"A": {"grain": 220.0}, "B": {"grain": 440.0}}
+    migrated = legacy.scene_base(base_state())
+    for key, expected in (
+        ("bloom_harmonic_interval", 12.0),
+        ("tunnel_cycle_period", 12000.0),
+        ("tunnel_scan_direction", -1.0),
+        ("tunnel_descent_interval", -12.0),
+        ("tunnel_resonance", 0.45),
+    ):
+        if abs(migrated[key] - expected) > 1e-6:
+            raise SystemExit(f"legacy Motion scene migrated {key} incorrectly: {migrated[key]}")
     engine.expression_target = motion.EXPRESSION_TARGETS.index("MORPH")
     engine.set_expression(0.1)
     if round(engine.discrete_scene()["mode"]) != 0:

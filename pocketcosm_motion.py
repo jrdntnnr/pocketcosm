@@ -27,6 +27,8 @@ PARAM_KEYS = (
     "ambient_width", "ambient_diffusion_depth", "ambient_damping",
     "ambient_pitch_probability", "ambient_harmonic_level",
     "bloom_harmonic_interval",
+    "tunnel_cycle_period", "tunnel_scan_direction",
+    "tunnel_descent_interval", "tunnel_resonance",
     "arp_gate", "arp_voice_mix", "arp_length", "arp_swing",
 )
 
@@ -55,10 +57,30 @@ PARAM_SPECS = {
     "ambient_pitch_probability": (0.0, 1.0, "lin"),
     "ambient_harmonic_level": (0.0, 1.0, "lin"),
     "bloom_harmonic_interval": (-12.0, 12.0, "lin"),
+    "tunnel_cycle_period": (2000.0, 30000.0, "log"),
+    "tunnel_scan_direction": (-1.0, 1.0, "lin"),
+    "tunnel_descent_interval": (-24.0, 0.0, "lin"),
+    "tunnel_resonance": (0.0, 1.0, "lin"),
     "arp_gate": (0.05, 1.0, "lin"),
     "arp_voice_mix": (0.0, 1.0, "lin"),
     "arp_length": (1.0, 16.0, "lin"),
     "arp_swing": (0.0, 0.75, "lin"),
+}
+
+PARAM_DEFAULTS = {
+    "grain": 220.0, "delay": 480.0, "bpm": 100.0, "pitch": 0.0,
+    "pitchmix": 0.0, "texture": 0.55, "density": 0.5, "onset": 0.5,
+    "tone": 110.0, "feedback": 0.45, "space": 0.3, "mix": 0.82,
+    "ambient_time": 0.1875, "ambient_evolution": 0.5,
+    "ambient_regenerate": 0.45, "ambient_particle_life": 1.0,
+    "ambient_attack": 320.0, "ambient_release": 1800.0,
+    "ambient_width": 0.85, "ambient_diffusion_depth": 0.72,
+    "ambient_damping": 0.35, "ambient_pitch_probability": 1.0,
+    "ambient_harmonic_level": 1.0, "bloom_harmonic_interval": 12.0,
+    "tunnel_cycle_period": 12000.0, "tunnel_scan_direction": -1.0,
+    "tunnel_descent_interval": -12.0, "tunnel_resonance": 0.45,
+    "arp_gate": 0.72, "arp_voice_mix": 0.82,
+    "arp_length": 8.0, "arp_swing": 0.0,
 }
 
 ROUTE_SOURCES = ("OFF", "LFO 1", "LFO 2", "ENVELOPE", "RANDOM")
@@ -69,6 +91,7 @@ ROUTE_TARGETS = (
     "PARTICLE LIFE", "ATTACK", "RELEASE", "WIDTH", "DIFFUSION",
     "DAMPING", "PITCH CHANCE", "HARMONICS",
     "BLOOM INTERVAL",
+    "TUNNEL PERIOD", "TUNNEL DIRECTION", "TUNNEL DESCENT", "TUNNEL RESONANCE",
 )
 LFO_DIVISIONS = (
     ("4 BAR", 1.0 / 16.0),
@@ -106,6 +129,10 @@ def denormalized(key, amount):
     return low + amount * (high - low)
 
 
+def parameter_default(key):
+    return PARAM_DEFAULTS.get(key, denormalized(key, 0.5))
+
+
 def mirror_ambient(values, key, value):
     """Keep legacy WARP controls moving with semantic ambient modulation."""
     amount = clamp(value)
@@ -124,8 +151,8 @@ def interpolate_values(left, right, amount):
     amount = clamp(amount)
     result = {}
     for key in PARAM_KEYS:
-        a = normalized(key, left.get(key, denormalized(key, 0.5)))
-        b = normalized(key, right.get(key, denormalized(key, 0.5)))
+        a = normalized(key, left.get(key, parameter_default(key)))
+        b = normalized(key, right.get(key, parameter_default(key)))
         result[key] = denormalized(key, a + (b - a) * amount)
     return result
 
@@ -206,7 +233,7 @@ class MotionEngine:
     def capture_scene(self, name, state, effects=None):
         name = "B" if name == "B" else "A"
         scene = {
-            key: float(state.get(key, denormalized(key, 0.5)))
+            key: float(state.get(key, parameter_default(key)))
             for key in PARAM_KEYS
         }
         for key in ("mode", "variant", "effect_variation", "subdivision", "reverb_style"):
@@ -219,7 +246,7 @@ class MotionEngine:
         left, right = self.scenes["A"], self.scenes["B"]
         if left is None or right is None:
             return {
-                key: float(fallback.get(key, denormalized(key, 0.5)))
+                key: float(fallback.get(key, parameter_default(key)))
                 for key in PARAM_KEYS
             }
         amount = self.expression_value if (
@@ -376,6 +403,10 @@ class MotionEngine:
             "PITCH CHANCE": "ambient_pitch_probability",
             "HARMONICS": "ambient_harmonic_level",
             "BLOOM INTERVAL": "bloom_harmonic_interval",
+            "TUNNEL PERIOD": "tunnel_cycle_period",
+            "TUNNEL DIRECTION": "tunnel_scan_direction",
+            "TUNNEL DESCENT": "tunnel_descent_interval",
+            "TUNNEL RESONANCE": "tunnel_resonance",
         }[target]
         values[key] = denormalized(key, normalized(key, values[key]) + delta * 0.5)
         mirror_ambient(values, key, values[key])

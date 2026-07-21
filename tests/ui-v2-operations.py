@@ -150,6 +150,12 @@ def main():
         if (controller.advanced_group_index != 5
                 or controller.advanced_sound_specs()[2][0][0] != "bloom_harmonic_interval"):
             raise SystemExit("v2 advanced editor did not expose BLOOM's Hero page")
+        controller.select_effect(1, 1)
+        if {spec[0] for spec in controller.advanced_sound_specs()[2]} != {
+                "tunnel_cycle_period", "tunnel_scan_direction",
+                "tunnel_descent_interval", "tunnel_resonance",
+        }:
+            raise SystemExit("v2 advanced editor did not expose TUNNEL's Hero page")
         identity = controller.active_effect()
         if identity not in ((1, 0), (1, 1), (1, 2), (0, 0)):
             controller.select_effect(1, 0)

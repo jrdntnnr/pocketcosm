@@ -18,7 +18,7 @@ def main():
     if "r pc-ambient-profile;" not in patch or "sel 0 1 2 3;" not in patch:
         raise AssertionError("pitch injection is not selected by hero profile")
     for profile, (left, right, amount) in EXPECTED.items():
-        if profile == 0:
+        if profile in (0, 1):
             continue
         token = f"{left:g} {right:g} {amount:g};"
         if token not in patch:
@@ -43,6 +43,12 @@ def main():
             or r"if($f2==3\,-$f1\,$f1)" not in bloom
             or "pack f f 1;" not in bloom):
         raise AssertionError("BLOOM interval/BACKWASH pitch topology is not active")
+    tunnel = (ROOT / "pt-tunnel-harmonics.pd").read_text(encoding="utf-8")
+    if ("r pc-tunnel-descent-interval;" not in tunnel
+            or r"if($f2==2\,max(-24\,$f1*2)" not in tunnel
+            or "pack f f f;" not in tunnel
+            or "pt-tunnel-harmonics;" not in patch):
+        raise AssertionError("TUNNEL descent/Behaviour pitch topology is not active")
     print("Ambient profile pitch-injection test passed")
 
 
