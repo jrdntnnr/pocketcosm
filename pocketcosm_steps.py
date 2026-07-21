@@ -326,3 +326,110 @@ class SeqPatternState:
         }
         values["seq_seed"] = self._pattern["seed"]
         return values
+
+
+def default_mask_pattern():
+    """Default compact event mask used by Glitch and Pattern effects."""
+    return {
+        "version": STEP_PATTERN_VERSION,
+        "steps": [True] * MAX_PATTERN_STEPS,
+        "seed": 4093,
+        "undo_steps": [],
+    }
+
+
+def normalize_mask_pattern(pattern):
+    if not isinstance(pattern, dict):
+        return default_mask_pattern()
+    try:
+        version = int(pattern.get("version", 0))
+    except (TypeError, ValueError, OverflowError):
+        version = 0
+    if version != STEP_PATTERN_VERSION:
+        return default_mask_pattern()
+    raw_steps = pattern.get("steps", [])
+    if not isinstance(raw_steps, (list, tuple)):
+        raw_steps = []
+    steps = [
+        bool(raw_steps[index]) if index < len(raw_steps) else True
+        for index in range(MAX_PATTERN_STEPS)
+    ]
+    raw_undo = pattern.get("undo_steps", [])
+    undo_steps = (
+        [bool(raw_undo[index]) for index in range(MAX_PATTERN_STEPS)]
+        if isinstance(raw_undo, (list, tuple)) and len(raw_undo) >= MAX_PATTERN_STEPS
+        else []
+    )
+    return {
+        "version": STEP_PATTERN_VERSION,
+        "steps": steps,
+        "seed": _integer(pattern.get("seed", 4093), 4093, 0, 65535),
+        "undo_steps": undo_steps,
+    }
+
+
+class MaskPatternState:
+    """Compact 16-step mask with deterministic regenerate and one-level undo."""
+
+    def __init__(self, pattern=None):
+        self._pattern = normalize_mask_pattern(pattern)
+
+    def to_dict(self):
+        return deepcopy(normalize_mask_pattern(self._pattern))
+
+    @property
+    def steps(self):
+        return self._pattern["steps"]
+
+    @property
+    def can_undo(self):
+        return len(self._pattern["undo_steps"]) == MAX_PATTERN_STEPS
+
+    def set_step(self, index, enabled):
+        index = _integer(index, 0, 0, MAX_PATTERN_STEPS - 1)
+        self.steps[index] = bool(enabled)
+        return self.steps[index]
+
+    def transform(self, operation):
+        self._pattern["undo_steps"] = list(self.steps)
+        if operation == "all":
+            self._pattern["steps"] = [True] * MAX_PATTERN_STEPS
+        elif operation == "even":
+            self._pattern["steps"] = [index % 2 == 0 for index in range(MAX_PATTERN_STEPS)]
+        elif operation == "odd":
+            self._pattern["steps"] = [index % 2 == 1 for index in range(MAX_PATTERN_STEPS)]
+        elif operation == "invert":
+            self._pattern["steps"] = [not enabled for enabled in self.steps]
+        else:
+            raise ValueError(f"unknown mask transform: {operation}")
+
+    def randomize(self):
+        self._pattern["undo_steps"] = list(self.steps)
+        seed = (self._pattern["seed"] * 25173 + 13849) % 65536
+        value = seed
+        steps = []
+        for _index in range(MAX_PATTERN_STEPS):
+            value = (value * 1103515245 + 12345) & 0x7fffffff
+            steps.append((value % 100) < 50)
+        if not any(steps):
+            steps[seed % MAX_PATTERN_STEPS] = True
+        self._pattern["steps"] = steps
+        self._pattern["seed"] = seed
+        return list(steps)
+
+    def undo(self):
+        if not self.can_undo:
+            return False
+        current = list(self.steps)
+        self._pattern["steps"] = list(self._pattern["undo_steps"])
+        self._pattern["undo_steps"] = current
+        return True
+
+    def bridge_values(self, prefix):
+        prefix = str(prefix).strip().replace("-", "_")
+        values = {
+            f"{prefix}_mask_{index}": 1 if enabled else 0
+            for index, enabled in enumerate(self.steps)
+        }
+        values[f"{prefix}_seed"] = self._pattern["seed"]
+        return values

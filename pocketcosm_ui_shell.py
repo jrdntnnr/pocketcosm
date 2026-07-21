@@ -280,11 +280,12 @@ def arp_pattern_controls() -> tuple[TouchControl, ...]:
     controls.extend((
         TouchControl("arp_gate", (18, 304, 294, 52), "GATE", "slider"),
         TouchControl("arp_voice", (328, 304, 294, 52), "ARP VOICE", "slider"),
-        TouchControl("arp_swing", (18, 364, 114, 52), "SWING", "selection"),
-        TouchControl("arp_notes", (140, 364, 114, 52), "USER NOTES", "navigation"),
-        TouchControl("arp_onset_reset", (262, 364, 114, 52), "ONSET", "action"),
-        TouchControl("arp_reset", (384, 364, 114, 52), "SEQ RESET", "action"),
-        TouchControl("arp_seed", (506, 364, 116, 52), "NEW SEED", "action"),
+        TouchControl("arp_swing", (18, 364, 93, 52), "SWING", "selection"),
+        TouchControl("arp_notes", (119, 364, 93, 52), "NOTES", "navigation"),
+        TouchControl("arp_onset_reset", (220, 364, 93, 52), "ONSET", "action"),
+        TouchControl("arp_reset", (321, 364, 93, 52), "RESET", "action"),
+        TouchControl("arp_seed", (422, 364, 93, 52), "SEED", "action"),
+        TouchControl("arp_mask", (523, 364, 99, 52), "MASK", "navigation"),
     ))
     return tuple(controls)
 
@@ -351,9 +352,10 @@ def seq_pattern_controls() -> tuple[TouchControl, ...]:
     controls.extend((
         TouchControl("seq_step_length", (18, 304, 294, 52), "STEP SIZE", "slider"),
         TouchControl("seq_transpose", (328, 304, 294, 52), "TRANSPOSE", "slider"),
-        TouchControl("seq_reset", (18, 364, 188, 52), "RESET STEPS", "action"),
-        TouchControl("seq_transport_reset", (214, 364, 196, 52), "RESET PLAYHEAD", "action"),
-        TouchControl("seq_seed", (418, 364, 204, 52), "NEW SEED", "action"),
+        TouchControl("seq_reset", (18, 364, 143, 52), "RESET", "action"),
+        TouchControl("seq_transport_reset", (169, 364, 143, 52), "PLAYHEAD", "action"),
+        TouchControl("seq_seed", (320, 364, 143, 52), "NEW SEED", "action"),
+        TouchControl("seq_mask", (471, 364, 151, 52), "MASK", "navigation"),
     ))
     return tuple(controls)
 
@@ -382,6 +384,34 @@ def seq_step_controls() -> tuple[TouchControl, ...]:
         TouchControl("seq_step_probability", (18, 316, 294, 84), "PROBABILITY", "selection"),
         TouchControl("seq_step_ratchet", (328, 316, 294, 84), "RATCHET", "selection"),
     ))
+    return tuple(controls)
+
+
+def step_mask_controls() -> tuple[TouchControl, ...]:
+    """Compact mask editor shared by all clocked 16-step effects."""
+    controls = list(browser_header_controls())
+    top = (
+        ("mask_randomize", "REGENERATE"), ("mask_undo", "UNDO"),
+        ("mask_reset", "ALL ON"), ("mask_playhead", "RESET"),
+    )
+    for index, (key, label) in enumerate(top):
+        controls.append(TouchControl(
+            key, (18 + index * 151, 64, 143, 52), label, "action",
+        ))
+    for index in range(16):
+        column, row = index % 8, index // 8
+        controls.append(TouchControl(
+            f"mask_step_{index}", (18 + column * 76, 124 + row * 90, 70, 82),
+            str(index + 1), "selection", payload=index,
+        ))
+    bottom = (
+        ("mask_all", "ALL"), ("mask_even", "EVEN"),
+        ("mask_odd", "ODD"), ("mask_invert", "INVERT"),
+    )
+    for index, (key, label) in enumerate(bottom):
+        controls.append(TouchControl(
+            key, (18 + index * 151, 316, 143, 84), label, "action",
+        ))
     return tuple(controls)
 
 

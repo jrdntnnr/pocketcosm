@@ -65,7 +65,7 @@ def main():
         raise SystemExit("ARP pattern did not survive effect persistence")
     if restored.effect_dict((2, 2), 1)["effects"]["arp"]["patterns"]["1"] != document:
         raise SystemExit("variation-scoped ARP export lost its pattern")
-    if restored.pattern((2, 1), 1) is not None:
+    if restored.pattern((1, 0), 1) is not None:
         raise SystemExit("ARP pattern leaked into another effect")
 
     bridges = StepPatternState(document).bridge_values()

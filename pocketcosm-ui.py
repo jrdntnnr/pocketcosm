@@ -58,6 +58,7 @@ from pocketcosm_steps import (
     ARP_SCALE_OFFSETS,
     ARP_SCALE_NAMES,
     SEQ_DIRECTION_NAMES,
+    MaskPatternState,
     SeqPatternState,
     StepPatternState,
 )
@@ -87,6 +88,7 @@ from pocketcosm_ui_shell import (
     arp_step_controls,
     seq_pattern_controls,
     seq_step_controls,
+    step_mask_controls,
     audio_setup_controls,
     browser_header_controls,
     controls_at,
@@ -637,6 +639,12 @@ _EFFECT_PARAMETER_COLORS = {
     "micro_reverse_chance": PURPLE, "micro_pitch_set": GREEN,
     "micro_repeat_count": GOLD, "micro_repeat_decay": ORANGE,
     "micro_pan": BLUE, "micro_spread": TEAL,
+    "blocks_length": GOLD, "blocks_size_jitter": ORANGE,
+    "blocks_gate_attack": BLUE, "blocks_gate_release": PURPLE,
+    "blocks_stereo_offset": TEAL, "blocks_reverse_chance": PURPLE,
+    "blocks_pitch_chance": GREEN, "blocks_pitch_range": BLUE,
+    "blocks_swing": ORANGE, "blocks_repeat_count": GOLD,
+    "blocks_repeat_spacing": TEAL, "blocks_repeat_decay": ORANGE,
 }
 EDIT_SLIDERS_BY_EFFECT = {
     identity: tuple(
@@ -705,6 +713,11 @@ PARAM_KEYS = ("grain", "delay", "bpm", "pitch", "pitchmix", "texture",
               "micro_reverse_chance", "micro_pitch_set",
               "micro_repeat_count", "micro_repeat_decay",
               "micro_pan", "micro_spread",
+              "blocks_length", "blocks_size_jitter", "blocks_gate_attack",
+              "blocks_gate_release", "blocks_stereo_offset",
+              "blocks_reverse_chance", "blocks_pitch_chance",
+              "blocks_pitch_range", "blocks_swing", "blocks_repeat_count",
+              "blocks_repeat_spacing", "blocks_repeat_decay",
               "arp_gate", "arp_voice_mix", "arp_length", "arp_swing")
 
 
@@ -745,6 +758,12 @@ DEFAULTS = {
     "micro_reverse_chance": 0.0, "micro_pitch_set": 0.0,
     "micro_repeat_count": 2.0, "micro_repeat_decay": 0.45,
     "micro_pan": 0.0, "micro_spread": 1.0,
+    "blocks_length": 16.0, "blocks_size_jitter": 0.15,
+    "blocks_gate_attack": 5.0, "blocks_gate_release": 80.0,
+    "blocks_stereo_offset": 0.1, "blocks_reverse_chance": 0.0,
+    "blocks_pitch_chance": 0.25, "blocks_pitch_range": 12.0,
+    "blocks_swing": 0.0, "blocks_repeat_count": 3.0,
+    "blocks_repeat_spacing": 70.0, "blocks_repeat_decay": 0.4,
     "ambient_capture": 0.82, "ambient_time": 0.1875,
     "ambient_evolution": 0.5, "ambient_regenerate": 0.45,
     "ambient_seed": 1701.0,
@@ -854,6 +873,7 @@ class PocketcosmUI:
         self.arp_selected_step = 0
         self.arp_selected_note = 0
         self.seq_selected_step = 0
+        self.mask_undo = {}
         self.sub = [0, 0, 0, 0, 0, 0]  # remembered variant per engine
         self.subdiv = 1  # tempo subdivision index
         self.revstyle = 0  # reverb style index
@@ -1176,6 +1196,72 @@ class PocketcosmUI:
         current = self.state.get(parameter.bridge_key, parameter.default)
         index = min(range(len(choices)), key=lambda item: abs(choices[item] - current))
         self.set_effect_parameter(parameter.key, choices[(index + 1) % len(choices)])
+
+    def mask_pattern_state(self):
+        """Project the active clocked effect into the shared enable-mask model."""
+        identity = self.active_effect()
+        variation = self.active_variation(identity)
+        undo_key = (*identity, variation) if identity is not None else ()
+        if identity == (2, 2):
+            native = self.arp_pattern_state()
+            document = native.to_dict()
+            return MaskPatternState({
+                "version": 1,
+                "steps": [step["enabled"] for step in native.steps],
+                "seed": document["seed"],
+                "undo_steps": self.mask_undo.get(undo_key, []),
+            })
+        if identity == (0, 1):
+            native = self.seq_pattern_state()
+            document = native.to_dict()
+            return MaskPatternState({
+                "version": 1,
+                "steps": [step["enabled"] for step in native.steps],
+                "seed": document["seed"],
+                "undo_steps": self.mask_undo.get(undo_key, []),
+            })
+        if identity in ((2, 0), (2, 1), (3, 0)):
+            return MaskPatternState(self.effect_parameters.pattern(identity, variation))
+        return None
+
+    def store_mask_pattern(self, mask):
+        """Write a shared mask back through its effect's authoritative format."""
+        identity = self.active_effect()
+        if identity not in ((0, 1), (2, 0), (2, 1), (2, 2), (3, 0)):
+            return False
+        mask = mask if isinstance(mask, MaskPatternState) else MaskPatternState(mask)
+        variation = self.active_variation(identity)
+        document = mask.to_dict()
+        self.mask_undo[(*identity, variation)] = document["undo_steps"]
+        if identity == (2, 2):
+            native = self.arp_pattern_state()
+            for index, enabled in enumerate(document["steps"]):
+                native.set_step(index, enabled=enabled)
+            native.set_seed(document["seed"])
+            self.store_arp_pattern(native)
+        elif identity == (0, 1):
+            native = self.seq_pattern_state()
+            for index, enabled in enumerate(document["steps"]):
+                native.set_step(index, enabled=enabled)
+            native.set_seed(document["seed"])
+            self.store_seq_pattern(native)
+        else:
+            name = effect_name(identity)
+            self.effect_parameters.set_pattern(identity, variation, document)
+            for key, value in mask.bridge_values(name).items():
+                self.send(f"set {key} {float(value):.6g}")
+            if hasattr(self, "autosave"):
+                self.autosave.mark_dirty(time.monotonic())
+        return True
+
+    def send_mask_pattern(self, identity=None):
+        identity = self.active_effect() if identity is None else identity
+        if identity not in ((2, 0), (2, 1), (3, 0)):
+            return
+        variation = self.active_variation(identity)
+        mask = MaskPatternState(self.effect_parameters.pattern(identity, variation))
+        for key, value in mask.bridge_values(effect_name(identity)).items():
+            self.send(f"set {key} {float(value):.6g}")
 
     def save_midi_mappings(self):
         project_path = None
@@ -1725,6 +1811,8 @@ class PocketcosmUI:
                     self.send_arp_pattern()
                 elif identity == (0, 1):
                     self.send_seq_pattern()
+                elif identity in ((2, 0), (2, 1), (3, 0)):
+                    self.send_mask_pattern(identity)
             if self.state.get("loop_valid", 0.0) < 0.5:
                 self.action("clear")
             if self.state.get("layer2_valid", 0.0) < 0.5:
@@ -1841,6 +1929,8 @@ class PocketcosmUI:
                 self.send_arp_pattern()
             elif identity == (0, 1):
                 self.send_seq_pattern()
+            elif identity in ((2, 0), (2, 1), (3, 0)):
+                self.send_mask_pattern(identity)
         replacement = MotionEngine()
         replacement.load_dict(payload.get("motion", {}))
         self.motion = replacement
@@ -1898,6 +1988,8 @@ class PocketcosmUI:
                 self.send_arp_pattern()
             elif identity == (0, 1):
                 self.send_seq_pattern()
+            elif identity in ((2, 0), (2, 1), (3, 0)):
+                self.send_mask_pattern(identity)
         self.motion = replacement
         self.motion_sent = {}
         self.motion_discrete = None
@@ -1970,6 +2062,8 @@ class PocketcosmUI:
                             self.send_arp_pattern()
                         elif identity == (0, 1):
                             self.send_seq_pattern()
+                        elif identity in ((2, 0), (2, 1), (3, 0)):
+                            self.send_mask_pattern(identity)
             self.motion_discrete = signature
 
         mode = int(self.state["mode"]) % len(XY_SPECS)
@@ -2176,6 +2270,8 @@ class PocketcosmUI:
             self.send_arp_pattern()
         elif target == (0, 1) and hasattr(self, "send_seq_pattern"):
             self.send_seq_pattern()
+        elif target in ((2, 0), (2, 1), (3, 0)):
+            self.send_mask_pattern(target)
         self.sub[mode] = variant
         self.bank = bank
         self.bank_effect[bank] = effect
@@ -2215,6 +2311,8 @@ class PocketcosmUI:
             self.send_arp_pattern()
         elif identity == (0, 1) and hasattr(self, "send_seq_pattern"):
             self.send_seq_pattern()
+        elif identity in ((2, 0), (2, 1), (3, 0)):
+            self.send_mask_pattern(identity)
 
     def switch_engine(self, new):
         """Switch effect engine, remembering each engine's own sound."""
@@ -3187,12 +3285,14 @@ class PocketcosmUI:
         )
         is_arp = self.active_effect() == (2, 2)
         is_seq = self.active_effect() == (0, 1)
-        has_builder = is_arp or is_seq
+        is_mask = self.active_effect() in ((2, 0), (2, 1), (3, 0))
+        has_builder = is_arp or is_seq or is_mask
         controls = {
             control.key: control for control in advanced_sound_group_controls(
                 len(specs), include_builder=has_builder,
                 group_count=len(ADVANCED_GROUPS),
-                builder_label="BUILD ARP" if is_arp else "BUILD SEQ",
+                builder_label=("BUILD ARP" if is_arp else
+                               "BUILD SEQ" if is_seq else "EDIT MASK"),
             )
         }
         self.panel_control(controls["browser_back"], color=BLUE)
@@ -3280,6 +3380,8 @@ class PocketcosmUI:
         self.panel_control(controls["arp_reset"], color=BLUE)
         self.panel_control(controls["arp_seed"], color=ORANGE,
                            sublabel=str(pattern.to_dict()["seed"]))
+        self.panel_control(controls["arp_mask"], color=PURPLE,
+                           sublabel="QUICK ENABLES")
 
     def arp_step_page_v2(self):
         self.header_v2("ARP BUILDER · STEP")
@@ -3353,6 +3455,8 @@ class PocketcosmUI:
                            sublabel="STEP ONE")
         self.panel_control(controls["seq_seed"], color=PURPLE,
                            sublabel=str(pattern.to_dict()["seed"]))
+        self.panel_control(controls["seq_mask"], color=PURPLE,
+                           sublabel="QUICK ENABLES")
 
     def seq_step_page_v2(self):
         self.header_v2("MICRO LOOP · EDIT SEQ STEP")
@@ -3386,6 +3490,38 @@ class PocketcosmUI:
         self.panel_control(controls["seq_step_ratchet"], color=GOLD,
                            label=f"×{step['ratchet']}",
                            sublabel="RATCHET · TAP TO CYCLE")
+
+    def step_mask_page_v2(self):
+        labels = self.sound_labels()
+        self.header_v2(f"STEP MASK · {labels[1]}")
+        controls = {control.key: control for control in step_mask_controls()}
+        self.panel_control(controls["browser_back"], color=BLUE)
+        self.panel_control(controls["browser_done"], active=True, color=TEAL)
+        mask = self.mask_pattern_state()
+        if mask is None:
+            return
+        document = mask.to_dict()
+        self.panel_control(controls["mask_randomize"], color=ORANGE,
+                           sublabel=f"SEED {document['seed']}")
+        self.panel_control(controls["mask_undo"], active=mask.can_undo,
+                           color=BLUE, sublabel="LAST REGENERATE")
+        self.panel_control(controls["mask_reset"], color=GREEN,
+                           sublabel="ENABLE 16")
+        self.panel_control(controls["mask_playhead"], color=PURPLE,
+                           sublabel="STEP ONE")
+        playhead = round(self.state.get("pattern_step", 0)) % 16
+        for index, enabled in enumerate(mask.steps):
+            self.panel_control(
+                controls[f"mask_step_{index}"], active=enabled,
+                color=ORANGE if index == playhead else (TEAL if enabled else MUTED),
+                label=str(index + 1),
+                sublabel="ON" if enabled else "OFF",
+            )
+        for key, label, color in (
+            ("mask_all", "ALL ON", GREEN), ("mask_even", "EVEN", GOLD),
+            ("mask_odd", "ODD", BLUE), ("mask_invert", "INVERT", PURPLE),
+        ):
+            self.panel_control(controls[key], color=color, label=label)
 
     def arp_notes_page_v2(self):
         self.header_v2("ARP BUILDER · USER NOTES")
@@ -4272,6 +4408,8 @@ class PocketcosmUI:
             self.seq_pattern_page_v2()
         elif route == "seq_step":
             self.seq_step_page_v2()
+        elif route == "step_mask":
+            self.step_mask_page_v2()
         elif route == "loop_tools":
             self.loop_tools_page_v2()
         elif route in ("source_detail", "fx_detail", "layer_a_detail",
@@ -4724,12 +4862,14 @@ class PocketcosmUI:
             pages, _group_index, specs = self.advanced_sound_specs()
             is_arp = self.active_effect() == (2, 2)
             is_seq = self.active_effect() == (0, 1)
-            has_builder = is_arp or is_seq
+            is_mask = self.active_effect() in ((2, 0), (2, 1), (3, 0))
+            has_builder = is_arp or is_seq or is_mask
             controls = {
                 control.key: control for control in advanced_sound_group_controls(
                     len(specs), include_builder=has_builder,
                     group_count=len(ADVANCED_GROUPS),
-                    builder_label="BUILD ARP" if is_arp else "BUILD SEQ",
+                    builder_label=("BUILD ARP" if is_arp else
+                                   "BUILD SEQ" if is_seq else "EDIT MASK"),
                 )
             }
             control = controls_at(controls.values(), pos)
@@ -4757,6 +4897,9 @@ class PocketcosmUI:
                 elif is_seq:
                     self.send_seq_pattern()
                     self.router.push("seq_pattern")
+                elif is_mask:
+                    self.send_mask_pattern()
+                    self.router.push("step_mask")
             elif control.key == "advanced_demo":
                 self.toggle("demo")
             elif control.key == "advanced_sync":
@@ -4812,6 +4955,8 @@ class PocketcosmUI:
                 self.set_effect_parameter("arp.swing", choices[(current + 1) % len(choices)])
             elif control.key == "arp_notes":
                 self.router.push("arp_notes")
+            elif control.key == "arp_mask":
+                self.router.push("step_mask")
             elif control.key == "arp_onset_reset":
                 pattern = self.arp_pattern_state()
                 pattern.toggle_onset_reset()
@@ -4948,6 +5093,8 @@ class PocketcosmUI:
                 pattern.set_seed((seed * 25173 + 13849) % 65536)
                 self.store_seq_pattern(pattern, ("seq_seed",))
                 self.action("seq_reset")
+            elif control.key == "seq_mask":
+                self.router.push("step_mask")
             return True
 
         if route == "seq_step":
@@ -4992,6 +5139,57 @@ class PocketcosmUI:
             else:
                 return True
             self.store_seq_pattern(pattern, (f"seq_step_{index}",))
+            return True
+
+        if route == "step_mask":
+            controls = {control.key: control for control in step_mask_controls()}
+            control = controls_at(controls.values(), pos)
+            if control is None:
+                return False
+            if control.key == "browser_back":
+                self.router.back()
+                return True
+            if control.key == "browser_done":
+                self.router.return_to_root()
+                self.set_root_route(self.router.root)
+                return True
+            mask = self.mask_pattern_state()
+            if mask is None:
+                return True
+            if control.key.startswith("mask_step_"):
+                index = int(control.payload)
+                mask.set_step(index, not mask.steps[index])
+            elif control.key == "mask_randomize":
+                mask.randomize()
+            elif control.key == "mask_undo":
+                mask.undo()
+            elif control.key in ("mask_reset", "mask_all"):
+                mask.transform("all")
+            elif control.key == "mask_even":
+                mask.transform("even")
+            elif control.key == "mask_odd":
+                mask.transform("odd")
+            elif control.key == "mask_invert":
+                mask.transform("invert")
+            elif control.key == "mask_playhead":
+                action = {
+                    (0, 1): "seq_reset", (2, 0): "blocks_reset",
+                    (2, 1): "interrupt_reset", (2, 2): "arp_reset",
+                    (3, 0): "pattern_reset",
+                }.get(self.active_effect())
+                if action:
+                    self.action(action)
+                return True
+            else:
+                return True
+            self.store_mask_pattern(mask)
+            action = {
+                (0, 1): "seq_reset", (2, 0): "blocks_reset",
+                (2, 1): "interrupt_reset", (2, 2): "arp_reset",
+                (3, 0): "pattern_reset",
+            }.get(self.active_effect())
+            if action:
+                self.action(action)
             return True
 
         if route == "menu":

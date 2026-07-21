@@ -11,7 +11,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 import math
 
-from pocketcosm_steps import normalize_arp_pattern, normalize_seq_pattern
+from pocketcosm_steps import (
+    normalize_arp_pattern,
+    normalize_mask_pattern,
+    normalize_seq_pattern,
+)
 
 
 EFFECT_PARAMETER_VERSION = 1
@@ -65,6 +69,7 @@ class EffectParameter:
                 "seq_length", "seq_direction", "seq_rotation",
                 "glide_direction", "glide_quantize",
                 "micro_repeat_count", "micro_pitch_set",
+                "blocks_length", "blocks_repeat_count",
                 "ambient_capture_policy", "ambient_voice_count",
                 "ambient_pitch_set", "ambient_pitch_range"):
             value = round(value)
@@ -102,6 +107,12 @@ _BRIDGE_DEFAULTS = {
     "micro_reverse_chance": 0, "micro_pitch_set": 0,
     "micro_repeat_count": 2, "micro_repeat_decay": 0.45,
     "micro_pan": 0, "micro_spread": 1,
+    "blocks_length": 16, "blocks_size_jitter": 0.15,
+    "blocks_gate_attack": 5, "blocks_gate_release": 80,
+    "blocks_stereo_offset": 0.1, "blocks_reverse_chance": 0,
+    "blocks_pitch_chance": 0.25, "blocks_pitch_range": 12,
+    "blocks_swing": 0, "blocks_repeat_count": 3,
+    "blocks_repeat_spacing": 70, "blocks_repeat_decay": 0.4,
 }
 
 _EFFECT_BRIDGE_DEFAULTS = {
@@ -274,10 +285,21 @@ _DEFINITIONS = {
     ),
     "blocks": (
         ("block_size", "grain", "BLOCK SIZE", 30, 350, "ms", "log", "CORE", "pt-glitch.pd"),
+        ("repeat_count", "blocks_repeat_count", "REPEAT COUNT", 1, 8, "repeats", "lin", "CORE", "pt-glitch-repeat-control.pd"),
+        ("repeat_spacing", "blocks_repeat_spacing", "REPEAT SPACING", 5, 500, "ms", "log", "CORE", "pt-glitch-repeat-control.pd"),
+        ("feedback_decay", "blocks_repeat_decay", "FEEDBACK DECAY", 0, 0.95, "%", "lin", "CORE", "pt-glitch-repeat-control.pd"),
         ("tempo", "bpm", "TEMPO", 40, 200, "bpm", "lin", "RHYTHM", "pt-pattern-clock.pd"),
+        ("pattern_length", "blocks_length", "PATTERN LENGTH", 1, 16, "steps", "lin", "RHYTHM", "pt-blocks-control.pd"),
+        ("swing", "blocks_swing", "SWING", 0, 0.75, "%", "lin", "RHYTHM", "pt-blocks-control.pd"),
         ("activity", "density", "ACTIVITY", 0, 1, "%", "lin", "RHYTHM", "pt-glitch.pd"),
-        ("trigger_sensitivity", "onset", "TRIGGER SENS", 0, 1, "%", "lin", "RHYTHM", "pt-glitch.pd"),
-        ("repeats", "feedback", "REPEATS", 0, 0.97, "%", "lin", "CORE", "pt-glitch.pd"),
+        ("trigger_sensitivity", "onset", "TRIGGER SENS", 0, 1, "%", "lin", "HERO", "pt-glitch.pd"),
+        ("size_jitter", "blocks_size_jitter", "SIZE JITTER", 0, 1, "%", "lin", "CHARACTER", "pt-blocks-control.pd"),
+        ("reverse_chance", "blocks_reverse_chance", "REVERSE CHANCE", 0, 1, "%", "lin", "CHARACTER", "pt-blocks-voice.pd"),
+        ("pitch_chance", "blocks_pitch_chance", "PITCH CHANCE", 0, 1, "%", "lin", "CHARACTER", "pt-blocks-voice.pd"),
+        ("pitch_range", "blocks_pitch_range", "PITCH RANGE", 0, 24, "st", "lin", "PITCH", "pt-blocks-voice.pd"),
+        ("gate_attack", "blocks_gate_attack", "GATE ATTACK", 1, 100, "ms", "log", "HERO", "pt-blocks-voice.pd"),
+        ("gate_release", "blocks_gate_release", "GATE RELEASE", 5, 500, "ms", "log", "HERO", "pt-blocks-voice.pd"),
+        ("stereo_offset", "blocks_stereo_offset", "STEREO OFFSET", 0, 1, "%", "lin", "HERO", "pt-blocks-control.pd"),
         ("shape", "texture", "BLOCK SHAPE", 0, 1, "%", "lin", "CHARACTER", "pt-event-engine.pd"),
         ("tone", "tone", "SHARED TONE", 50, 120, "midi", "lin", "SHARED", "pt-output.pd"),
         ("space", "space", "SHARED SPACE", 0, 1, "%", "lin", "SHARED", "pt-output.pd"),
@@ -455,6 +477,9 @@ def normalize_effect_document(document):
         normalizer = {
             "arp": normalize_arp_pattern,
             "seq": normalize_seq_pattern,
+            "blocks": normalize_mask_pattern,
+            "interrupt": normalize_mask_pattern,
+            "pattern": normalize_mask_pattern,
         }.get(name)
         if normalizer is not None and isinstance(patterns, dict):
             for variation, pattern in patterns.items():
@@ -582,6 +607,9 @@ class EffectParameterState:
         normalizer = {
             "arp": normalize_arp_pattern,
             "seq": normalize_seq_pattern,
+            "blocks": normalize_mask_pattern,
+            "interrupt": normalize_mask_pattern,
+            "pattern": normalize_mask_pattern,
         }.get(name)
         if normalizer is None:
             return None
@@ -595,6 +623,9 @@ class EffectParameterState:
         normalizer = {
             "arp": normalize_arp_pattern,
             "seq": normalize_seq_pattern,
+            "blocks": normalize_mask_pattern,
+            "interrupt": normalize_mask_pattern,
+            "pattern": normalize_mask_pattern,
         }.get(name)
         if normalizer is None:
             return False

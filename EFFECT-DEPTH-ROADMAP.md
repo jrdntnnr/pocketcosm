@@ -269,9 +269,9 @@ remain instant starting points.
 
 ### BLOCKS
 
-- [ ] Add pattern length/mask, block-size jitter, gate attack/release, stereo
+- [x] Add pattern length/mask, block-size jitter, gate attack/release, stereo
   offset, reverse chance, pitch chance/range, swing, and reset.
-- [ ] Separate repeat count, repeat spacing, and feedback decay.
+- [x] Separate repeat count, repeat spacing, and feedback decay.
 
 ### INTERRUPT
 
@@ -281,9 +281,9 @@ remain instant starting points.
 
 ### Shared Glitch
 
-- [ ] Provide a compact 16-step mask editor reusable by BLOCKS, INTERRUPT,
+- [x] Provide a compact 16-step mask editor reusable by BLOCKS, INTERRUPT,
   ARP, SEQ, and PATTERN.
-- [ ] Add deterministic random seed and a one-tap regenerate/randomize action
+- [x] Add deterministic random seed and a one-tap regenerate/randomize action
   with undo.
 
 Acceptance gate: BLOCKS and INTERRUPT can move from subtle rhythmic editing to

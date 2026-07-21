@@ -28,6 +28,7 @@ from pocketcosm_ui_shell import (
     arp_step_controls,
     seq_pattern_controls,
     seq_step_controls,
+    step_mask_controls,
     audio_setup_controls,
     exit_controls,
     loop_controls,
@@ -256,6 +257,29 @@ def main():
         seq_payload = controller.effect_snapshot()["effects"]["seq"]
         if "patterns" not in seq_payload:
             raise SystemExit("SEQ touch edits were not included in persistence snapshot")
+
+        controller.select_effect(2, 0)
+        route(controller, "play", "sound_home", "advanced_sound")
+        mask_advanced = advanced_sound_group_controls(
+            len(controller.advanced_sound_specs()[2]), include_builder=True,
+            group_count=len(ui.ADVANCED_GROUPS), builder_label="EDIT MASK",
+        )
+        controller.pointer_down(center(by_key(mask_advanced, "advanced_builder")))
+        if controller.router.current != "step_mask":
+            raise SystemExit("BLOCKS did not open the shared mask editor")
+        mask_controls = step_mask_controls()
+        original_mask = list(controller.mask_pattern_state().steps)
+        controller.pointer_down(center(by_key(mask_controls, "mask_randomize")))
+        if controller.mask_pattern_state().steps == original_mask:
+            raise SystemExit("shared mask regenerate did not alter BLOCKS")
+        controller.pointer_down(center(by_key(mask_controls, "mask_undo")))
+        if controller.mask_pattern_state().steps != original_mask:
+            raise SystemExit("shared mask undo did not restore BLOCKS")
+        controller.pointer_down(center(by_key(mask_controls, "mask_step_0")))
+        if controller.mask_pattern_state().steps[0] == original_mask[0]:
+            raise SystemExit("one-tap shared mask editing failed")
+        if "patterns" not in controller.effect_snapshot()["effects"]["blocks"]:
+            raise SystemExit("BLOCKS mask was not included in persistence snapshot")
 
         # Layer transport, modifiers, and contextual tools.
         route(controller, "loop")
