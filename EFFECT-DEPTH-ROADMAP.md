@@ -299,15 +299,25 @@ full source replacement without clicks, runaway feedback, or forced dry sound.
 
 ### WARP
 
-- [ ] Expose pitch interval/depth, delay minimum/maximum, modulation
+- [x] Expose pitch interval/depth, delay minimum/maximum, modulation
   rate/depth/waveform, filter resonance, stereo phase/width, damping, drive,
   and wow/flutter.
-- [ ] Keep feedback gain independent from modulation intensity and output
+- [x] Keep feedback gain independent from modulation intensity and output
   makeup; preserve the existing safe WARP regeneration bounds.
 
 Acceptance gate: PATTERN supports user-authored rhythmic stereo taps and WARP
 can move between stable resonant delay, tape-like drift, and pronounced pitch
 warping without a preset change.
+
+Implementation note, 2026-07-21: PATTERN now owns four editable stereo taps,
+a reusable 16-step mask, direction/rotation/swing scheduling, diffusion,
+width, damping, and phase-preserving topology edits. WARP now owns a stereo
+two-head variable-delay pitch engine with four selectable modulation shapes,
+independent pitch and delay modulation depth, resonant damping, width,
+drive, wow/flutter, and post-feedback makeup. Schema v2 safely migrates v1
+WARP state while retaining its hidden legacy base. Dedicated renders prove
+four distinct WARP topologies, true +12-semitone operation, click/clipping/DC
+safety, and bounded 0.94-regeneration stability.
 
 ## Phase 6 — Legacy effect preservation
 

@@ -1,9 +1,9 @@
 """Versioned, namespaced effect parameters for Pocketcosm.
 
-The first schema version deliberately maps the existing audible controls onto
-their legacy Pd message names.  Storage is namespaced by canonical effect and
-behaviour, so future controls can gain dedicated Pd receivers without changing
-the old 30-value preset format or overloading another legacy parameter.
+Storage is namespaced by canonical effect and behaviour, so dedicated controls
+can evolve without changing the old 30-value preset format or overloading a
+legacy parameter.  Schema v2 migrates v1 WARP edits into its authored engine
+while retaining the complete legacy control base.
 """
 
 from __future__ import annotations
@@ -18,7 +18,8 @@ from pocketcosm_steps import (
 )
 
 
-EFFECT_PARAMETER_VERSION = 1
+EFFECT_PARAMETER_VERSION = 2
+EFFECT_PARAMETER_LEGACY_VERSIONS = (1,)
 
 EFFECT_IDENTITIES = {
     (0, 0): "mosaic",
@@ -73,6 +74,7 @@ class EffectParameter:
                 "interrupt_burst_count", "interrupt_retrigger_policy",
                 "pattern_tap_count", "pattern_length",
                 "pattern_rotation", "pattern_direction",
+                "warp_mod_waveform",
                 "ambient_capture_policy", "ambient_voice_count",
                 "ambient_pitch_set", "ambient_pitch_range"):
             value = round(value)
@@ -132,6 +134,13 @@ _BRIDGE_DEFAULTS = {
     "pattern_direction": 0, "pattern_swing": 0,
     "pattern_diffusion": 0.2, "pattern_width": 0.85,
     "pattern_damping": 0.35,
+    "warp_pitch_interval": 0, "warp_pitch_depth": 0,
+    "warp_delay_min": 80, "warp_delay_max": 620,
+    "warp_mod_rate": 0.22, "warp_mod_depth": 0.18,
+    "warp_mod_waveform": 0, "warp_resonance": 0.28,
+    "warp_stereo_phase": 0.25, "warp_width": 0.85,
+    "warp_damping": 0.32, "warp_drive": 0.18,
+    "warp_wow": 0.2, "warp_flutter": 0.08, "warp_makeup": 0.9,
 }
 
 _EFFECT_BRIDGE_DEFAULTS = {
@@ -383,12 +392,23 @@ _DEFINITIONS = {
         ("mix", "mix", "WET MIX", 0, 1, "%", "lin", "SHARED", "pt-output.pd"),
     ),
     "warp": (
-        ("rate", "bpm", "WARP RATE", 40, 200, "bpm", "lin", "RHYTHM", "pt-multidelay.pd"),
-        ("regeneration", "feedback", "REGEN", 0, 0.97, "%", "lin", "CORE", "pt-multidelay.pd"),
-        ("filter", "tone", "FILTER", 50, 120, "midi", "lin", "CHARACTER", "pt-multidelay.pd"),
-        ("phrase_size", "grain", "PHRASE SIZE", 40, 1000, "ms", "log", "CORE", "pt-event-engine.pd"),
-        ("event_age", "delay", "EVENT AGE", 20, 1800, "ms", "log", "CORE", "pt-event-engine.pd"),
-        ("bend_shape", "texture", "BEND SHAPE", 0, 1, "%", "lin", "CHARACTER", "pt-event-engine.pd"),
+        ("regeneration", "feedback", "REGEN", 0, 0.97, "%", "lin", "CORE", "pt-warp-engine.pd"),
+        ("pitch_interval", "warp_pitch_interval", "PITCH INTERVAL", -24, 24, "st", "lin", "CORE", "pt-warp-voice.pd"),
+        ("pitch_depth", "warp_pitch_depth", "PITCH DEPTH", 0, 1, "%", "lin", "CORE", "pt-warp-voice.pd"),
+        ("drive", "warp_drive", "DRIVE", 0, 1, "%", "lin", "CORE", "pt-warp-engine.pd"),
+        ("mod_rate", "warp_mod_rate", "MOD RATE", 0.03, 8, "Hz", "log", "RHYTHM", "pt-warp-voice.pd"),
+        ("mod_depth", "warp_mod_depth", "MOD DEPTH", 0, 1, "%", "lin", "RHYTHM", "pt-warp-voice.pd"),
+        ("mod_waveform", "warp_mod_waveform", "MOD SHAPE", 0, 3, "shape", "lin", "RHYTHM", "pt-warp-voice.pd"),
+        ("wow", "warp_wow", "WOW", 0, 1, "%", "lin", "RHYTHM", "pt-warp-voice.pd"),
+        ("delay_min", "warp_delay_min", "DELAY MIN", 8, 1200, "ms", "log", "CHARACTER", "pt-warp-voice.pd"),
+        ("delay_max", "warp_delay_max", "DELAY MAX", 20, 2400, "ms", "log", "CHARACTER", "pt-warp-voice.pd"),
+        ("resonance", "warp_resonance", "RESONANCE", 0, 1, "%", "lin", "CHARACTER", "pt-warp-engine.pd"),
+        ("damping", "warp_damping", "DAMPING", 0, 1, "%", "lin", "CHARACTER", "pt-warp-engine.pd"),
+        ("stereo_phase", "warp_stereo_phase", "STEREO PHASE", 0, 1, "cycle", "lin", "HERO", "pt-warp-voice.pd"),
+        ("stereo_width", "warp_width", "STEREO WIDTH", 0, 1, "%", "lin", "HERO", "pt-warp-engine.pd"),
+        ("flutter", "warp_flutter", "FLUTTER", 0, 1, "%", "lin", "HERO", "pt-warp-voice.pd"),
+        ("makeup", "warp_makeup", "OUTPUT MAKEUP", 0.25, 2, "x", "log", "HERO", "pt-warp-engine.pd"),
+        ("filter", "tone", "FILTER", 50, 120, "midi", "lin", "SHARED", "pt-warp-engine.pd"),
         ("space", "space", "SHARED SPACE", 0, 1, "%", "lin", "SHARED", "pt-output.pd"),
         ("mix", "mix", "WET MIX", 0, 1, "%", "lin", "SHARED", "pt-output.pd"),
     ),
@@ -478,13 +498,50 @@ def empty_effect_document():
     return {"version": EFFECT_PARAMETER_VERSION, "effects": {}}
 
 
+def _migrate_v1_values(name, values):
+    """Translate schema-v1 WARP names while retaining its complete old base."""
+    if name != "warp" or not isinstance(values, dict):
+        return values
+    migrated = dict(values)
+    aliases = {
+        "warp.rate": "warp.compat_bpm",
+        "warp.phrase_size": "warp.compat_grain",
+        "warp.event_age": "warp.compat_delay",
+        "warp.bend_shape": "warp.compat_texture",
+    }
+    for old, new in aliases.items():
+        if old in values:
+            migrated.setdefault(new, values[old])
+    try:
+        bpm = max(40.0, min(200.0, float(values["warp.rate"])))
+        migrated.setdefault("warp.mod_rate", bpm / 480.0)
+    except (KeyError, TypeError, ValueError, OverflowError):
+        pass
+    try:
+        age = max(20.0, min(1800.0, float(values["warp.event_age"])))
+        migrated.setdefault("warp.delay_min", max(8.0, age * 0.5))
+        migrated.setdefault("warp.delay_max", min(2400.0, age * 1.5))
+    except (KeyError, TypeError, ValueError, OverflowError):
+        pass
+    try:
+        bend = max(0.0, min(1.0, float(values["warp.bend_shape"])))
+        migrated.setdefault("warp.mod_depth", bend)
+        migrated.setdefault("warp.pitch_depth", bend * 0.6)
+        migrated.setdefault("warp.wow", bend * 0.5)
+    except (KeyError, TypeError, ValueError, OverflowError):
+        pass
+    return migrated
+
+
 def normalize_effect_document(document):
     """Return only known, finite, range-safe namespaced parameters."""
     result = empty_effect_document()
     if not isinstance(document, dict):
         return result
     try:
-        if int(document.get("version", 0)) != EFFECT_PARAMETER_VERSION:
+        source_version = int(document.get("version", 0))
+        if source_version not in (
+                EFFECT_PARAMETER_VERSION, *EFFECT_PARAMETER_LEGACY_VERSIONS):
             return result
     except (TypeError, ValueError):
         return result
@@ -507,9 +564,11 @@ def normalize_effect_document(document):
                 continue
             if not isinstance(values, dict):
                 continue
+            source_values = _migrate_v1_values(name, values) \
+                if source_version == 1 else values
             clean = {
                 key: allowed[key].clamp(value)
-                for key, value in values.items()
+                for key, value in source_values.items()
                 if key in allowed
             }
             if clean:

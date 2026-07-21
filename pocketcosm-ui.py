@@ -278,10 +278,10 @@ MULTIDELAY_VARIATION_MACROS = (
         {"bpm": 126, "subdivision": 0.25, "feedback": 0.68, "space": 0.48, "mix": 0.95, "tone": 94, "pattern_left_division": 0.25, "pattern_right_division": 1, "pattern_tap_count": 4, "pattern_tap_1_level": 0.88, "pattern_tap_1_pan": -1, "pattern_tap_2_level": 0.72, "pattern_tap_2_pan": 1, "pattern_tap_3_level": 0.68, "pattern_tap_3_pan": -0.65, "pattern_tap_4_level": 0.58, "pattern_tap_4_pan": 0.65, "pattern_length": 7, "pattern_rotation": 3, "pattern_direction": 3, "pattern_swing": 0.33, "pattern_diffusion": 0.66, "pattern_width": 1, "pattern_damping": 0.58},
     ),
     (
-        {"bpm": 146, "subdivision": 0.25, "feedback": 0.84, "space": 0.72, "mix": 0.96, "tone": 86},
-        {"bpm": 118, "subdivision": 0.333333, "feedback": 0.72, "space": 0.58, "mix": 0.94, "tone": 92},
-        {"bpm": 96, "subdivision": 0.5, "feedback": 0.78, "space": 0.68, "mix": 0.96, "tone": 82},
-        {"bpm": 72, "subdivision": 0.75, "feedback": 0.88, "space": 0.82, "mix": 0.98, "tone": 76},
+        {"feedback": 0.56, "space": 0.32, "mix": 0.9, "tone": 108, "warp_pitch_interval": 0, "warp_pitch_depth": 0, "warp_delay_min": 180, "warp_delay_max": 420, "warp_mod_rate": 0.12, "warp_mod_depth": 0.06, "warp_mod_waveform": 0, "warp_resonance": 0.55, "warp_stereo_phase": 0.08, "warp_width": 0.65, "warp_damping": 0.25, "warp_drive": 0.12, "warp_wow": 0.05, "warp_flutter": 0.02, "warp_makeup": 1},
+        {"feedback": 0.62, "space": 0.48, "mix": 0.94, "tone": 101, "warp_pitch_interval": 7, "warp_pitch_depth": 0.72, "warp_delay_min": 65, "warp_delay_max": 480, "warp_mod_rate": 0.18, "warp_mod_depth": 0.38, "warp_mod_waveform": 1, "warp_resonance": 0.35, "warp_stereo_phase": 0.25, "warp_width": 0.85, "warp_damping": 0.35, "warp_drive": 0.2, "warp_wow": 0.28, "warp_flutter": 0.1, "warp_makeup": 1},
+        {"feedback": 0.68, "space": 0.62, "mix": 0.96, "tone": 94, "warp_pitch_interval": 12, "warp_pitch_depth": 0.5, "warp_delay_min": 140, "warp_delay_max": 900, "warp_mod_rate": 0.11, "warp_mod_depth": 0.72, "warp_mod_waveform": 0, "warp_resonance": 0.65, "warp_stereo_phase": 0.5, "warp_width": 1, "warp_damping": 0.48, "warp_drive": 0.28, "warp_wow": 0.35, "warp_flutter": 0.16, "warp_makeup": 1.05},
+        {"feedback": 0.72, "space": 0.78, "mix": 0.98, "tone": 84, "warp_pitch_interval": -12, "warp_pitch_depth": 0.9, "warp_delay_min": 35, "warp_delay_max": 1200, "warp_mod_rate": 0.07, "warp_mod_depth": 0.9, "warp_mod_waveform": 3, "warp_resonance": 0.42, "warp_stereo_phase": 0.33, "warp_width": 1, "warp_damping": 0.62, "warp_drive": 0.62, "warp_wow": 0.85, "warp_flutter": 0.55, "warp_makeup": 0.95},
     ),
 )
 
@@ -661,6 +661,13 @@ _EFFECT_PARAMETER_COLORS = {
     "pattern_direction": PURPLE, "pattern_swing": ORANGE,
     "pattern_diffusion": TEAL, "pattern_width": BLUE,
     "pattern_damping": ORANGE,
+    "warp_pitch_interval": GREEN, "warp_pitch_depth": PURPLE,
+    "warp_delay_min": BLUE, "warp_delay_max": TEAL,
+    "warp_mod_rate": GOLD, "warp_mod_depth": PURPLE,
+    "warp_mod_waveform": ORANGE, "warp_resonance": RED,
+    "warp_stereo_phase": BLUE, "warp_width": TEAL,
+    "warp_damping": ORANGE, "warp_drive": RED,
+    "warp_wow": GOLD, "warp_flutter": PURPLE, "warp_makeup": GREEN,
 }
 EDIT_SLIDERS_BY_EFFECT = {
     identity: tuple(
@@ -747,6 +754,11 @@ PARAM_KEYS = ("grain", "delay", "bpm", "pitch", "pitchmix", "texture",
               "pattern_length", "pattern_rotation", "pattern_direction",
               "pattern_swing", "pattern_diffusion", "pattern_width",
               "pattern_damping",
+              "warp_pitch_interval", "warp_pitch_depth",
+              "warp_delay_min", "warp_delay_max", "warp_mod_rate",
+              "warp_mod_depth", "warp_mod_waveform", "warp_resonance",
+              "warp_stereo_phase", "warp_width", "warp_damping",
+              "warp_drive", "warp_wow", "warp_flutter", "warp_makeup",
               "arp_gate", "arp_voice_mix", "arp_length", "arp_swing")
 
 
@@ -809,6 +821,13 @@ DEFAULTS = {
     "pattern_direction": 0.0, "pattern_swing": 0.0,
     "pattern_diffusion": 0.2, "pattern_width": 0.85,
     "pattern_damping": 0.35,
+    "warp_pitch_interval": 0.0, "warp_pitch_depth": 0.0,
+    "warp_delay_min": 80.0, "warp_delay_max": 620.0,
+    "warp_mod_rate": 0.22, "warp_mod_depth": 0.18,
+    "warp_mod_waveform": 0.0, "warp_resonance": 0.28,
+    "warp_stereo_phase": 0.25, "warp_width": 0.85,
+    "warp_damping": 0.32, "warp_drive": 0.18,
+    "warp_wow": 0.2, "warp_flutter": 0.08, "warp_makeup": 0.9,
     "ambient_capture": 0.82, "ambient_time": 0.1875,
     "ambient_evolution": 0.5, "ambient_regenerate": 0.45,
     "ambient_seed": 1701.0,

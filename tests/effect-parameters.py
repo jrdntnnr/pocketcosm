@@ -108,6 +108,28 @@ def main():
     if old != {"version": EFFECT_PARAMETER_VERSION, "effects": {}}:
         raise SystemExit("unsupported effect schema version was partially loaded")
 
+    migrated = normalize_effect_document({
+        "version": 1,
+        "effects": {"warp": {"variations": {"2": {
+            "warp.rate": 120,
+            "warp.phrase_size": 320,
+            "warp.event_age": 600,
+            "warp.bend_shape": 0.8,
+            "warp.regeneration": 0.72,
+        }}}},
+    })
+    warp_values = migrated["effects"]["warp"]["variations"]["2"]
+    for key in (
+        "warp.compat_bpm", "warp.compat_grain", "warp.compat_delay",
+        "warp.compat_texture", "warp.mod_rate", "warp.delay_min",
+        "warp.delay_max", "warp.mod_depth", "warp.pitch_depth", "warp.wow",
+        "warp.regeneration",
+    ):
+        if key not in warp_values:
+            raise SystemExit(f"schema-v1 WARP migration lost {key}")
+    if migrated["version"] != EFFECT_PARAMETER_VERSION:
+        raise SystemExit("schema-v1 WARP migration did not advance the version")
+
     mosaic_bridges = {parameter.bridge_key for parameter in schema_for((0, 0))}
     if "bpm" in mosaic_bridges:
         raise SystemExit("MOSAIC still exposes an inactive ambient tempo control")

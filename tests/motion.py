@@ -153,7 +153,7 @@ def main():
         "bloom.memory": 0.2, "bloom.pitch_probability": 0.44,
     }}}}}
     right_effects = {"version": 1, "effects": {"warp": {"variations": {"3": {
-        "warp.rate": 146,
+        "warp.mod_rate": 1.46,
     }}}}}
     engine.capture_scene("A", left, effects=left_effects)
     engine.capture_scene("B", right, effects=right_effects)
@@ -163,12 +163,12 @@ def main():
         raise SystemExit("scene controls did not interpolate")
     if round(engine.discrete_scene()["mode"]) != 0:
         raise SystemExit("scene algorithm switched before midpoint")
-    if engine.scene_effects() != left_effects:
+    if engine.scene_effects() != motion.normalize_effect_document(left_effects):
         raise SystemExit("scene A lost its namespaced effect parameters")
     engine.morph = 0.75
     if round(engine.discrete_scene()["mode"]) != 4:
         raise SystemExit("scene algorithm did not switch after midpoint")
-    if engine.scene_effects() != right_effects:
+    if engine.scene_effects() != motion.normalize_effect_document(right_effects):
         raise SystemExit("scene B did not switch namespaced effect parameters")
 
     # A/B snapshots from before effect-depth additions acquire musical
@@ -217,7 +217,7 @@ def main():
         ambient = store.load_ambient_slot(7)
         if ambient != {"ambient_evolution": 0.73, "ambient_seed": 4242.0}:
             raise SystemExit(f"ambient preset seed was not preserved: {ambient}")
-        if store.load_effect_slot(7) != effect_state:
+        if store.load_effect_slot(7) != motion.normalize_effect_document(effect_state):
             raise SystemExit("namespaced effect preset companion was not preserved")
         if not path.exists() or path.with_suffix(".json.tmp").exists():
             raise SystemExit("motion companion preset was not written atomically")

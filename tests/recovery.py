@@ -14,6 +14,7 @@ def main():
     import sys
     sys.path.insert(0, str(ROOT))
     from pocketcosm_recovery import AutosaveScheduler, RecoveryJournal
+    from pocketcosm_effects import normalize_effect_document
     from pocketcosm_steps import StepPatternState
 
     with tempfile.TemporaryDirectory(prefix="pocketcosm-recovery-") as temp:
@@ -51,7 +52,7 @@ def main():
         )
         if first["clean"] or journal.unclean_session()["controls"]["bpm"] != 100:
             raise SystemExit("unclean recovery checkpoint did not load")
-        if journal.unclean_session()["effects"] != effect_state:
+        if journal.unclean_session()["effects"] != normalize_effect_document(effect_state):
             raise SystemExit("namespaced effect state did not enter recovery journal")
         second = journal.checkpoint({"bpm": 120, "mix": 0.9}, {"routes": [1]}, "alpha", now=20)
         if second["sequence"] != 2 or not journal.previous.exists():

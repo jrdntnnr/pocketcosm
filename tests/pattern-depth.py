@@ -89,7 +89,8 @@ def main():
             raise SystemExit(f"PATTERN bridge is missing {key}")
     for connection in (
         "#X connect 313 27 341 0;",
-        "#X connect 341 35 166 0;",
+        "#X connect 341 35 377 0;",
+        "#X connect 377 15 166 0;",
         "#X connect 309 2 312 0;",
     ):
         if connection not in bridge:
