@@ -79,7 +79,7 @@ def main():
         (0, 0): "MEMORY", (0, 1): "STEP LENGTH", (0, 2): "WINDOW",
         (1, 0): "BLOOM SPACE", (1, 1): "CYCLE DEPTH", (1, 2): "FIELD SIZE",
         (2, 0): "BLOCK SIZE", (2, 1): "STUTTER SIZE", (2, 2): "ROOT PITCH",
-        (3, 0): "EVENT RATE", (3, 1): "WARP RATE",
+        (3, 0): "TAP COUNT", (3, 1): "WARP RATE",
     }
     for identity, required in expected_identity_labels.items():
         labels = {spec[1] for spec in ui.EDIT_SLIDERS_BY_EFFECT[identity]}

@@ -293,9 +293,9 @@ full source replacement without clicks, runaway feedback, or forced dry sound.
 
 ### PATTERN
 
-- [ ] Expose left/right beat divisions, tap count, tap level/pan, pattern
+- [x] Expose left/right beat divisions, tap count, tap level/pan, pattern
   length/mask, rotation/direction, swing, diffusion, stereo width, and damping.
-- [ ] Allow topology edits without resetting the shared clock phase.
+- [x] Allow topology edits without resetting the shared clock phase.
 
 ### WARP
 

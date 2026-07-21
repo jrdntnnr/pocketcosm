@@ -272,10 +272,10 @@ MULTIDELAY_VARIATION_NAMES = (
 )
 MULTIDELAY_VARIATION_MACROS = (
     (
-        {"bpm": 104, "subdivision": 0.5, "feedback": 0.38, "space": 0.22, "mix": 0.84, "tone": 110},
-        {"bpm": 112, "subdivision": 0.5, "feedback": 0.48, "space": 0.30, "mix": 0.88, "tone": 106},
-        {"bpm": 120, "subdivision": 0.333333, "feedback": 0.58, "space": 0.38, "mix": 0.92, "tone": 100},
-        {"bpm": 126, "subdivision": 0.25, "feedback": 0.68, "space": 0.48, "mix": 0.95, "tone": 94},
+        {"bpm": 104, "subdivision": 0.5, "feedback": 0.38, "space": 0.22, "mix": 0.84, "tone": 110, "pattern_left_division": 0.5, "pattern_right_division": 0.5, "pattern_tap_count": 2, "pattern_tap_1_level": 1, "pattern_tap_1_pan": -0.35, "pattern_tap_2_level": 0.72, "pattern_tap_2_pan": 0.35, "pattern_tap_3_level": 0, "pattern_tap_3_pan": 0, "pattern_tap_4_level": 0, "pattern_tap_4_pan": 0, "pattern_length": 8, "pattern_rotation": 0, "pattern_direction": 0, "pattern_swing": 0, "pattern_diffusion": 0.08, "pattern_width": 0.55, "pattern_damping": 0.22},
+        {"bpm": 112, "subdivision": 0.5, "feedback": 0.48, "space": 0.30, "mix": 0.88, "tone": 106, "pattern_left_division": 0.5, "pattern_right_division": 0.75, "pattern_tap_count": 3, "pattern_tap_1_level": 1, "pattern_tap_1_pan": -1, "pattern_tap_2_level": 0.78, "pattern_tap_2_pan": 1, "pattern_tap_3_level": 0.52, "pattern_tap_3_pan": -0.55, "pattern_tap_4_level": 0, "pattern_tap_4_pan": 0, "pattern_length": 12, "pattern_rotation": 2, "pattern_direction": 0, "pattern_swing": 0.12, "pattern_diffusion": 0.18, "pattern_width": 1, "pattern_damping": 0.32},
+        {"bpm": 120, "subdivision": 0.333333, "feedback": 0.58, "space": 0.38, "mix": 0.92, "tone": 100, "pattern_left_division": 0.333333, "pattern_right_division": 0.666667, "pattern_tap_count": 4, "pattern_tap_1_level": 1, "pattern_tap_1_pan": -0.8, "pattern_tap_2_level": 0.8, "pattern_tap_2_pan": 0.8, "pattern_tap_3_level": 0.62, "pattern_tap_3_pan": -0.25, "pattern_tap_4_level": 0.46, "pattern_tap_4_pan": 0.25, "pattern_length": 16, "pattern_rotation": 0, "pattern_direction": 2, "pattern_swing": 0.2, "pattern_diffusion": 0.42, "pattern_width": 0.86, "pattern_damping": 0.46},
+        {"bpm": 126, "subdivision": 0.25, "feedback": 0.68, "space": 0.48, "mix": 0.95, "tone": 94, "pattern_left_division": 0.25, "pattern_right_division": 1, "pattern_tap_count": 4, "pattern_tap_1_level": 0.88, "pattern_tap_1_pan": -1, "pattern_tap_2_level": 0.72, "pattern_tap_2_pan": 1, "pattern_tap_3_level": 0.68, "pattern_tap_3_pan": -0.65, "pattern_tap_4_level": 0.58, "pattern_tap_4_pan": 0.65, "pattern_length": 7, "pattern_rotation": 3, "pattern_direction": 3, "pattern_swing": 0.33, "pattern_diffusion": 0.66, "pattern_width": 1, "pattern_damping": 0.58},
     ),
     (
         {"bpm": 146, "subdivision": 0.25, "feedback": 0.84, "space": 0.72, "mix": 0.96, "tone": 86},
@@ -651,6 +651,16 @@ _EFFECT_PARAMETER_COLORS = {
     "interrupt_stereo_alternation": TEAL,
     "interrupt_attack": BLUE, "interrupt_release": PURPLE,
     "interrupt_swing": ORANGE,
+    "pattern_left_division": BLUE, "pattern_right_division": TEAL,
+    "pattern_tap_count": GOLD,
+    "pattern_tap_1_level": GREEN, "pattern_tap_1_pan": PURPLE,
+    "pattern_tap_2_level": GREEN, "pattern_tap_2_pan": PURPLE,
+    "pattern_tap_3_level": GREEN, "pattern_tap_3_pan": PURPLE,
+    "pattern_tap_4_level": GREEN, "pattern_tap_4_pan": PURPLE,
+    "pattern_length": GOLD, "pattern_rotation": BLUE,
+    "pattern_direction": PURPLE, "pattern_swing": ORANGE,
+    "pattern_diffusion": TEAL, "pattern_width": BLUE,
+    "pattern_damping": ORANGE,
 }
 EDIT_SLIDERS_BY_EFFECT = {
     identity: tuple(
@@ -729,6 +739,14 @@ PARAM_KEYS = ("grain", "delay", "bpm", "pitch", "pitchmix", "texture",
               "interrupt_probability", "interrupt_retrigger_policy",
               "interrupt_stereo_alternation", "interrupt_attack",
               "interrupt_release", "interrupt_swing",
+              "pattern_left_division", "pattern_right_division",
+              "pattern_tap_count", "pattern_tap_1_level", "pattern_tap_1_pan",
+              "pattern_tap_2_level", "pattern_tap_2_pan",
+              "pattern_tap_3_level", "pattern_tap_3_pan",
+              "pattern_tap_4_level", "pattern_tap_4_pan",
+              "pattern_length", "pattern_rotation", "pattern_direction",
+              "pattern_swing", "pattern_diffusion", "pattern_width",
+              "pattern_damping",
               "arp_gate", "arp_voice_mix", "arp_length", "arp_swing")
 
 
@@ -781,6 +799,16 @@ DEFAULTS = {
     "interrupt_stereo_alternation": 0.35,
     "interrupt_attack": 3.0, "interrupt_release": 28.0,
     "interrupt_swing": 0.0,
+    "pattern_left_division": 0.5, "pattern_right_division": 0.75,
+    "pattern_tap_count": 4.0,
+    "pattern_tap_1_level": 1.0, "pattern_tap_1_pan": -0.75,
+    "pattern_tap_2_level": 0.78, "pattern_tap_2_pan": 0.75,
+    "pattern_tap_3_level": 0.58, "pattern_tap_3_pan": -0.25,
+    "pattern_tap_4_level": 0.42, "pattern_tap_4_pan": 0.25,
+    "pattern_length": 16.0, "pattern_rotation": 0.0,
+    "pattern_direction": 0.0, "pattern_swing": 0.0,
+    "pattern_diffusion": 0.2, "pattern_width": 0.85,
+    "pattern_damping": 0.35,
     "ambient_capture": 0.82, "ambient_time": 0.1875,
     "ambient_evolution": 0.5, "ambient_regenerate": 0.45,
     "ambient_seed": 1701.0,
