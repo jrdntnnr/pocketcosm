@@ -146,6 +146,14 @@
 #X obj 1080 680 s pc-transition-begin;
 #X obj 1000 680 pipe 15;
 #X obj 1000 710 text get pc-factory-presets;
+#X obj 800 520 text define pc-factory-v2-presets;
+#X obj 800 550 loadbang;
+#X msg 800 580 read /home/pi/pocketcosm/factory-v2-presets.txt;
+#X obj 800 620 r pc-factory-v2-recall;
+#X obj 800 650 t f b;
+#X obj 880 680 s pc-transition-begin;
+#X obj 800 680 pipe 15;
+#X obj 800 710 text get pc-factory-v2-presets;
 #X connect 1 0 2 0;
 #X connect 1 0 3 0;
 #X connect 2 0 0 0;
@@ -279,3 +287,10 @@
 #X connect 143 0 145 0;
 #X connect 145 0 146 0;
 #X connect 146 0 32 0;
+#X connect 148 0 149 0;
+#X connect 149 0 147 0;
+#X connect 150 0 151 0;
+#X connect 151 1 152 0;
+#X connect 151 0 153 0;
+#X connect 153 0 154 0;
+#X connect 154 0 32 0;

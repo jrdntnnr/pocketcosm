@@ -348,18 +348,38 @@ feedback.
 
 ## Phase 7 — Presets, UX, and validation
 
-- [ ] Rebuild factory presets only after the effect controls and topology are
+- [x] Rebuild factory presets only after the effect controls and topology are
   stable; preserve the current factory set as read-only references.
-- [ ] Add parameter reset, copy/paste effect, compare, and undo for deep edits.
-- [ ] Show a concise explanation and current value for unfamiliar controls.
-- [ ] Add effect-aware MIDI destinations and Motion routes without presenting
+- [x] Add parameter reset, copy/paste effect, compare, and undo for deep edits.
+- [x] Show a concise explanation and current value for unfamiliar controls.
+- [x] Add effect-aware MIDI destinations and Motion routes without presenting
   unavailable parameters for the current effect.
-- [ ] Add render fixtures for every new extreme, topology, pattern length,
+- [x] Add render fixtures for every new extreme, topology, pattern length,
   clock source, and feedback path.
-- [ ] Test transitions for clicks, DC, clipping, tail loss, clock reset, stereo
-  collapse, CPU spikes, and preset corruption.
+- [x] Test transitions for clicks, DC, clipping, tail loss, clock reset, stereo
+  collapse, and preset corruption in automated fixtures.
+- [ ] Verify live CPU spikes during the direct hardware listening session.
 - [ ] Complete direct hardware listening with guitar/line source, percussion,
   sustained material, and full wet output before marking an effect complete.
+
+Implementation note, 2026-07-21: Phase 7 is implementation-complete and at
+the direct hardware listening gate. Factory V2 is a separate, versioned,
+read-only 16-sound bank covering all eleven canonical effects plus retained
+Reverse; the original factory fixture and user bank remain unchanged by
+audition. All sixteen sounds pass production-path stereo renders for silence,
+DC, clipping, true peak, bounded loudness spread, and preset immutability.
+Deep Edit Tools now provide parameter/effect reset, compatible effect and
+pattern copy/paste, one-step undo/redo, entry-state compare, and contextual
+value help in touch-safe layouts. MIDI and Motion destinations are filtered to
+the active canonical or legacy engine; stale Motion routes are safely
+retargeted and stale expression assignments are disabled. Existing extreme,
+topology, step-length, clock, feedback, transition, long-feedback, stereo,
+recovery, project, and corruption fixtures remain in the complete regression
+run. The immutable pre-depth reference bank retains a safety-only 20 LU
+regression ceiling; the release Factory V2 bank has the tighter 12 LU gate and
+measured 7.843 LU in its completion render. The remaining unchecked item is
+deliberately the user's direct guitar/line, percussion, sustained-source, and
+full-wet listening session, including live CPU observation.
 
 ## Recommended build order
 

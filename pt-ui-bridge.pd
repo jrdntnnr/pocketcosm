@@ -308,7 +308,7 @@
 #X obj 680 1200 s pc-blocks-mask-14;
 #X obj 790 1200 s pc-blocks-mask-15;
 #X obj 910 1170 s pc-blocks-seed;
-#X obj 910 1200 route blocks_reset interrupt_reset pattern_reset;
+#X obj 910 1200 route blocks_reset interrupt_reset pattern_reset factory_v2_recall;
 #X obj 910 1230 s pc-blocks-reset;
 #X obj 1030 1230 s pc-interrupt-reset;
 #X obj 1160 1230 s pc-pattern-reset;
@@ -401,6 +401,7 @@
 #X obj 820 1710 s pc-reverse-envelope;
 #X obj 970 1710 s pc-reverse-stereo-offset;
 #X obj 20 1740 s pc-reverse-feedback-send;
+#X obj 180 1740 s pc-factory-v2-recall;
 #X connect 0 0 1 0;
 #X connect 1 0 2 0;
 #X connect 1 1 66 0;
@@ -645,9 +646,10 @@
 #X connect 309 0 310 0;
 #X connect 309 1 311 0;
 #X connect 309 2 312 0;
-#X connect 309 3 167 0;
-#X connect 309 3 168 0;
-#X connect 309 3 169 0;
+#X connect 309 3 402 0;
+#X connect 309 4 167 0;
+#X connect 309 4 168 0;
+#X connect 309 4 169 0;
 #X connect 279 29 313 0;
 #X connect 313 0 314 0;
 #X connect 313 1 315 0;

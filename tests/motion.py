@@ -49,6 +49,32 @@ def main():
     if engine.active:
         raise SystemExit("motion must default to an inactive, sound-preserving state")
 
+    # Destination menus are truthful to the currently selected processor.
+    warp_targets = motion.motion_targets_for_effect((3, 1))
+    if "WARP MOD RATE" not in warp_targets or "ARP GATE" in warp_targets:
+        raise SystemExit(f"WARP Motion destinations are not effect-aware: {warp_targets}")
+    arp_targets = motion.motion_targets_for_effect((2, 2))
+    if "ARP GATE" not in arp_targets or "WARP MOD RATE" in arp_targets:
+        raise SystemExit(f"ARP Motion destinations are not effect-aware: {arp_targets}")
+    from pocketcosm_legacy import LEGACY_SOUNDS
+    reverse_targets = motion.motion_targets_for_legacy(LEGACY_SOUNDS[3])
+    if "REVERSE WINDOW" not in reverse_targets or "ARP GATE" in reverse_targets:
+        raise SystemExit(f"legacy Motion destinations are not effect-aware: {reverse_targets}")
+    engine.routes[0]["target"] = motion.ROUTE_TARGETS.index("ARP GATE")
+    engine.expression_target = motion.EXPRESSION_TARGETS.index("ARP SWING")
+    if not engine.constrain_targets(warp_targets):
+        raise SystemExit("stale Motion destinations were not migrated on effect change")
+    if motion.ROUTE_TARGETS[engine.routes[0]["target"]] not in warp_targets:
+        raise SystemExit("stale route still presents an unavailable destination")
+    if engine.expression_target != 0:
+        raise SystemExit("stale expression destination was not disabled")
+    visited = set()
+    for _ in range(len(warp_targets)):
+        engine.cycle_route_target(0, warp_targets)
+        visited.add(motion.ROUTE_TARGETS[engine.routes[0]["target"]])
+    if visited != set(warp_targets):
+        raise SystemExit("effect-aware Motion target cycling skipped a destination")
+
     # A tempo-synced LFO routed to Evolution must alter the semantic macro while
     # retaining valid parameter ranges.
     engine.routes[0] = {"source": 1, "target": 0, "depth": 0.8}

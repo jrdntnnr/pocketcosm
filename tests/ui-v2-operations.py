@@ -23,6 +23,7 @@ if str(ROOT) not in sys.path:
 from pocketcosm_ui_shell import (
     advanced_sound_controls,
     advanced_sound_group_controls,
+    advanced_tool_controls,
     arp_note_controls,
     arp_pattern_controls,
     arp_step_controls,
@@ -182,9 +183,18 @@ def main():
         controller.select_effect(*identity)
         if abs(controller.state["ambient_harmonic_level"] - 0.37) > 1e-6:
             raise SystemExit("effect switching discarded a deep Ambient parameter")
-        advanced = advanced_sound_controls()
-        for key in ("advanced_demo", "advanced_sync", "advanced_verb", "advanced_clock"):
+        advanced = advanced_sound_group_controls(
+            len(controller.advanced_sound_specs()[2]),
+            group_count=len(ui.ADVANCED_GROUPS),
+        )
+        for key in ("advanced_demo", "advanced_sync", "advanced_verb"):
             controller.pointer_down(center(by_key(advanced, key)))
+        controller.pointer_down(center(by_key(advanced, "advanced_tools")))
+        if controller.router.current != "advanced_tools":
+            raise SystemExit("v2 advanced editor did not open edit tools")
+        tools = advanced_tool_controls()
+        controller.pointer_down(center(by_key(tools, "tool_clock")))
+        controller.pointer_down(center(by_key(tools, "browser_back")))
         save_count = messages.count("action preset_save")
         controller.pointer_down(center(by_key(advanced, "advanced_save")))
         if messages.count("action preset_save") != save_count + 1:

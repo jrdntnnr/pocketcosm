@@ -43,6 +43,7 @@ bash -n build-dsp.sh launch-pocketcosm.sh pocketcosm-audio-devices.sh restore-de
   tests/hardware-clock-soak.sh tests/hardware-recording-probes.sh \
   tests/rendered-ambient-heroes.sh \
   tests/rendered-factory-references.sh \
+  tests/rendered-factory-v2.sh \
   tests/rendered-ambient-hold.sh \
   tests/output-recording.sh tests/event-engine.sh tests/rendered-layers.sh \
   tests/layer2-undo.sh tests/project-persistence.sh tests/recording-preview.sh
@@ -67,6 +68,9 @@ python3 -m py_compile tests/interrupt-depth.py
 python3 -m py_compile tests/pattern-depth.py
 python3 -m py_compile tests/warp-depth.py
 python3 -m py_compile tests/legacy-sounds.py
+python3 -m py_compile tests/deep-edit-tools.py
+python3 -m py_compile tests/factory-v2.py
+python3 -m py_compile tests/factory-v2-render-fixture.py
 python3 -m py_compile tests/audio_metrics.py
 python3 -m py_compile tests/ambient_evolution.py
 python3 -m py_compile tests/preset_loudness.py
@@ -158,6 +162,8 @@ tests/interrupt-depth.py
 tests/pattern-depth.py
 tests/warp-depth.py
 tests/legacy-sounds.py
+tests/deep-edit-tools.py
+tests/factory-v2.py
 tests/legacy-recall.sh
 tests/bank_mapping.py
 tests/ambient-ui.py
@@ -228,3 +234,4 @@ tests/rendered-ambient-pitch.sh
 tests/rendered-tunnel-depth.sh
 tests/rendered-constellation-depth.sh
 tests/rendered-mosaic-depth.sh
+tests/rendered-factory-v2.sh

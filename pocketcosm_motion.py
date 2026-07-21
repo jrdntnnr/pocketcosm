@@ -16,8 +16,8 @@ import os
 import pathlib
 import random
 
-from pocketcosm_effects import normalize_effect_document
-from pocketcosm_legacy import normalize_legacy_values
+from pocketcosm_effects import EFFECT_SCHEMAS, normalize_effect_document
+from pocketcosm_legacy import legacy_schema, normalize_legacy_values
 
 
 PARAM_KEYS = (
@@ -308,6 +308,105 @@ RANDOM_DIVISIONS = (
 )
 EXPRESSION_TARGETS = ("OFF", "MORPH") + ROUTE_TARGETS
 
+# Motion stores destinations as stable indices for backward-compatible preset
+# files.  This mapping lets the UI expose only destinations the current effect
+# actually consumes while retaining those on-disk indices.
+TARGET_PARAMETER_KEYS = {
+    "EVOLUTION": "ambient_evolution", "REGENERATE": "ambient_regenerate",
+    "TIME": "ambient_time", "PITCH": "pitch", "FEEDBACK": "feedback",
+    "MIX": "mix", "SPACE": "space", "TONE": "tone",
+    "GRAIN": "grain", "MEMORY": "delay",
+    "ARP GATE": "arp_gate", "ARP VOICE": "arp_voice_mix",
+    "ARP LENGTH": "arp_length", "ARP SWING": "arp_swing",
+    "PARTICLE LIFE": "ambient_particle_life",
+    "ATTACK": "ambient_attack", "RELEASE": "ambient_release",
+    "WIDTH": "ambient_width", "DIFFUSION": "ambient_diffusion_depth",
+    "DAMPING": "ambient_damping", "PITCH CHANCE": "ambient_pitch_probability",
+    "HARMONICS": "ambient_harmonic_level",
+    "BLOOM INTERVAL": "bloom_harmonic_interval",
+    "TUNNEL PERIOD": "tunnel_cycle_period",
+    "TUNNEL DIRECTION": "tunnel_scan_direction",
+    "TUNNEL DESCENT": "tunnel_descent_interval",
+    "TUNNEL RESONANCE": "tunnel_resonance",
+    "PARTICLE RATE": "constellation_particle_rate",
+    "REVERSE CHANCE": "constellation_reverse_chance",
+    "FRAGMENT SIZE": "mosaic_fragment_size",
+    "POSITION JITTER": "mosaic_position_jitter",
+    "MOSAIC REVERSE": "mosaic_reverse_chance",
+    "SEQ LENGTH": "seq_length", "SEQ DIRECTION": "seq_direction",
+    "SEQ ROTATION": "seq_rotation", "SEQ SWING": "seq_swing",
+    "GLIDE START": "glide_start", "GLIDE END": "glide_end",
+    "GLIDE DIRECTION": "glide_direction", "GLIDE RATE": "glide_rate",
+    "GLIDE CURVE": "glide_curve", "GLIDE QUANTIZE": "glide_quantize",
+    "GLIDE DEVIATION": "glide_deviation", "GLIDE OVERLAP": "glide_overlap",
+    "GLIDE STEREO": "glide_stereo_phase",
+    "MEMORY POSITION": "micro_capture_position",
+    "MEMORY JITTER": "micro_capture_jitter",
+    "MICRO REVERSE": "micro_reverse_chance", "MICRO PITCH SET": "micro_pitch_set",
+    "REPEAT COUNT": "micro_repeat_count", "REPEAT DECAY": "micro_repeat_decay",
+    "MICRO PAN": "micro_pan", "MICRO SPREAD": "micro_spread",
+    "BLOCKS LENGTH": "blocks_length", "BLOCKS JITTER": "blocks_size_jitter",
+    "BLOCKS ATTACK": "blocks_gate_attack", "BLOCKS RELEASE": "blocks_gate_release",
+    "BLOCKS OFFSET": "blocks_stereo_offset", "BLOCKS REVERSE": "blocks_reverse_chance",
+    "BLOCKS PITCH CHANCE": "blocks_pitch_chance",
+    "BLOCKS PITCH RANGE": "blocks_pitch_range", "BLOCKS SWING": "blocks_swing",
+    "BLOCKS REPEATS": "blocks_repeat_count", "BLOCKS SPACING": "blocks_repeat_spacing",
+    "BLOCKS DECAY": "blocks_repeat_decay",
+    "INTERRUPT DEPTH": "interrupt_gate_depth",
+    "INTERRUPT LENGTH": "interrupt_gate_length", "INTERRUPT COUNT": "interrupt_burst_count",
+    "INTERRUPT RATE": "interrupt_burst_rate",
+    "INTERRUPT PROBABILITY": "interrupt_probability",
+    "INTERRUPT RETRIGGER": "interrupt_retrigger_policy",
+    "INTERRUPT STEREO": "interrupt_stereo_alternation",
+    "INTERRUPT ATTACK": "interrupt_attack", "INTERRUPT RELEASE": "interrupt_release",
+    "INTERRUPT SWING": "interrupt_swing",
+    "PATTERN LEFT DIV": "pattern_left_division",
+    "PATTERN RIGHT DIV": "pattern_right_division", "PATTERN TAPS": "pattern_tap_count",
+    "PATTERN TAP 1 LEVEL": "pattern_tap_1_level", "PATTERN TAP 1 PAN": "pattern_tap_1_pan",
+    "PATTERN TAP 2 LEVEL": "pattern_tap_2_level", "PATTERN TAP 2 PAN": "pattern_tap_2_pan",
+    "PATTERN TAP 3 LEVEL": "pattern_tap_3_level", "PATTERN TAP 3 PAN": "pattern_tap_3_pan",
+    "PATTERN TAP 4 LEVEL": "pattern_tap_4_level", "PATTERN TAP 4 PAN": "pattern_tap_4_pan",
+    "PATTERN LENGTH": "pattern_length", "PATTERN ROTATION": "pattern_rotation",
+    "PATTERN DIRECTION": "pattern_direction", "PATTERN SWING": "pattern_swing",
+    "PATTERN DIFFUSION": "pattern_diffusion", "PATTERN WIDTH": "pattern_width",
+    "PATTERN DAMPING": "pattern_damping",
+    "WARP PITCH": "warp_pitch_interval", "WARP PITCH DEPTH": "warp_pitch_depth",
+    "WARP DELAY MIN": "warp_delay_min", "WARP DELAY MAX": "warp_delay_max",
+    "WARP MOD RATE": "warp_mod_rate", "WARP MOD DEPTH": "warp_mod_depth",
+    "WARP MOD SHAPE": "warp_mod_waveform", "WARP RESONANCE": "warp_resonance",
+    "WARP STEREO PHASE": "warp_stereo_phase", "WARP WIDTH": "warp_width",
+    "WARP DAMPING": "warp_damping", "WARP DRIVE": "warp_drive",
+    "WARP WOW": "warp_wow", "WARP FLUTTER": "warp_flutter",
+    "WARP MAKEUP": "warp_makeup",
+    "REVERSE WINDOW": "reverse_window", "REVERSE OFFSET": "reverse_read_offset",
+    "REVERSE SPEED": "reverse_speed_ratio", "REVERSE DIRECTION": "reverse_direction",
+    "REVERSE CROSSFADE": "reverse_crossfade", "REVERSE ENVELOPE": "reverse_envelope",
+    "REVERSE STEREO": "reverse_stereo_offset",
+    "REVERSE FEEDBACK": "reverse_feedback_send",
+}
+
+
+def _targets_for_keys(keys):
+    keys = set(keys)
+    return tuple(target for target in ROUTE_TARGETS
+                 if TARGET_PARAMETER_KEYS.get(target) in keys)
+
+
+def motion_targets_for_effect(identity):
+    """Return stable Motion destination names consumed by one canonical effect."""
+    try:
+        parameters = EFFECT_SCHEMAS.get(tuple(int(item) for item in identity), ())
+    except (TypeError, ValueError):
+        parameters = ()
+    return _targets_for_keys(
+        parameter.bridge_key for parameter in parameters if parameter.modulation_safe
+    )
+
+
+def motion_targets_for_legacy(sound):
+    """Return stable Motion destination names consumed by one retained engine."""
+    return _targets_for_keys(parameter.bridge_key for parameter in legacy_schema(sound))
+
 
 def clamp(value, low=0.0, high=1.0):
     return max(low, min(high, float(value)))
@@ -404,9 +503,17 @@ class MotionEngine:
         route = self.routes[index]
         route["source"] = (int(route["source"]) + 1) % len(ROUTE_SOURCES)
 
-    def cycle_route_target(self, index):
+    def cycle_route_target(self, index, allowed_targets=None):
         route = self.routes[index]
-        route["target"] = (int(route["target"]) + 1) % len(ROUTE_TARGETS)
+        targets = tuple(allowed_targets or ROUTE_TARGETS)
+        if not targets:
+            return
+        current = ROUTE_TARGETS[int(route["target"]) % len(ROUTE_TARGETS)]
+        try:
+            position = targets.index(current)
+        except ValueError:
+            position = -1
+        route["target"] = ROUTE_TARGETS.index(targets[(position + 1) % len(targets)])
 
     def set_route_depth(self, index, depth):
         self.routes[index]["depth"] = clamp(depth, -1.0, 1.0)
@@ -421,10 +528,37 @@ class MotionEngine:
             int(self.random_division) + 1
         ) % len(RANDOM_DIVISIONS)
 
-    def cycle_expression_target(self):
-        self.expression_target = (
-            int(self.expression_target) + 1
-        ) % len(EXPRESSION_TARGETS)
+    def cycle_expression_target(self, allowed_targets=None):
+        targets = ("OFF", "MORPH") + tuple(allowed_targets or ROUTE_TARGETS)
+        current = EXPRESSION_TARGETS[
+            int(self.expression_target) % len(EXPRESSION_TARGETS)
+        ]
+        try:
+            position = targets.index(current)
+        except ValueError:
+            position = -1
+        self.expression_target = EXPRESSION_TARGETS.index(
+            targets[(position + 1) % len(targets)]
+        )
+
+    def constrain_targets(self, allowed_targets):
+        """Retarget stale routes loaded under another effect to valid controls."""
+        targets = tuple(allowed_targets)
+        if not targets:
+            return False
+        changed = False
+        for route in self.routes:
+            current = ROUTE_TARGETS[int(route["target"]) % len(ROUTE_TARGETS)]
+            if current not in targets:
+                route["target"] = ROUTE_TARGETS.index(targets[0])
+                changed = True
+        expression = EXPRESSION_TARGETS[
+            int(self.expression_target) % len(EXPRESSION_TARGETS)
+        ]
+        if expression not in ("OFF", "MORPH") and expression not in targets:
+            self.expression_target = 0
+            changed = True
+        return changed
 
     def set_expression(self, value):
         self.expression_value = clamp(value)
@@ -588,115 +722,7 @@ class MotionEngine:
             amount = self._axis_amount(values, axis) + delta * 0.5
             self._xy_axis(values, axis, clamp(amount))
             return
-        key = {
-            "EVOLUTION": "ambient_evolution", "REGENERATE": "ambient_regenerate",
-            "TIME": "ambient_time", "REPEATS": "feedback",
-            "PITCH": "pitch", "FEEDBACK": "feedback",
-            "MIX": "mix", "SPACE": "space", "TONE": "tone",
-            "GRAIN": "grain", "MEMORY": "delay",
-            "ARP GATE": "arp_gate", "ARP VOICE": "arp_voice_mix",
-            "ARP LENGTH": "arp_length", "ARP SWING": "arp_swing",
-            "PARTICLE LIFE": "ambient_particle_life",
-            "ATTACK": "ambient_attack", "RELEASE": "ambient_release",
-            "WIDTH": "ambient_width", "DIFFUSION": "ambient_diffusion_depth",
-            "DAMPING": "ambient_damping",
-            "PITCH CHANCE": "ambient_pitch_probability",
-            "HARMONICS": "ambient_harmonic_level",
-            "BLOOM INTERVAL": "bloom_harmonic_interval",
-            "TUNNEL PERIOD": "tunnel_cycle_period",
-            "TUNNEL DIRECTION": "tunnel_scan_direction",
-            "TUNNEL DESCENT": "tunnel_descent_interval",
-            "TUNNEL RESONANCE": "tunnel_resonance",
-            "PARTICLE RATE": "constellation_particle_rate",
-            "REVERSE CHANCE": "constellation_reverse_chance",
-            "FRAGMENT SIZE": "mosaic_fragment_size",
-            "POSITION JITTER": "mosaic_position_jitter",
-            "MOSAIC REVERSE": "mosaic_reverse_chance",
-            "SEQ LENGTH": "seq_length",
-            "SEQ DIRECTION": "seq_direction",
-            "SEQ ROTATION": "seq_rotation",
-            "SEQ SWING": "seq_swing",
-            "GLIDE START": "glide_start",
-            "GLIDE END": "glide_end",
-            "GLIDE DIRECTION": "glide_direction",
-            "GLIDE RATE": "glide_rate",
-            "GLIDE CURVE": "glide_curve",
-            "GLIDE QUANTIZE": "glide_quantize",
-            "GLIDE DEVIATION": "glide_deviation",
-            "GLIDE OVERLAP": "glide_overlap",
-            "GLIDE STEREO": "glide_stereo_phase",
-            "MEMORY POSITION": "micro_capture_position",
-            "MEMORY JITTER": "micro_capture_jitter",
-            "MICRO REVERSE": "micro_reverse_chance",
-            "MICRO PITCH SET": "micro_pitch_set",
-            "REPEAT COUNT": "micro_repeat_count",
-            "REPEAT DECAY": "micro_repeat_decay",
-            "MICRO PAN": "micro_pan",
-            "MICRO SPREAD": "micro_spread",
-            "BLOCKS LENGTH": "blocks_length",
-            "BLOCKS JITTER": "blocks_size_jitter",
-            "BLOCKS ATTACK": "blocks_gate_attack",
-            "BLOCKS RELEASE": "blocks_gate_release",
-            "BLOCKS OFFSET": "blocks_stereo_offset",
-            "BLOCKS REVERSE": "blocks_reverse_chance",
-            "BLOCKS PITCH CHANCE": "blocks_pitch_chance",
-            "BLOCKS PITCH RANGE": "blocks_pitch_range",
-            "BLOCKS SWING": "blocks_swing",
-            "BLOCKS REPEATS": "blocks_repeat_count",
-            "BLOCKS SPACING": "blocks_repeat_spacing",
-            "BLOCKS DECAY": "blocks_repeat_decay",
-            "INTERRUPT DEPTH": "interrupt_gate_depth",
-            "INTERRUPT LENGTH": "interrupt_gate_length",
-            "INTERRUPT COUNT": "interrupt_burst_count",
-            "INTERRUPT RATE": "interrupt_burst_rate",
-            "INTERRUPT PROBABILITY": "interrupt_probability",
-            "INTERRUPT RETRIGGER": "interrupt_retrigger_policy",
-            "INTERRUPT STEREO": "interrupt_stereo_alternation",
-            "INTERRUPT ATTACK": "interrupt_attack",
-            "INTERRUPT RELEASE": "interrupt_release",
-            "INTERRUPT SWING": "interrupt_swing",
-            "PATTERN LEFT DIV": "pattern_left_division",
-            "PATTERN RIGHT DIV": "pattern_right_division",
-            "PATTERN TAPS": "pattern_tap_count",
-            "PATTERN TAP 1 LEVEL": "pattern_tap_1_level",
-            "PATTERN TAP 1 PAN": "pattern_tap_1_pan",
-            "PATTERN TAP 2 LEVEL": "pattern_tap_2_level",
-            "PATTERN TAP 2 PAN": "pattern_tap_2_pan",
-            "PATTERN TAP 3 LEVEL": "pattern_tap_3_level",
-            "PATTERN TAP 3 PAN": "pattern_tap_3_pan",
-            "PATTERN TAP 4 LEVEL": "pattern_tap_4_level",
-            "PATTERN TAP 4 PAN": "pattern_tap_4_pan",
-            "PATTERN LENGTH": "pattern_length",
-            "PATTERN ROTATION": "pattern_rotation",
-            "PATTERN DIRECTION": "pattern_direction",
-            "PATTERN SWING": "pattern_swing",
-            "PATTERN DIFFUSION": "pattern_diffusion",
-            "PATTERN WIDTH": "pattern_width",
-            "PATTERN DAMPING": "pattern_damping",
-            "WARP PITCH": "warp_pitch_interval",
-            "WARP PITCH DEPTH": "warp_pitch_depth",
-            "WARP DELAY MIN": "warp_delay_min",
-            "WARP DELAY MAX": "warp_delay_max",
-            "WARP MOD RATE": "warp_mod_rate",
-            "WARP MOD DEPTH": "warp_mod_depth",
-            "WARP MOD SHAPE": "warp_mod_waveform",
-            "WARP RESONANCE": "warp_resonance",
-            "WARP STEREO PHASE": "warp_stereo_phase",
-            "WARP WIDTH": "warp_width",
-            "WARP DAMPING": "warp_damping",
-            "WARP DRIVE": "warp_drive",
-            "WARP WOW": "warp_wow",
-            "WARP FLUTTER": "warp_flutter",
-            "WARP MAKEUP": "warp_makeup",
-            "REVERSE WINDOW": "reverse_window",
-            "REVERSE OFFSET": "reverse_read_offset",
-            "REVERSE SPEED": "reverse_speed_ratio",
-            "REVERSE DIRECTION": "reverse_direction",
-            "REVERSE CROSSFADE": "reverse_crossfade",
-            "REVERSE ENVELOPE": "reverse_envelope",
-            "REVERSE STEREO": "reverse_stereo_offset",
-            "REVERSE FEEDBACK": "reverse_feedback_send",
-        }[target]
+        key = TARGET_PARAMETER_KEYS[target]
         values[key] = denormalized(key, normalized(key, values[key]) + delta * 0.5)
         mirror_ambient(values, key, values[key])
 

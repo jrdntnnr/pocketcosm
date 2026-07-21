@@ -11,6 +11,7 @@ the Pd engine (UDP set/action/sync) is unchanged.
 from __future__ import annotations
 
 import math
+import copy
 import os
 import pathlib
 import shutil
@@ -37,6 +38,8 @@ from pocketcosm_motion import (
     ROUTE_TARGETS,
     MotionEngine,
     MotionPresetStore,
+    motion_targets_for_effect,
+    motion_targets_for_legacy,
 )
 from pocketcosm_layers import (
     DEFAULT_LAYER_PRESET_PATH,
@@ -58,8 +61,17 @@ from pocketcosm_legacy import (
     LEGACY_STATE_KEYS,
     legacy_defaults,
     legacy_group,
+    legacy_schema,
     legacy_sound_for_engine,
     migrate_legacy_preset,
+)
+from pocketcosm_editing import parameter_help
+from pocketcosm_factory import (
+    FACTORY_PRESETS,
+    factory_bridge_values,
+    factory_identity,
+    factory_pattern,
+    factory_preset,
 )
 from pocketcosm_steps import (
     ARP_DIRECTION_NAMES,
@@ -92,6 +104,7 @@ from pocketcosm_ui_shell import (
     TouchControl,
     advanced_sound_controls,
     advanced_sound_group_controls,
+    advanced_tool_controls,
     arp_note_controls,
     arp_pattern_controls,
     arp_step_controls,
@@ -102,6 +115,7 @@ from pocketcosm_ui_shell import (
     browser_header_controls,
     controls_at,
     exit_controls,
+    factory_sound_controls,
     library_controls,
     legacy_sound_controls,
     loop_controls,
@@ -944,6 +958,8 @@ class PocketcosmUI:
         self.sound_browser_preset_bank = 0
         self.legacy_page_index = 0
         self.legacy_mem = {}
+        self.factory_page_index = 0
+        self.factory_slot = None
         self.loop_view = 0
         self.loop_layer = "a"
         self.loop_source_only_restore = None
@@ -967,6 +983,12 @@ class PocketcosmUI:
         )
         self.edit_view = 0
         self.advanced_group_index = 0
+        self.deep_edit_selected_key = None
+        self.deep_edit_baseline = None
+        self.deep_edit_undo = None
+        self.deep_edit_clipboard = None
+        self.deep_edit_compare_snapshot = None
+        self.deep_edit_compare_active = False
         self.arp_selected_step = 0
         self.arp_selected_note = 0
         self.seq_selected_step = 0
@@ -1020,6 +1042,7 @@ class PocketcosmUI:
         self.motion_was_active = False
         self.motion_discrete = None
         self.pending_motion_recall = None
+        self.pending_factory_recall = None
         self.pending_layer_recall = None
         self.pending_layer_print = None
         self.pending_project_audio = None
@@ -1221,11 +1244,22 @@ class PocketcosmUI:
             self.autosave.mark_dirty(time.monotonic())
 
     def available_midi_destinations(self):
-        legacy = self.active_legacy_sound()
+        legacy_getter = getattr(self, "active_legacy_sound", None)
+        legacy = legacy_getter() if legacy_getter is not None else None
         return (
             midi_destinations_for_legacy(legacy)
             if legacy is not None else midi_destinations_for_effect(self.active_effect())
         )
+
+    def available_motion_targets(self):
+        """Return only modulation destinations owned by the active processor."""
+        legacy_getter = getattr(self, "active_legacy_sound", None)
+        legacy = legacy_getter() if legacy_getter is not None else None
+        targets = (
+            motion_targets_for_legacy(legacy)
+            if legacy is not None else motion_targets_for_effect(self.active_effect())
+        )
+        return targets or ("MIX",)
 
     def selected_midi_target(self):
         destinations = self.available_midi_destinations()
@@ -1702,7 +1736,8 @@ class PocketcosmUI:
             self.set_value("texture", 0.12 + amount * 0.83)
         elif key == "ambient_regenerate":
             self.set_value("feedback", min(0.97, amount))
-        legacy = self.active_legacy_sound()
+        legacy_getter = getattr(self, "active_legacy_sound", None)
+        legacy = legacy_getter() if legacy_getter is not None else None
         if legacy is not None and legacy.family == "reverse":
             if key == "grain":
                 self.set_value("reverse_window", max(120.0, min(2400.0, value)))
@@ -1747,6 +1782,49 @@ class PocketcosmUI:
             )
         except OSError:
             self.flash("motion_error")
+
+    def recall_factory_v2(self, slot):
+        """Audition one immutable Factory V2 sound without touching user slots."""
+        slot = max(0, min(len(FACTORY_PRESETS) - 1, int(slot)))
+        self.remember_current_sound()
+        self.factory_slot = slot
+        self.action_value("factory_v2_recall", slot)
+        self.pending_factory_recall = (slot, time.monotonic() + 0.12)
+        self.flash("factory_v2_recall")
+        return True
+
+    def apply_factory_v2(self, slot):
+        """Apply deep topology after the compatible 30-value row has loaded."""
+        preset = factory_preset(slot)
+        identity = factory_identity(slot)
+        self.set_value("mode", preset.mode)
+        self.set_value("variant", preset.variant)
+        self.set_value("effect_variation", preset.variation if identity else 0)
+        self.sub[preset.mode] = preset.variant
+        if identity is not None:
+            bank, effect = identity
+            self.bank = bank
+            self.bank_effect[bank] = effect
+            self.effect_variation[bank][effect] = preset.variation
+            for key, value in factory_bridge_values(slot).items():
+                self.set_value(key, value)
+            self.effect_parameters.capture(
+                identity, preset.variation, self.state
+            )
+            pattern = factory_pattern(slot)
+            if pattern is not None:
+                self.effect_parameters.set_pattern(identity, preset.variation, pattern)
+                self._send_deep_pattern()
+        else:
+            for key, value in preset.parameters.items():
+                if key in self.state:
+                    self.set_value(key, value)
+        self.motion = MotionEngine()
+        self.motion_sent = {}
+        self.motion_discrete = None
+        self.motion_was_active = False
+        self.motion_base = {key: self.state[key] for key in PARAM_KEYS}
+        self.ensure_deep_edit_session(force=True)
 
     def recall_reference(self, slot):
         slot = int(slot)
@@ -2131,6 +2209,12 @@ class PocketcosmUI:
                 self.set_performance_value(key, value)
 
     def update_motion(self, now):
+        self.motion.constrain_targets(self.available_motion_targets())
+        if self.pending_factory_recall is not None:
+            slot, deadline = self.pending_factory_recall
+            if now >= deadline:
+                self.pending_factory_recall = None
+                self.apply_factory_v2(slot)
         if self.pending_motion_recall is not None:
             slot, deadline = self.pending_motion_recall
             if now >= deadline:
@@ -2975,6 +3059,7 @@ class PocketcosmUI:
 
     def motion_page_v2(self):
         view = MOTION_ROUTES.index(self.router.current)
+        self.motion.constrain_targets(self.available_motion_targets())
         controls = {control.key: control for control in motion_controls(view)}
         tab_colors = (TEAL, PURPLE, ORANGE)
         for index in range(3):
@@ -3340,11 +3425,12 @@ class PocketcosmUI:
         self.header_v2("SOUNDS")
         bank, effect, variation = self.sound_labels()
         slot = int(self.state["preset_slot"]) + 1
-        colors = (TEAL, PURPLE, BANK_COLORS[self.bank], ORANGE, RED)
+        colors = (TEAL, PURPLE, BANK_COLORS[self.bank], GREEN, ORANGE, RED)
         sublabels = (
             f"{bank} / {effect} / {variation} · SLOT {slot}",
             "RECALL COMPLETE SOUNDS · EACH HAS ITS OWN EFFECT AND SETTINGS",
             "BANK → EFFECT → BEHAVIOR → EDIT",
+            "16 NEW DEEP-ENGINE SOUNDS · READ ONLY · COPY OR SAVE AFTER EDITING",
             "SEVEN RETAINED ORIGINAL ENGINES · SELECT AND EDIT",
             "READ-ONLY LISTENING CANDIDATES",
         )
@@ -3352,6 +3438,45 @@ class PocketcosmUI:
             self.panel_control(control, color=color, sublabel=sublabel)
         self.panel_control(sound_home_controls()[0], color=BLUE)
         self.panel_control(sound_home_controls()[1], active=True, color=TEAL)
+
+    def factory_sounds_page_v2(self):
+        page_count = max(1, math.ceil(len(FACTORY_PRESETS) / 8))
+        self.factory_page_index = max(0, min(page_count - 1, self.factory_page_index))
+        controls = {
+            control.key: control for control in factory_sound_controls(
+                self.factory_page_index, len(FACTORY_PRESETS)
+            )
+        }
+        self.header_v2(
+            f"FACTORY V2 · PAGE {self.factory_page_index + 1}/{page_count} · READ ONLY"
+        )
+        self.panel_control(controls["browser_back"], color=BLUE)
+        self.panel_control(controls["browser_done"], active=True, color=TEAL)
+        for index, preset in enumerate(FACTORY_PRESETS):
+            control = controls.get(f"factory_{index}")
+            if control is None:
+                continue
+            identity = factory_identity(index)
+            if identity is None:
+                detail = "LEGACY REVERSE · DEEP COMPATIBILITY"
+                color = RED
+            else:
+                bank, effect = identity
+                behavior = VARIATION_NAMES_BY_BANK[bank][effect][preset.variation]
+                detail = f"{BANK_EFFECTS[bank][effect][0]} · {behavior}"
+                color = BANK_COLORS[bank]
+            self.panel_control(
+                control, active=self.factory_slot == index, color=color,
+                label=preset.name, sublabel=detail,
+            )
+        self.panel_control(
+            controls["factory_previous"], color=BLUE,
+            dead=self.factory_page_index == 0,
+        )
+        self.panel_control(
+            controls["factory_next"], color=BLUE,
+            dead=self.factory_page_index >= page_count - 1,
+        )
 
     def legacy_sounds_page_v2(self):
         page_count = (len(LEGACY_SOUNDS) + 3) // 4
@@ -3462,7 +3587,209 @@ class PocketcosmUI:
             self.advanced_group_index = index
         return pages, index, pages[index]
 
+    def deep_edit_context(self):
+        """Return the exact edit target and its copy/paste compatibility key."""
+        identity = self.active_effect()
+        if identity is not None:
+            variation = self.active_variation(identity)
+            return ("effect", identity, variation), ("effect", identity)
+        legacy = self.active_legacy_sound()
+        if legacy is not None:
+            return ("legacy", legacy.key), ("legacy", legacy.family)
+        return ("none",), ("none",)
+
+    def deep_edit_snapshot(self):
+        """Capture only the current sound's editable state and construction."""
+        pages, _index, _specs = self.advanced_sound_specs()
+        keys = tuple(dict.fromkeys(spec[0] for page in pages for spec in page))
+        values = {key: self.state[key] for key in keys if key in self.state}
+        values["subdivision"] = self.state.get("subdivision", 0.5)
+        values["reverb_style"] = self.state.get("reverb_style", 0.0)
+        target, compatibility = self.deep_edit_context()
+        pattern = None
+        identity = self.active_effect()
+        if identity is not None:
+            pattern = self.effect_parameters.pattern(
+                identity, self.active_variation(identity)
+            )
+        return {
+            "target": target,
+            "compatibility": compatibility,
+            "values": copy.deepcopy(values),
+            "pattern": copy.deepcopy(pattern),
+        }
+
+    def ensure_deep_edit_session(self, *, force=False):
+        """Start a compare baseline whenever a new sound/behaviour is edited."""
+        if not hasattr(self, "deep_edit_baseline"):
+            self.deep_edit_baseline = None
+            self.deep_edit_undo = None
+            self.deep_edit_clipboard = None
+            self.deep_edit_compare_snapshot = None
+            self.deep_edit_compare_active = False
+            self.deep_edit_selected_key = None
+        target, _compatibility = self.deep_edit_context()
+        if (force or self.deep_edit_baseline is None
+                or self.deep_edit_baseline.get("target") != target):
+            self.deep_edit_baseline = self.deep_edit_snapshot()
+            self.deep_edit_undo = None
+            self.deep_edit_compare_snapshot = None
+            self.deep_edit_compare_active = False
+            pages, _index, specs = self.advanced_sound_specs()
+            if specs:
+                self.deep_edit_selected_key = specs[0][0]
+
+    def open_advanced_editor(self):
+        self.advanced_group_index = 0
+        self.ensure_deep_edit_session(force=True)
+        self.router.push("advanced_sound")
+
+    def deep_edit_spec(self):
+        pages, _index, specs = self.advanced_sound_specs()
+        all_specs = [spec for page in pages for spec in page]
+        selected = getattr(self, "deep_edit_selected_key", None)
+        spec = next((item for item in all_specs if item[0] == selected), None)
+        if spec is None and specs:
+            spec = specs[0]
+        if spec is None and all_specs:
+            spec = all_specs[0]
+        if spec is not None:
+            self.deep_edit_selected_key = spec[0]
+        return spec
+
+    def _send_deep_pattern(self):
+        identity = self.active_effect()
+        if identity == (2, 2):
+            self.send_arp_pattern()
+        elif identity == (0, 1):
+            self.send_seq_pattern()
+        elif identity in ((2, 0), (2, 1), (3, 0)):
+            self.send_mask_pattern(identity)
+
+    def apply_deep_edit_snapshot(self, snapshot):
+        """Apply a compatible snapshot without changing effect selection."""
+        if not isinstance(snapshot, dict):
+            return False
+        _target, compatibility = self.deep_edit_context()
+        if snapshot.get("compatibility") != compatibility:
+            return False
+        pages, _index, _specs = self.advanced_sound_specs()
+        supported = {spec[0] for page in pages for spec in page}
+        supported.update(("subdivision", "reverb_style"))
+        for key, value in snapshot.get("values", {}).items():
+            if key not in supported:
+                continue
+            self.set_value(key, value)
+            if key == "subdivision":
+                self.subdiv = min(
+                    range(len(SUBDIVISIONS)),
+                    key=lambda index: abs(SUBDIVISIONS[index][1] - value),
+                )
+            elif key == "reverb_style":
+                self.revstyle = max(0, min(len(REVERB_STYLES) - 1, round(value)))
+        identity = self.active_effect()
+        if identity is not None and snapshot.get("pattern") is not None:
+            self.effect_parameters.set_pattern(
+                identity, self.active_variation(identity), snapshot["pattern"]
+            )
+            self._send_deep_pattern()
+        return True
+
+    def begin_deep_edit(self):
+        self.ensure_deep_edit_session()
+        if self.deep_edit_compare_active:
+            self.toggle_deep_compare()
+        self.deep_edit_undo = self.deep_edit_snapshot()
+
+    def reset_deep_parameter(self):
+        spec = self.deep_edit_spec()
+        if spec is None:
+            return False
+        key = spec[0]
+        identity = self.active_effect()
+        if identity is not None:
+            parameter = next(
+                (item for item in schema_for(identity) if item.bridge_key == key), None
+            )
+        else:
+            parameter = next(
+                (item for item in legacy_schema(self.active_legacy_sound())
+                 if item.bridge_key == key), None
+            )
+        if parameter is None:
+            return False
+        self.begin_deep_edit()
+        self.set_value(key, parameter.default)
+        return True
+
+    def reset_deep_effect(self):
+        self.begin_deep_edit()
+        identity = self.active_effect()
+        if identity is not None:
+            values = default_bridge_values(identity)
+        else:
+            legacy = self.active_legacy_sound()
+            if legacy is None:
+                return False
+            values = {
+                **legacy_defaults(legacy),
+                **VARIANTS[legacy.mode][legacy.variant],
+            }
+        pages, _index, _specs = self.advanced_sound_specs()
+        supported = {spec[0] for page in pages for spec in page}
+        for key, value in values.items():
+            if key in supported:
+                self.set_value(key, value)
+        if identity is not None and self.effect_parameters.pattern(
+                identity, self.active_variation(identity)) is not None:
+            self.effect_parameters.set_pattern(
+                identity, self.active_variation(identity), None
+            )
+            self._send_deep_pattern()
+        return True
+
+    def undo_deep_edit(self):
+        self.ensure_deep_edit_session()
+        if self.deep_edit_undo is None:
+            return False
+        current = self.deep_edit_snapshot()
+        if not self.apply_deep_edit_snapshot(self.deep_edit_undo):
+            return False
+        self.deep_edit_undo = current
+        self.deep_edit_compare_active = False
+        return True
+
+    def copy_deep_effect(self):
+        self.ensure_deep_edit_session()
+        self.deep_edit_clipboard = self.deep_edit_snapshot()
+        return True
+
+    def can_paste_deep_effect(self):
+        _target, compatibility = self.deep_edit_context()
+        clipboard = getattr(self, "deep_edit_clipboard", None)
+        return bool(clipboard and clipboard.get("compatibility") == compatibility)
+
+    def paste_deep_effect(self):
+        if not self.can_paste_deep_effect():
+            return False
+        self.begin_deep_edit()
+        return self.apply_deep_edit_snapshot(self.deep_edit_clipboard)
+
+    def toggle_deep_compare(self):
+        self.ensure_deep_edit_session()
+        if not self.deep_edit_compare_active:
+            self.deep_edit_compare_snapshot = self.deep_edit_snapshot()
+            if not self.apply_deep_edit_snapshot(self.deep_edit_baseline):
+                return False
+            self.deep_edit_compare_active = True
+        else:
+            if not self.apply_deep_edit_snapshot(self.deep_edit_compare_snapshot):
+                return False
+            self.deep_edit_compare_active = False
+        return True
+
     def advanced_sound_page_v2(self):
+        self.ensure_deep_edit_session()
         labels = self.sound_labels()
         pages, group_index, specs = self.advanced_sound_specs()
         self.header_v2(
@@ -3504,10 +3831,64 @@ class PocketcosmUI:
                            label=SUBDIVISIONS[self.subdiv][0], sublabel="SYNC")
         self.panel_control(controls["advanced_verb"], active=True, color=PURPLE,
                            label=REVERB_STYLES[self.revstyle][0], sublabel="REVERB")
-        self.panel_control(controls["advanced_clock"],
-                           active=self.state["midiclock"] >= 0.5, color=BLUE)
+        self.panel_control(
+            controls["advanced_tools"], color=BLUE,
+            sublabel="RESET · UNDO · COPY · COMPARE",
+        )
         self.panel_control(controls["advanced_save"], color=ORANGE,
                            sublabel=f"SLOT {int(self.state['preset_slot']) + 1}")
+
+    def advanced_tools_page_v2(self):
+        self.ensure_deep_edit_session()
+        labels = self.sound_labels()
+        self.header_v2(f"EDIT TOOLS · {labels[1]} / {labels[2]}")
+        controls = {control.key: control for control in advanced_tool_controls()}
+        self.panel_control(controls["browser_back"], color=BLUE)
+        self.panel_control(controls["browser_done"], active=True, color=TEAL)
+        spec = self.deep_edit_spec()
+        if spec is None:
+            parameter_label, value_text, help_text = "NO PARAMETER", "—", ""
+        else:
+            key, parameter_label, low, high, _color, unit, curve = spec
+            value_text = self.fmt(self.state[key], low, high, unit, curve)
+            help_text = parameter_help(key, parameter_label)
+        self.panel_control(
+            controls["tool_parameter"], active=True, color=TEAL,
+            label=f"{parameter_label}  ·  {value_text}",
+            sublabel=help_text[:88],
+        )
+        self.panel_control(controls["tool_reset_parameter"], color=ORANGE,
+                           dead=spec is None, sublabel="SELECTED CONTROL")
+        self.panel_control(controls["tool_reset_effect"], color=RED,
+                           sublabel="ALL EDITS · UNDO AVAILABLE")
+        self.panel_control(
+            controls["tool_undo"], color=BLUE,
+            dead=self.deep_edit_undo is None,
+            sublabel="TOGGLE LAST EDIT / REDO",
+        )
+        self.panel_control(
+            controls["tool_copy"], color=PURPLE,
+            active=self.deep_edit_clipboard is not None,
+            sublabel="CURRENT BEHAVIOUR + PATTERN",
+        )
+        self.panel_control(
+            controls["tool_paste"], color=PURPLE,
+            dead=not self.can_paste_deep_effect(),
+            sublabel="MATCHING EFFECT OR LEGACY FAMILY",
+        )
+        self.panel_control(
+            controls["tool_compare"], color=GREEN,
+            active=self.deep_edit_compare_active,
+            label="EDITED" if self.deep_edit_compare_active else "COMPARE",
+            sublabel=("TAP TO RETURN TO EDIT" if self.deep_edit_compare_active
+                      else "TOGGLE ENTRY STATE / CURRENT EDIT"),
+        )
+        self.panel_control(
+            controls["tool_clock"], color=GOLD,
+            active=self.state["midiclock"] >= 0.5,
+            label="MIDI CLOCK ON" if self.state["midiclock"] >= 0.5 else "MIDI CLOCK OFF",
+            sublabel="EXTERNAL CLOCK OVERRIDES INTERNAL SWING",
+        )
 
     def arp_note_offsets(self, pattern=None):
         pattern = pattern or self.arp_pattern_state()
@@ -4406,6 +4787,7 @@ class PocketcosmUI:
 
     def mod_page(self):
         L = self.mod_layout()
+        self.motion.constrain_targets(self.available_motion_targets())
         for index, (rect, label) in enumerate(zip(
                 L["tabs"], ("ROUTES", "GESTURE", "SCENES", "MIDI"))):
             self.lamp(rect, (TEAL, PURPLE, ORANGE, BLUE)[index],
@@ -4581,10 +4963,14 @@ class PocketcosmUI:
             self.sound_home_page_v2()
         elif route in SOUND_ROUTES[1:]:
             self.sound_browser_page_v2()
+        elif route == "factory_sounds":
+            self.factory_sounds_page_v2()
         elif route == "legacy_sounds":
             self.legacy_sounds_page_v2()
         elif route == "advanced_sound":
             self.advanced_sound_page_v2()
+        elif route == "advanced_tools":
+            self.advanced_tools_page_v2()
         elif route == "arp_pattern":
             self.arp_pattern_page_v2()
         elif route == "arp_step":
@@ -4808,7 +5194,9 @@ class PocketcosmUI:
                 if control.key.startswith("motion_source_"):
                     self.motion.cycle_route_source(int(control.payload))
                 elif control.key.startswith("motion_target_"):
-                    self.motion.cycle_route_target(int(control.payload))
+                    self.motion.cycle_route_target(
+                        int(control.payload), self.available_motion_targets()
+                    )
                 elif control.key.startswith("motion_depth_"):
                     rect = self.control_rect(control)
                     self.drag = ("motion_depth", rect, int(control.payload))
@@ -4856,7 +5244,7 @@ class PocketcosmUI:
                     self.drag = ("scene_morph", rect, None)
                     self.update_scene_morph(rect, pos[0])
                 elif control.key == "scene_expression":
-                    self.motion.cycle_expression_target()
+                    self.motion.cycle_expression_target(self.available_motion_targets())
                     self.mark_motion_dirty()
                 elif control.key == "scene_clear":
                     self.motion.scenes = {"A": None, "B": None}
@@ -4995,6 +5383,8 @@ class PocketcosmUI:
                 self.set_root_route(self.router.root)
             elif control.key == "sound_references":
                 self.enter_reference_mode()
+            elif control.payload == "advanced_sound":
+                self.open_advanced_editor()
             else:
                 self.router.push(control.payload)
             return True
@@ -5020,8 +5410,32 @@ class PocketcosmUI:
                 self.legacy_page_index = min(page_count - 1, self.legacy_page_index + 1)
             elif control.key.startswith("legacy_"):
                 self.select_legacy_sound(int(control.payload))
-                self.advanced_group_index = 0
-                self.router.push("advanced_sound")
+                self.open_advanced_editor()
+            return True
+
+        if route == "factory_sounds":
+            controls = {
+                control.key: control for control in factory_sound_controls(
+                    self.factory_page_index, len(FACTORY_PRESETS)
+                )
+            }
+            control = controls_at(controls.values(), pos)
+            if control is None:
+                return False
+            page_count = max(1, math.ceil(len(FACTORY_PRESETS) / 8))
+            if control.key == "browser_back":
+                self.router.back()
+            elif control.key == "browser_done":
+                self.router.return_to_root()
+                self.set_root_route(self.router.root)
+            elif control.key == "factory_previous":
+                self.factory_page_index = max(0, self.factory_page_index - 1)
+            elif control.key == "factory_next":
+                self.factory_page_index = min(
+                    page_count - 1, self.factory_page_index + 1
+                )
+            elif control.key.startswith("factory_"):
+                self.recall_factory_v2(int(control.payload))
             return True
 
         if route in SOUND_ROUTES[1:]:
@@ -5050,7 +5464,7 @@ class PocketcosmUI:
                 self.router.push("sound_variation")
             elif control.key.startswith("variation_"):
                 self.select_variation(int(control.payload))
-                self.router.push("advanced_sound")
+                self.open_advanced_editor()
             elif control.key == "preset_bank":
                 self.sound_browser_preset_bank ^= 1
             elif control.key.startswith("preset_") and control.key not in (
@@ -5067,7 +5481,7 @@ class PocketcosmUI:
                 self.save_motion_preset()
                 self.save_layer_preset()
             elif control.key == "preset_advanced":
-                self.router.push("advanced_sound")
+                self.open_advanced_editor()
             return True
 
         if route == "advanced_sound":
@@ -5088,21 +5502,29 @@ class PocketcosmUI:
             if control is None:
                 return False
             if control.key == "browser_back":
+                if self.deep_edit_compare_active:
+                    self.toggle_deep_compare()
                 self.router.back()
             elif control.key == "browser_done":
+                if self.deep_edit_compare_active:
+                    self.toggle_deep_compare()
                 self.router.return_to_root()
                 self.set_root_route(self.router.root)
             elif control.key.startswith("advanced_group_"):
                 index = int(control.payload)
                 if pages[index]:
                     self.advanced_group_index = index
+                    self.deep_edit_selected_key = pages[index][0][0]
             elif control.key.startswith("advanced_") and control.key[9:].isdigit():
                 index = int(control.key[9:])
                 spec = specs[index]
+                self.begin_deep_edit()
+                self.deep_edit_selected_key = spec[0]
                 rect = self.control_rect(control)
                 self.drag = ("fader", rect, spec)
                 self._fader_value(rect, spec, pos[0])
             elif control.key == "advanced_builder":
+                self.begin_deep_edit()
                 if is_arp:
                     self.send_arp_pattern()
                     self.router.push("arp_pattern")
@@ -5115,18 +5537,53 @@ class PocketcosmUI:
             elif control.key == "advanced_demo":
                 self.toggle("demo")
             elif control.key == "advanced_sync":
+                self.begin_deep_edit()
                 self.subdiv = (self.subdiv + 1) % len(SUBDIVISIONS)
                 self.set_value("subdivision", SUBDIVISIONS[self.subdiv][1])
             elif control.key == "advanced_verb":
+                self.begin_deep_edit()
                 self.revstyle = (self.revstyle + 1) % len(REVERB_STYLES)
                 self.set_value("reverb_style", REVERB_STYLES[self.revstyle][1])
-            elif control.key == "advanced_clock":
-                self.toggle("midiclock")
+            elif control.key == "advanced_tools":
+                self.router.push("advanced_tools")
             elif control.key == "advanced_save":
+                if self.deep_edit_compare_active:
+                    self.toggle_deep_compare()
                 self.action("preset_save")
                 self.flash("preset_save")
                 self.save_motion_preset()
                 self.save_layer_preset()
+            return True
+
+        if route == "advanced_tools":
+            controls = {control.key: control for control in advanced_tool_controls()}
+            control = controls_at(controls.values(), pos)
+            if control is None:
+                return False
+            if control.key == "browser_back":
+                if self.deep_edit_compare_active:
+                    self.toggle_deep_compare()
+                self.router.back()
+            elif control.key == "browser_done":
+                if self.deep_edit_compare_active:
+                    self.toggle_deep_compare()
+                self.router.return_to_root()
+                self.set_root_route(self.router.root)
+            elif control.key == "tool_reset_parameter":
+                self.reset_deep_parameter()
+            elif control.key == "tool_reset_effect":
+                self.reset_deep_effect()
+            elif control.key == "tool_undo":
+                self.undo_deep_edit()
+            elif control.key == "tool_copy":
+                self.copy_deep_effect()
+            elif control.key == "tool_paste":
+                self.paste_deep_effect()
+            elif control.key == "tool_compare":
+                self.toggle_deep_compare()
+            elif control.key == "tool_clock":
+                self.begin_deep_edit()
+                self.toggle("midiclock")
             return True
 
         if route == "arp_pattern":
@@ -6022,7 +6479,9 @@ class PocketcosmUI:
                         return
                 for index, rect in enumerate(L["targets"]):
                     if rect.collidepoint(pos):
-                        self.motion.cycle_route_target(index)
+                        self.motion.cycle_route_target(
+                            index, self.available_motion_targets()
+                        )
                         self.mark_motion_dirty()
                         return
                 for index, rect in enumerate(L["depths"]):
@@ -6075,7 +6534,7 @@ class PocketcosmUI:
                     self.drag = ("scene_morph", L["morph"], None)
                     self.update_scene_morph(L["morph"], pos[0])
                 elif L["expression"].collidepoint(pos):
-                    self.motion.cycle_expression_target()
+                    self.motion.cycle_expression_target(self.available_motion_targets())
                     self.mark_motion_dirty()
                 elif L["clear_scenes"].collidepoint(pos):
                     self.motion.scenes = {"A": None, "B": None}

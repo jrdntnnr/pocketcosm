@@ -100,7 +100,8 @@ def main():
         "#X connect 377 15 393 0;",
         "#X connect 393 8 166 0;",
         "#X connect 66 15 309 0;",
-        "#X connect 309 3 167 0;",
+        "#X connect 309 3 402 0;",
+        "#X connect 309 4 167 0;",
     ):
         if connection not in bridge:
             raise SystemExit(f"effect/action bridge chain is broken: {connection}")

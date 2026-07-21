@@ -246,7 +246,7 @@ def advanced_sound_group_controls(
             TouchControl("advanced_builder", (118, 344, 108, 60), builder_label, "navigation"),
             TouchControl("advanced_sync", (234, 344, 88, 60), "SYNC", "selection"),
             TouchControl("advanced_verb", (330, 344, 88, 60), "VERB", "selection"),
-            TouchControl("advanced_clock", (426, 344, 88, 60), "CLOCK", "action"),
+            TouchControl("advanced_tools", (426, 344, 88, 60), "TOOLS", "navigation"),
             TouchControl("advanced_save", (522, 344, 100, 60), "SAVE", "action"),
         ))
     else:
@@ -254,9 +254,32 @@ def advanced_sound_group_controls(
             TouchControl("advanced_demo", (18, 344, 140, 60), "DEMO INPUT", "action"),
             TouchControl("advanced_sync", (166, 344, 104, 60), "SYNC", "selection"),
             TouchControl("advanced_verb", (278, 344, 104, 60), "REVERB", "selection"),
-            TouchControl("advanced_clock", (390, 344, 104, 60), "MIDI CLK", "action"),
+            TouchControl("advanced_tools", (390, 344, 104, 60), "TOOLS", "navigation"),
             TouchControl("advanced_save", (502, 344, 120, 60), "SAVE SLOT", "action"),
         ))
+    return tuple(controls)
+
+
+def advanced_tool_controls() -> tuple[TouchControl, ...]:
+    """Touch-safe edit operations kept off the primary parameter pages."""
+    controls = list(browser_header_controls())
+    controls.append(TouchControl(
+        "tool_parameter", (18, 64, 604, 58), "SELECTED PARAMETER", "status",
+    ))
+    rows = (
+        (("tool_reset_parameter", "RESET PARAM"), ("tool_reset_effect", "RESET EFFECT")),
+        (("tool_undo", "UNDO / REDO"), ("tool_copy", "COPY EFFECT")),
+        (("tool_paste", "PASTE EFFECT"), ("tool_compare", "COMPARE")),
+    )
+    for row, pair in enumerate(rows):
+        for column, (key, label) in enumerate(pair):
+            controls.append(TouchControl(
+                key, (18 + column * 310, 130 + row * 66, 294, 58),
+                label, "action",
+            ))
+    controls.append(TouchControl(
+        "tool_clock", (18, 328, 604, 58), "MIDI CLOCK", "action",
+    ))
     return tuple(controls)
 
 
@@ -705,14 +728,33 @@ def sound_home_controls() -> tuple[TouchControl, ...]:
         ("sound_edit", "EDIT CURRENT SOUND", "advanced_sound"),
         ("sound_presets", "PRESETS 1–16", "sound_preset"),
         ("sound_effects", "CHOOSE EFFECT", "sound_bank"),
+        ("sound_factory", "FACTORY V2 SOUNDS", "factory_sounds"),
         ("sound_legacy", "LEGACY SOUNDS", "legacy_sounds"),
         ("sound_references", "REFERENCE SOUNDS", "reference"),
     )
     for index, (key, label, route) in enumerate(choices):
         controls.append(TouchControl(
-            key, (18, 66 + index * 68, 604, 60), label, "navigation",
+            key, (18, 62 + index * 64, 604, 58), label, "navigation",
             payload=route,
         ))
+    return tuple(controls)
+
+
+def factory_sound_controls(page: int, count: int) -> tuple[TouchControl, ...]:
+    """Eight-sound page for the immutable Factory V2 bank."""
+    page = max(0, int(page))
+    start = page * 8
+    controls = list(browser_header_controls())
+    for offset, index in enumerate(range(start, min(count, start + 8))):
+        column, row = offset % 2, offset // 2
+        controls.append(TouchControl(
+            f"factory_{index}", (18 + column * 310, 64 + row * 66, 294, 58),
+            f"FACTORY {index + 1}", "selection", payload=index,
+        ))
+    controls.extend((
+        TouchControl("factory_previous", (18, 328, 294, 58), "PREVIOUS", "navigation"),
+        TouchControl("factory_next", (328, 328, 294, 58), "NEXT", "navigation"),
+    ))
     return tuple(controls)
 
 
