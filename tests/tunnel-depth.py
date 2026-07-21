@@ -67,8 +67,10 @@ def main():
     scheduler = (ROOT / "pt-ambient-scheduler.pd").read_text(encoding="utf-8")
     for token in (
         "pt-tunnel-cycle;", "r pc-tunnel-cycle;",
-        "r pc-tunnel-scan-direction;", r"if($f8==1\,",
-        r"if($f4==1\,-abs($f7)", r"if($f6<0.5\,-1\,1)",
+        "r pc-tunnel-scan-direction;", r"if($f4==1\,",
+        r"if($f10==1\,-abs($f7)", r"if($f6<0.5\,-1\,1)",
+        r"$f7*0.04", r"$f7*0.85",
+        "connect 64 0 37 9;",
     ):
         require(scheduler, token, "Behaviour-aware cyclic read scan")
 

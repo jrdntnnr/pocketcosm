@@ -52,6 +52,10 @@ def main():
             }}}, "constellation": {"variations": {"3": {
                 "constellation.particle_rate": 2.4,
                 "constellation.reverse_chance": 0.68,
+            }}}, "mosaic": {"variations": {"2": {
+                "mosaic.fragment_size": 920,
+                "mosaic.position_jitter": 0.44,
+                "mosaic.reverse_chance": 0.31,
             }}}}},
         )
         project_id = created["id"]
@@ -98,6 +102,13 @@ def main():
             raise SystemExit(
                 f"CONSTELLATION Hero state did not round-trip: {constellation}"
             )
+        mosaic = loaded["effects"]["effects"]["mosaic"]["variations"]["2"]
+        if mosaic != {
+            "mosaic.fragment_size": 920.0,
+            "mosaic.position_jitter": 0.44,
+            "mosaic.reverse_chance": 0.31,
+        }:
+            raise SystemExit(f"MOSAIC Hero state did not round-trip: {mosaic}")
         if json.loads(motion.read_text(encoding="utf-8"))["motion"] != 1:
             raise SystemExit("motion preset companion was not restored")
         if not (loops / "slot-2.wav").exists():

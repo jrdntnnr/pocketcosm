@@ -44,6 +44,11 @@ def main():
         "constellation.particle_rate", "constellation.reverse_chance",
     }.issubset(constellation_targets):
         raise SystemExit("MIDI learn lacks CONSTELLATION's Hero controls")
+    mosaic_targets = {item[0] for item in midi_destinations_for_effect((0, 0))}
+    if not {
+        "mosaic.fragment_size", "mosaic.position_jitter", "mosaic.reverse_chance",
+    }.issubset(mosaic_targets):
+        raise SystemExit("MIDI learn lacks MOSAIC's Hero controls")
 
     arp_midi = MidiMappingEngine()
     arp_midi.arm("arp.note_length")

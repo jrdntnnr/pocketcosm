@@ -45,7 +45,7 @@ def main():
     ):
         require(bridge, f"s {receiver};", f"UI bridge for {receiver}")
 
-    direction = (ROOT / "pt-constellation-direction.pd").read_text(encoding="utf-8")
+    direction = (ROOT / "pt-ambient-read-direction.pd").read_text(encoding="utf-8")
     for token in (
         "r pc-constellation-reverse-chance;", "r pc-effect-variation;",
         "r pc-ambient-profile;", r"if($f3==0\,1",
@@ -56,7 +56,7 @@ def main():
 
     scheduler = (ROOT / "pt-ambient-scheduler.pd").read_text(encoding="utf-8")
     for token in (
-        "pt-constellation-direction;", "r pc-constellation-particle-rate;",
+        "pt-ambient-read-direction;", "r pc-constellation-particle-rate;",
         "clip 0.25 4;", r"if($f2==2\,1/max(0.25\,$f4)\,1)",
         r"if(($f3==2)&&($f5==3)\,0.55",
         "connect 12 1 69 0;", "connect 69 0 39 1;",

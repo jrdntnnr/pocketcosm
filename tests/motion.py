@@ -32,6 +32,8 @@ def base_state():
         "tunnel_descent_interval": -12.0, "tunnel_resonance": 0.45,
         "constellation_particle_rate": 1.0,
         "constellation_reverse_chance": 0.5,
+        "mosaic_fragment_size": 1800.0, "mosaic_position_jitter": 1.0,
+        "mosaic_reverse_chance": 0.0,
         "arp_gate": 0.72, "arp_voice_mix": 0.82,
         "arp_length": 8.0, "arp_swing": 0.0,
     }
@@ -117,6 +119,16 @@ def main():
     if abs(constellation_b["constellation_particle_rate"]
            - constellation_a["constellation_particle_rate"]) < 0.01:
         raise SystemExit("Motion cannot reach CONSTELLATION's particle rate")
+    engine.routes[0] = {
+        "source": 1, "target": motion.ROUTE_TARGETS.index("FRAGMENT SIZE"),
+        "depth": 1.0,
+    }
+    engine.reset_smoothing()
+    mosaic_base = dict(base_state(), mosaic_fragment_size=1800.0)
+    mosaic_a = engine.tick(16.0, mosaic_base, 120, -30, load_ui().AMBIENT_XY_SPEC)
+    mosaic_b = engine.tick(16.5, mosaic_base, 120, -30, load_ui().AMBIENT_XY_SPEC)
+    if abs(mosaic_b["mosaic_fragment_size"] - mosaic_a["mosaic_fragment_size"]) < 10:
+        raise SystemExit("Motion cannot reach MOSAIC's fragment construction")
 
     # Gesture capture is bounded, automatically loops, and interpolates rather
     # than stepping between sparse touch events.
@@ -172,6 +184,9 @@ def main():
         ("tunnel_resonance", 0.45),
         ("constellation_particle_rate", 1.0),
         ("constellation_reverse_chance", 0.5),
+        ("mosaic_fragment_size", 1800.0),
+        ("mosaic_position_jitter", 1.0),
+        ("mosaic_reverse_chance", 0.0),
     ):
         if abs(migrated[key] - expected) > 1e-6:
             raise SystemExit(f"legacy Motion scene migrated {key} incorrectly: {migrated[key]}")

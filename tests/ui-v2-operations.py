@@ -161,6 +161,12 @@ def main():
                 "constellation_particle_rate", "constellation_reverse_chance",
         }:
             raise SystemExit("v2 advanced editor did not expose CONSTELLATION's Hero page")
+        controller.select_effect(0, 0)
+        if {spec[0] for spec in controller.advanced_sound_specs()[2]} != {
+                "mosaic_fragment_size", "mosaic_position_jitter",
+                "mosaic_reverse_chance",
+        }:
+            raise SystemExit("v2 advanced editor did not expose MOSAIC's Hero page")
         identity = controller.active_effect()
         if identity not in ((1, 0), (1, 1), (1, 2), (0, 0)):
             controller.select_effect(1, 0)

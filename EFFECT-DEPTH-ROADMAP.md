@@ -169,10 +169,10 @@ discontinuities; legacy ARP Down/Random preset routing remains active.
 
 ### MOSAIC
 
-- [ ] Replace the legacy-style editor with Memory, Fragment Size, Position
+- [x] Replace the legacy-style editor with Memory, Fragment Size, Position
   Jitter, Evolution, Regenerate, Pitch Set, Overlap, Reverse Chance, and Spread.
-- [ ] Remove or repurpose Tempo only after confirming no active-core consumer.
-- [ ] Make SHARDS, OCTAVES, FIFTHS, and DRIFT alter the active Ambient Core
+- [x] Remove or repurpose Tempo only after confirming no active-core consumer.
+- [x] Make SHARDS, OCTAVES, FIFTHS, and DRIFT alter the active Ambient Core
   pitch/scheduler topology.
 
 Acceptance gate: each hero's four behaviours remain recognizably related but
@@ -195,7 +195,8 @@ smoothed harmonic level, and Unison/Fifth/Octave safety range. Both reservoir
 voices and stereo harmonic injection obey the range; neutral and fully pitched
 offline renders are measurably distinct. These controls round-trip with effect
 memory, projects, recovery, A/B scenes, MIDI, and safe continuous Motion routes.
-Hero-specific interval, direction, and topology controls remain open below.
+Hero-specific interval, direction, and topology controls are implemented in the
+per-hero notes below.
 
 BLOOM now adds a dedicated Hero page with a stored -12 to +12 semitone
 harmonic interval, while its shared Pitch page supplies harmonic mix and its
@@ -225,6 +226,19 @@ probability with deterministic slow-arc variation. Reverse ramps are bounded by
 the captured-history length, and RANDOM also uses a dedicated sparse-energy
 topology. Three authored density/direction renders and all four Behaviour
 renders are stereo, unclipped, and measurably distinct.
+
+MOSAIC now presents the requested Memory, Fragment Size, Position Jitter,
+Evolution, Regenerate, Pitch Set, Overlap, Reverse Chance, and Spread across
+its purpose pages; the old inactive Tempo control remains absent. Fragment Size
+scales particle duration independently, Position Jitter controls scan-offset
+motion, and reverse probability uses Behaviour-weighted deterministic events.
+A 20% minimum movement floor prevents static regenerative comb build-up while
+the UI still presents it as the bottom of the useful range, and bounded
+short-fragment energy compensation keeps shards audible. SHARDS, OCTAVES,
+FIFTHS, and DRIFT now select distinct harmonic pairs/levels in addition to
+their scheduler, envelope, diffusion, and feedback differences. Three authored
+fragment renders, all four Behaviour renders, and the 65-second evolution render
+are stereo, unclipped, measurably distinct, and free of positive tail growth.
 
 ## Phase 3 — Micro Loop construction
 

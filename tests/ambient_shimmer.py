@@ -18,7 +18,7 @@ def main():
     if "r pc-ambient-profile;" not in patch or "sel 0 1 2 3;" not in patch:
         raise AssertionError("pitch injection is not selected by hero profile")
     for profile, (left, right, amount) in EXPECTED.items():
-        if profile in (0, 1):
+        if profile in (0, 1, 3):
             continue
         token = f"{left:g} {right:g} {amount:g};"
         if token not in patch:
@@ -49,6 +49,11 @@ def main():
             or "pack f f f;" not in tunnel
             or "pt-tunnel-harmonics;" not in patch):
         raise AssertionError("TUNNEL descent/Behaviour pitch topology is not active")
+    mosaic = (ROOT / "pt-mosaic-harmonics.pd").read_text(encoding="utf-8")
+    if ("12 -12 0.55;" not in mosaic or "7 -7 0.4;" not in mosaic
+            or "r pc-effect-variation;" not in mosaic
+            or "pt-mosaic-harmonics;" not in patch):
+        raise AssertionError("MOSAIC Behaviour pitch topology is not active")
     print("Ambient profile pitch-injection test passed")
 
 

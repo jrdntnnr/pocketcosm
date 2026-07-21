@@ -87,6 +87,8 @@ _BRIDGE_DEFAULTS = {
     "tunnel_cycle_period": 12000, "tunnel_scan_direction": -1,
     "tunnel_descent_interval": -12, "tunnel_resonance": 0.45,
     "constellation_particle_rate": 1, "constellation_reverse_chance": 0.5,
+    "mosaic_fragment_size": 1800, "mosaic_position_jitter": 1,
+    "mosaic_reverse_chance": 0,
 }
 
 _EFFECT_BRIDGE_DEFAULTS = {
@@ -116,7 +118,7 @@ def _p(effect, name, bridge, label, low, high, unit, curve, group, *receivers,
 # explicitly common post-processor rather than pretending to be unique DSP.
 _DEFINITIONS = {
     "mosaic": (
-        ("memory", "ambient_time", "MEMORY / FRAGMENT", 0, 1, "%", "lin", "CORE", "pt-ambient-scheduler.pd"),
+        ("memory", "ambient_time", "MEMORY", 0, 1, "%", "lin", "CORE", "pt-ambient-scheduler.pd"),
         ("evolution", "ambient_evolution", "EVOLUTION / OVERLAP", 0, 1, "%", "lin", "CORE", "pt-ambient-scheduler.pd"),
         ("regenerate", "ambient_regenerate", "REGENERATE", 0, 1, "%", "lin", "CORE", "pt-ambient-core.pd"),
         ("voice_count", "ambient_voice_count", "OVERLAP VOICES", 1, 8, "voices", "lin", "CORE", "pt-ambient-scheduler.pd"),
@@ -136,6 +138,9 @@ _DEFINITIONS = {
         ("pitch_probability", "ambient_pitch_probability", "PITCH CHANCE", 0, 1, "%", "lin", "PITCH", "pt-ambient-voice.pd"),
         ("harmonic_level", "ambient_harmonic_level", "HARMONIC LEVEL", 0, 1, "%", "lin", "PITCH", "pt-ambient-shimmer.pd"),
         ("pitch_range", "ambient_pitch_range", "PITCH RANGE", 0, 2, "pitchrange", "lin", "PITCH", "pt-ambient-voice.pd", "pt-ambient-shimmer.pd"),
+        ("fragment_size", "mosaic_fragment_size", "FRAGMENT SIZE", 120, 6000, "ms", "log", "HERO", "pt-ambient-scheduler.pd"),
+        ("position_jitter", "mosaic_position_jitter", "POSITION JITTER", 0.2, 1, "%", "lin", "HERO", "pt-ambient-scheduler.pd"),
+        ("reverse_chance", "mosaic_reverse_chance", "REVERSE CHANCE", 0, 1, "%", "lin", "HERO", "pt-ambient-read-direction.pd"),
     ),
     "seq": (
         ("step_length", "grain", "STEP LENGTH", 40, 900, "ms", "log", "CORE", "pt-microloop.pd"),
@@ -225,7 +230,7 @@ _DEFINITIONS = {
         ("harmonic_level", "ambient_harmonic_level", "HARMONIC LEVEL", 0, 1, "%", "lin", "PITCH", "pt-ambient-shimmer.pd"),
         ("pitch_range", "ambient_pitch_range", "PITCH RANGE", 0, 2, "pitchrange", "lin", "PITCH", "pt-ambient-voice.pd", "pt-ambient-shimmer.pd"),
         ("particle_rate", "constellation_particle_rate", "PARTICLE RATE", 0.25, 4, "x", "log", "HERO", "pt-ambient-scheduler.pd"),
-        ("reverse_chance", "constellation_reverse_chance", "RANDOM REVERSE", 0, 1, "%", "lin", "HERO", "pt-constellation-direction.pd"),
+        ("reverse_chance", "constellation_reverse_chance", "RANDOM REVERSE", 0, 1, "%", "lin", "HERO", "pt-ambient-read-direction.pd"),
     ),
     "blocks": (
         ("block_size", "grain", "BLOCK SIZE", 30, 350, "ms", "log", "CORE", "pt-glitch.pd"),

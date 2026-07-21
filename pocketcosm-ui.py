@@ -620,6 +620,8 @@ _EFFECT_PARAMETER_COLORS = {
     "tunnel_descent_interval": BLUE, "tunnel_resonance": ORANGE,
     "constellation_particle_rate": GOLD,
     "constellation_reverse_chance": PURPLE,
+    "mosaic_fragment_size": TEAL, "mosaic_position_jitter": GOLD,
+    "mosaic_reverse_chance": PURPLE,
 }
 EDIT_SLIDERS_BY_EFFECT = {
     identity: tuple(
@@ -678,6 +680,8 @@ PARAM_KEYS = ("grain", "delay", "bpm", "pitch", "pitchmix", "texture",
               "tunnel_cycle_period", "tunnel_scan_direction",
               "tunnel_descent_interval", "tunnel_resonance",
               "constellation_particle_rate", "constellation_reverse_chance",
+              "mosaic_fragment_size", "mosaic_position_jitter",
+              "mosaic_reverse_chance",
               "arp_gate", "arp_voice_mix", "arp_length", "arp_swing")
 
 
@@ -706,6 +710,8 @@ DEFAULTS = {
     "tunnel_descent_interval": -12.0, "tunnel_resonance": 0.45,
     "constellation_particle_rate": 1.0,
     "constellation_reverse_chance": 0.5,
+    "mosaic_fragment_size": 1800.0, "mosaic_position_jitter": 1.0,
+    "mosaic_reverse_chance": 0.0,
     "ambient_capture": 0.82, "ambient_time": 0.1875,
     "ambient_evolution": 0.5, "ambient_regenerate": 0.45,
     "ambient_seed": 1701.0,

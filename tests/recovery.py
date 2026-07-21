@@ -40,6 +40,10 @@ def main():
         }}}, "constellation": {"variations": {"2": {
             "constellation.particle_rate": 3.1,
             "constellation.reverse_chance": 0.27,
+        }}}, "mosaic": {"variations": {"1": {
+            "mosaic.fragment_size": 3600,
+            "mosaic.position_jitter": 0.72,
+            "mosaic.reverse_chance": 0.18,
         }}}}}
         first = journal.checkpoint(
             {"bpm": 100, "mix": 0.8}, {"routes": []}, "alpha",
