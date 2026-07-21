@@ -150,8 +150,8 @@ discontinuities; legacy ARP Down/Random preset routing remains active.
 
 ### BLOOM
 
-- [ ] Add harmonic interval/mix, swell attack/release, bloom density, and spread.
-- [ ] Make MIST, BLOOM, PULSE, and BACKWASH distinct scheduler/voice/feedback
+- [x] Add harmonic interval/mix, swell attack/release, bloom density, and spread.
+- [x] Make MIST, BLOOM, PULSE, and BACKWASH distinct scheduler/voice/feedback
   behaviours in the active core.
 
 ### TUNNEL
@@ -196,6 +196,15 @@ voices and stereo harmonic injection obey the range; neutral and fully pitched
 offline renders are measurably distinct. These controls round-trip with effect
 memory, projects, recovery, A/B scenes, MIDI, and safe continuous Motion routes.
 Hero-specific interval, direction, and topology controls remain open below.
+
+BLOOM now adds a dedicated Hero page with a stored -12 to +12 semitone
+harmonic interval, while its shared Pitch page supplies harmonic mix and its
+Core/Character pages expose swell envelope, density, spread, diffusion, and
+damping. MIST uses a quieter, diffuse reservoir-voice topology, BLOOM retains
+the full upward swell, PULSE uses short high-energy particles, and BACKWASH
+reverses the authored harmonic interval as well as using its long reverse-feel
+feedback arc. Three-way interval renders and all four Behaviour renders are
+stereo, unclipped, and measurably distinct.
 
 ## Phase 3 — Micro Loop construction
 

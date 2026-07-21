@@ -27,6 +27,7 @@ def base_state():
         "ambient_release": 1800.0, "ambient_width": 0.85,
         "ambient_diffusion_depth": 0.72, "ambient_damping": 0.35,
         "ambient_pitch_probability": 1.0, "ambient_harmonic_level": 1.0,
+        "bloom_harmonic_interval": 12.0,
         "arp_gate": 0.72, "arp_voice_mix": 0.82,
         "arp_length": 8.0, "arp_swing": 0.0,
     }
@@ -77,6 +78,16 @@ def main():
     pitch_b = engine.tick(12.5, pitch_base, 120, -30, load_ui().AMBIENT_XY_SPEC)
     if abs(pitch_b["ambient_harmonic_level"] - pitch_a["ambient_harmonic_level"]) < 0.01:
         raise SystemExit("Motion cannot reach Ambient pitch depth")
+    engine.routes[0] = {
+        "source": 1, "target": motion.ROUTE_TARGETS.index("BLOOM INTERVAL"),
+        "depth": 1.0,
+    }
+    engine.reset_smoothing()
+    interval_base = dict(base_state(), bloom_harmonic_interval=0.0)
+    interval_a = engine.tick(13.0, interval_base, 120, -30, load_ui().AMBIENT_XY_SPEC)
+    interval_b = engine.tick(13.5, interval_base, 120, -30, load_ui().AMBIENT_XY_SPEC)
+    if abs(interval_b["bloom_harmonic_interval"] - interval_a["bloom_harmonic_interval"]) < 0.1:
+        raise SystemExit("Motion cannot reach BLOOM's harmonic interval")
 
     # Gesture capture is bounded, automatically loops, and interpolates rather
     # than stepping between sparse touch events.

@@ -34,7 +34,7 @@ def main():
                     or parameter.low >= parameter.high
                     or parameter.curve not in ("lin", "log")
                     or parameter.group not in (
-                        "CORE", "RHYTHM", "CHARACTER", "SHARED", "PITCH"
+                        "CORE", "RHYTHM", "CHARACTER", "SHARED", "PITCH", "HERO"
                     )
                     or not parameter.low <= parameter.default <= parameter.high
                     or not parameter.receivers):

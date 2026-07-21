@@ -99,6 +99,8 @@ def main():
             ("advanced-sound", "play", ("sound_home", "sound_preset", "advanced_sound"), {}),
             ("advanced-pitch", "play", ("sound_home", "sound_preset", "advanced_sound"),
              {"advanced_group_index": 4}),
+            ("advanced-hero", "play", ("sound_home", "sound_preset", "advanced_sound"),
+             {"advanced_group_index": 5}),
             ("arp-pattern", "play", ("sound_home", "advanced_sound", "arp_pattern"), {}),
             ("arp-step", "play", ("sound_home", "advanced_sound", "arp_pattern", "arp_step"), {}),
             ("arp-notes", "play", ("sound_home", "advanced_sound", "arp_pattern", "arp_notes"), {}),

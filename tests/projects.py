@@ -45,6 +45,7 @@ def main():
                 "arp.note_length": 144, "arp.root_pitch": -5,
             }}, "patterns": {"0": arp_pattern}}, "bloom": {"variations": {"2": {
                 "bloom.pitch_probability": 0.42, "bloom.harmonic_level": 0.73,
+                "bloom.harmonic_interval": 5,
             }}}}},
         )
         project_id = created["id"]
@@ -71,7 +72,9 @@ def main():
         if loaded["effects"]["effects"]["arp"]["patterns"]["0"] != arp_pattern:
             raise SystemExit("authored ARP pattern did not round-trip with project")
         bloom = loaded["effects"]["effects"]["bloom"]["variations"]["2"]
-        if bloom != {"bloom.pitch_probability": 0.42, "bloom.harmonic_level": 0.73}:
+        if bloom != {"bloom.pitch_probability": 0.42,
+                     "bloom.harmonic_level": 0.73,
+                     "bloom.harmonic_interval": 5.0}:
             raise SystemExit(f"Ambient pitch state did not round-trip: {bloom}")
         if json.loads(motion.read_text(encoding="utf-8"))["motion"] != 1:
             raise SystemExit("motion preset companion was not restored")

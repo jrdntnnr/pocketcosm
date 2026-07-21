@@ -580,8 +580,8 @@ EDIT_SLIDERS_BY_EFFECT = {
     ),
 }
 
-ADVANCED_GROUPS = ("CORE", "RHYTHM", "CHARACTER", "SHARED", "PITCH")
-ADVANCED_GROUP_COLORS = (TEAL, GOLD, ORANGE, PURPLE, GREEN)
+ADVANCED_GROUPS = ("CORE", "RHYTHM", "CHARACTER", "SHARED", "PITCH", "HERO")
+ADVANCED_GROUP_COLORS = (TEAL, GOLD, ORANGE, PURPLE, GREEN, RED)
 
 
 def edit_sliders_for_group(identity, group):
@@ -615,6 +615,7 @@ _EFFECT_PARAMETER_COLORS = {
     "ambient_diffusion_depth": TEAL, "ambient_damping": ORANGE,
     "ambient_pitch_set": GREEN, "ambient_pitch_probability": GOLD,
     "ambient_harmonic_level": BLUE, "ambient_pitch_range": PURPLE,
+    "bloom_harmonic_interval": RED,
 }
 EDIT_SLIDERS_BY_EFFECT = {
     identity: tuple(
@@ -669,6 +670,7 @@ PARAM_KEYS = ("grain", "delay", "bpm", "pitch", "pitchmix", "texture",
               "ambient_width", "ambient_diffusion_depth", "ambient_damping",
               "ambient_pitch_set", "ambient_pitch_probability",
               "ambient_harmonic_level", "ambient_pitch_range",
+              "bloom_harmonic_interval",
               "arp_gate", "arp_voice_mix", "arp_length", "arp_swing")
 
 
@@ -692,6 +694,7 @@ DEFAULTS = {
     "ambient_diffusion_depth": 0.72, "ambient_damping": 0.35,
     "ambient_pitch_set": 3.0, "ambient_pitch_probability": 1.0,
     "ambient_harmonic_level": 1.0, "ambient_pitch_range": 2.0,
+    "bloom_harmonic_interval": 12.0,
     "ambient_capture": 0.82, "ambient_time": 0.1875,
     "ambient_evolution": 0.5, "ambient_regenerate": 0.45,
     "ambient_seed": 1701.0,
@@ -3083,7 +3086,8 @@ class PocketcosmUI:
                 active=index == group_index,
                 color=ADVANCED_GROUP_COLORS[index] if count else MUTED,
                 label="OUTPUT" if group == "SHARED" else group,
-                sublabel=f"{count} CONTROLS" if count else "NOT USED",
+                sublabel=("1 CONTROL" if count == 1 else
+                          f"{count} CONTROLS" if count else "NOT USED"),
             )
         for index, spec in enumerate(specs):
             self.fader(self.control_rect(controls[f"advanced_{index}"]), spec[4],

@@ -1,7 +1,7 @@
 #N canvas 20 20 1240 820 10;
 #X obj 20 20 netreceive -u 9001;
 #X obj 20 50 route set action sync;
-#X obj 20 85 route demo freeze bypass mode grain delay bpm pitch pitchmix texture density onset tone feedback space mix loop_record loop_play loop_reverse loop_route preset_slot loop_halfspeed subdivision reverb_style midiclock clouds_mode input_gain output_gain master_volume variant source_monitor loop_monitor mod_depth mod_rate loop_quantize loop_bars effect_variation event_direction midi_custom ambient_capture ambient_time ambient_evolution ambient_regenerate ambient_seed arp_gate arp_voice_mix arp_length arp_swing arp_octaves arp_scale arp_direction arp_step_0 arp_step_1 arp_step_2 arp_step_3 arp_step_4 arp_step_5 arp_step_6 arp_step_7 arp_step_8 arp_step_9 arp_step_10 arp_step_11 arp_step_12 arp_step_13 arp_step_14 arp_step_15 arp_note_0 arp_note_1 arp_note_2 arp_note_3 arp_note_4 arp_note_5 arp_note_6 arp_note_7 arp_note_count arp_seed arp_onset_reset ambient_capture_policy ambient_voice_count ambient_particle_life ambient_attack ambient_release ambient_width ambient_diffusion_depth ambient_damping ambient_pitch_set ambient_pitch_probability ambient_harmonic_level ambient_pitch_range;
+#X obj 20 85 route demo freeze bypass mode grain delay bpm pitch pitchmix texture density onset tone feedback space mix loop_record loop_play loop_reverse loop_route preset_slot loop_halfspeed subdivision reverb_style midiclock clouds_mode input_gain output_gain master_volume variant source_monitor loop_monitor mod_depth mod_rate loop_quantize loop_bars effect_variation event_direction midi_custom ambient_capture ambient_time ambient_evolution ambient_regenerate ambient_seed arp_gate arp_voice_mix arp_length arp_swing arp_octaves arp_scale arp_direction arp_step_0 arp_step_1 arp_step_2 arp_step_3 arp_step_4 arp_step_5 arp_step_6 arp_step_7 arp_step_8 arp_step_9 arp_step_10 arp_step_11 arp_step_12 arp_step_13 arp_step_14 arp_step_15 arp_note_0 arp_note_1 arp_note_2 arp_note_3 arp_note_4 arp_note_5 arp_note_6 arp_note_7 arp_note_count arp_seed arp_onset_reset ambient_capture_policy ambient_voice_count ambient_particle_life ambient_attack ambient_release ambient_width ambient_diffusion_depth ambient_damping ambient_pitch_set ambient_pitch_probability ambient_harmonic_level ambient_pitch_range bloom_harmonic_interval;
 #X obj 20 130 t f f;
 #X obj 20 160 s pc-demo;
 #X obj 85 160 s pc-demo-r;
@@ -229,6 +229,7 @@
 #X obj 720 810 s pc-ambient-pitch-probability;
 #X obj 930 810 s pc-ambient-harmonic-level;
 #X obj 1120 810 s pc-ambient-pitch-range;
+#X obj 550 840 s pc-bloom-harmonic-interval;
 #X connect 0 0 1 0;
 #X connect 1 0 2 0;
 #X connect 1 1 66 0;
@@ -394,3 +395,4 @@
 #X connect 2 88 227 0;
 #X connect 2 89 228 0;
 #X connect 2 90 229 0;
+#X connect 2 91 230 0;

@@ -28,7 +28,7 @@ def main():
     bloom_targets = {item[0] for item in midi_destinations_for_effect((1, 0))}
     if not {
         "bloom.pitch_set", "bloom.pitch_probability",
-        "bloom.harmonic_level", "bloom.pitch_range",
+        "bloom.harmonic_level", "bloom.pitch_range", "bloom.harmonic_interval",
     }.issubset(bloom_targets):
         raise SystemExit("MIDI learn lacks the Ambient Pitch page")
 

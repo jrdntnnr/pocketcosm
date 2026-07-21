@@ -37,7 +37,7 @@ def main():
     label_signatures = set()
     for identity in sorted(identities):
         specs = ui.edit_sliders_for_effect(identity)
-        if not 6 <= len(specs) <= 20:
+        if not 6 <= len(specs) <= 24:
             raise AssertionError(f"{identity} editor has an implausible control count")
         keys = [spec[0] for spec in specs]
         labels = tuple(spec[1] for spec in specs)

@@ -66,6 +66,8 @@ python3 -m py_compile tests/ambient_shimmer.py
 python3 -m py_compile tests/ambient_controls.py
 python3 -m py_compile tests/ambient-depth.py
 python3 -m py_compile tests/ambient-pitch.py
+python3 -m py_compile tests/bloom-depth.py
+python3 -m py_compile tests/render_distinction.py
 python3 -m py_compile tests/hardware_session.py
 python3 -m py_compile tests/hardware_clock_soak.py
 python3 -m py_compile tests/recording_probes.py
@@ -132,6 +134,7 @@ tests/ambient_shimmer.py
 tests/ambient_controls.py
 tests/ambient-depth.py
 tests/ambient-pitch.py
+tests/bloom-depth.py
 tests/hardware_session.py
 tests/hardware_clock_soak.py
 tests/calibration.py

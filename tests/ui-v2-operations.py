@@ -145,6 +145,11 @@ def main():
             "ambient_harmonic_level", "ambient_pitch_range",
         }:
             raise SystemExit("v2 advanced editor did not expose the Ambient Pitch page")
+        controller.select_effect(1, 0)
+        controller.pointer_down(center(by_key(grouped, "advanced_group_5")))
+        if (controller.advanced_group_index != 5
+                or controller.advanced_sound_specs()[2][0][0] != "bloom_harmonic_interval"):
+            raise SystemExit("v2 advanced editor did not expose BLOOM's Hero page")
         identity = controller.active_effect()
         if identity not in ((1, 0), (1, 1), (1, 2), (0, 0)):
             controller.select_effect(1, 0)

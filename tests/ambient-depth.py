@@ -32,7 +32,7 @@ def main():
         names = {parameter.name for parameter in parameters}
         if not SHARED_DEPTH.issubset(names):
             raise AssertionError(f"ambient editor {identity} lacks topology depth")
-        for group in ("CORE", "RHYTHM", "CHARACTER", "SHARED", "PITCH"):
+        for group in ("CORE", "RHYTHM", "CHARACTER", "SHARED", "PITCH", "HERO"):
             if len([parameter for parameter in parameters if parameter.group == group]) > 4:
                 raise AssertionError(f"ambient editor {identity}/{group} exceeds touch page")
 

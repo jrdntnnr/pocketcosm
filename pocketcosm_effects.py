@@ -83,6 +83,7 @@ _BRIDGE_DEFAULTS = {
     "ambient_diffusion_depth": 0.72, "ambient_damping": 0.35,
     "ambient_pitch_set": 3, "ambient_pitch_probability": 1,
     "ambient_harmonic_level": 1, "ambient_pitch_range": 2,
+    "bloom_harmonic_interval": 12,
 }
 
 _EFFECT_BRIDGE_DEFAULTS = {
@@ -173,6 +174,7 @@ _DEFINITIONS = {
         ("pitch_probability", "ambient_pitch_probability", "LIFT CHANCE", 0, 1, "%", "lin", "PITCH", "pt-ambient-voice.pd"),
         ("harmonic_level", "ambient_harmonic_level", "HARMONIC MIX", 0, 1, "%", "lin", "PITCH", "pt-ambient-shimmer.pd"),
         ("pitch_range", "ambient_pitch_range", "HARMONIC RANGE", 0, 2, "pitchrange", "lin", "PITCH", "pt-ambient-voice.pd", "pt-ambient-shimmer.pd"),
+        ("harmonic_interval", "bloom_harmonic_interval", "BLOOM INTERVAL", -12, 12, "st", "lin", "HERO", "pt-bloom-harmonics.pd"),
     ),
     "tunnel": (
         ("cycle_depth", "ambient_time", "CYCLE DEPTH", 0, 1, "%", "lin", "CORE", "pt-ambient-scheduler.pd"),

@@ -17,7 +17,9 @@ def main():
     patch = (ROOT / "pt-ambient-shimmer.pd").read_text(encoding="utf-8")
     if "r pc-ambient-profile;" not in patch or "sel 0 1 2 3;" not in patch:
         raise AssertionError("pitch injection is not selected by hero profile")
-    for left, right, amount in EXPECTED.values():
+    for profile, (left, right, amount) in EXPECTED.items():
+        if profile == 0:
+            continue
         token = f"{left:g} {right:g} {amount:g};"
         if token not in patch:
             raise AssertionError(f"missing profile pitch injection: {token}")
@@ -36,6 +38,11 @@ def main():
         raise AssertionError("TUNNEL does not remain exclusively downshifted")
     if EXPECTED[3][2] >= EXPECTED[0][2]:
         raise AssertionError("MOSAIC shimmer masks recognizable material")
+    bloom = (ROOT / "pt-bloom-harmonics.pd").read_text(encoding="utf-8")
+    if ("r pc-bloom-harmonic-interval;" not in bloom
+            or r"if($f2==3\,-$f1\,$f1)" not in bloom
+            or "pack f f 1;" not in bloom):
+        raise AssertionError("BLOOM interval/BACKWASH pitch topology is not active")
     print("Ambient profile pitch-injection test passed")
 
 

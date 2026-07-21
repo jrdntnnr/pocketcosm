@@ -71,6 +71,9 @@ Interface:
   distinct starting values, Behaviour now reaches the protected core's live
   scheduler, voice envelope, pitch injection, diffusion, and feedback-tap
   topology; it is no longer routed only to a muted compatibility processor.
+  BLOOM's Hero editor adds a stored -12 to +12 semitone harmonic interval;
+  BACKWASH reverses that interval, while MIST, BLOOM, and PULSE use distinctly
+  diffuse, swelling, and short high-energy reservoir-voice topologies.
 - Glitch effects expose four variations each: QUARTERS, SYNCOPATE, TUMBLE, and
   FRACTURE for BLOCKS; GATE, STUTTER, BURST, and CHANCE for INTERRUPT; and
   UPWARD, DOWNWARD, BOUNCE, and RANDOM for ARP. These change trigger masks,

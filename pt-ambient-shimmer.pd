@@ -26,7 +26,7 @@
 #X obj 390 320 *~;
 #X obj 390 360 r pc-ambient-profile;
 #X obj 390 390 sel 0 1 2 3;
-#X msg 390 420 12 7 1;
+#X obj 390 420 pt-bloom-harmonics;
 #X msg 470 420 -12 -7 0.35;
 #X msg 570 420 12 -12 0.7;
 #X msg 670 420 7 -5 0.2;
@@ -38,7 +38,7 @@
 #X obj 390 290 *~;
 #X obj 20 300 r pc-effect-variation;
 #X obj 20 330 sel 0 1 2 3;
-#X msg 20 360 0.7;
+#X msg 20 360 0.38;
 #X msg 80 360 1;
 #X msg 140 360 0.72;
 #X msg 200 360 1.35;

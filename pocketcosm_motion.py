@@ -26,6 +26,7 @@ PARAM_KEYS = (
     "ambient_particle_life", "ambient_attack", "ambient_release",
     "ambient_width", "ambient_diffusion_depth", "ambient_damping",
     "ambient_pitch_probability", "ambient_harmonic_level",
+    "bloom_harmonic_interval",
     "arp_gate", "arp_voice_mix", "arp_length", "arp_swing",
 )
 
@@ -53,6 +54,7 @@ PARAM_SPECS = {
     "ambient_damping": (0.0, 1.0, "lin"),
     "ambient_pitch_probability": (0.0, 1.0, "lin"),
     "ambient_harmonic_level": (0.0, 1.0, "lin"),
+    "bloom_harmonic_interval": (-12.0, 12.0, "lin"),
     "arp_gate": (0.05, 1.0, "lin"),
     "arp_voice_mix": (0.0, 1.0, "lin"),
     "arp_length": (1.0, 16.0, "lin"),
@@ -66,6 +68,7 @@ ROUTE_TARGETS = (
     "ARP GATE", "ARP VOICE", "ARP LENGTH", "ARP SWING",
     "PARTICLE LIFE", "ATTACK", "RELEASE", "WIDTH", "DIFFUSION",
     "DAMPING", "PITCH CHANCE", "HARMONICS",
+    "BLOOM INTERVAL",
 )
 LFO_DIVISIONS = (
     ("4 BAR", 1.0 / 16.0),
@@ -372,6 +375,7 @@ class MotionEngine:
             "DAMPING": "ambient_damping",
             "PITCH CHANCE": "ambient_pitch_probability",
             "HARMONICS": "ambient_harmonic_level",
+            "BLOOM INTERVAL": "bloom_harmonic_interval",
         }[target]
         values[key] = denormalized(key, normalized(key, values[key]) + delta * 0.5)
         mirror_ambient(values, key, values[key])

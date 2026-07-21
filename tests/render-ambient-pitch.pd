@@ -27,6 +27,9 @@
 #X msg 20 520 \; pc-ambient-pitch-set 3 \; pc-ambient-pitch-probability 0 \; pc-ambient-harmonic-level 0 \; pc-ambient-pitch-range 0;
 #X msg 350 520 \; pc-ambient-pitch-set 3 \; pc-ambient-pitch-probability 1 \; pc-ambient-harmonic-level 1 \; pc-ambient-pitch-range 2;
 #X obj 180 420 delay 120;
+#X obj 560 420 r pc-test-bloom-interval;
+#X obj 560 450 f 12;
+#X obj 560 480 s pc-bloom-harmonic-interval;
 #X connect 1 0 3 0;
 #X connect 2 0 3 1;
 #X connect 4 0 5 0;
@@ -53,3 +56,6 @@
 #X connect 23 0 24 0;
 #X connect 24 0 25 0;
 #X connect 24 1 26 0;
+#X connect 28 0 29 1;
+#X connect 27 0 29 0;
+#X connect 29 0 30 0;
