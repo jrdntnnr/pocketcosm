@@ -705,13 +705,31 @@ def sound_home_controls() -> tuple[TouchControl, ...]:
         ("sound_edit", "EDIT CURRENT SOUND", "advanced_sound"),
         ("sound_presets", "PRESETS 1–16", "sound_preset"),
         ("sound_effects", "CHOOSE EFFECT", "sound_bank"),
+        ("sound_legacy", "LEGACY SOUNDS", "legacy_sounds"),
         ("sound_references", "REFERENCE SOUNDS", "reference"),
     )
     for index, (key, label, route) in enumerate(choices):
         controls.append(TouchControl(
-            key, (18, 76 + index * 88, 604, 76), label, "navigation",
+            key, (18, 66 + index * 68, 604, 60), label, "navigation",
             payload=route,
         ))
+    return tuple(controls)
+
+
+def legacy_sound_controls(page: int, count: int) -> tuple[TouchControl, ...]:
+    """Four-row, touch-safe browser for the seven retained legacy engines."""
+    page = max(0, int(page))
+    start = page * 4
+    controls = list(browser_header_controls())
+    for row, index in enumerate(range(start, min(count, start + 4))):
+        controls.append(TouchControl(
+            f"legacy_{index}", (18, 64 + row * 66, 604, 58),
+            f"LEGACY {index + 1}", "selection", payload=index,
+        ))
+    controls.extend((
+        TouchControl("legacy_previous", (18, 344, 294, 60), "PREVIOUS", "navigation"),
+        TouchControl("legacy_next", (328, 344, 294, 60), "NEXT", "navigation"),
+    ))
     return tuple(controls)
 
 

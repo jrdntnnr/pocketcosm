@@ -17,6 +17,7 @@ import pathlib
 import random
 
 from pocketcosm_effects import normalize_effect_document
+from pocketcosm_legacy import normalize_legacy_values
 
 
 PARAM_KEYS = (
@@ -59,6 +60,9 @@ PARAM_KEYS = (
     "warp_mod_waveform", "warp_resonance", "warp_stereo_phase",
     "warp_width", "warp_damping", "warp_drive", "warp_wow",
     "warp_flutter", "warp_makeup",
+    "reverse_window", "reverse_read_offset", "reverse_speed_ratio",
+    "reverse_direction", "reverse_crossfade", "reverse_envelope",
+    "reverse_stereo_offset", "reverse_feedback_send",
     "arp_gate", "arp_voice_mix", "arp_length", "arp_swing",
 )
 
@@ -172,6 +176,14 @@ PARAM_SPECS = {
     "warp_wow": (0.0, 1.0, "lin"),
     "warp_flutter": (0.0, 1.0, "lin"),
     "warp_makeup": (0.25, 2.0, "log"),
+    "reverse_window": (120.0, 2400.0, "log"),
+    "reverse_read_offset": (5.0, 3000.0, "log"),
+    "reverse_speed_ratio": (0.25, 2.0, "log"),
+    "reverse_direction": (0.0, 1.0, "lin"),
+    "reverse_crossfade": (10.0, 500.0, "log"),
+    "reverse_envelope": (0.0, 1.0, "lin"),
+    "reverse_stereo_offset": (0.0, 120.0, "lin"),
+    "reverse_feedback_send": (0.0, 0.9, "lin"),
     "arp_gate": (0.05, 1.0, "lin"),
     "arp_voice_mix": (0.0, 1.0, "lin"),
     "arp_length": (1.0, 16.0, "lin"),
@@ -233,6 +245,10 @@ PARAM_DEFAULTS = {
     "warp_stereo_phase": 0.25, "warp_width": 0.85,
     "warp_damping": 0.32, "warp_drive": 0.18,
     "warp_wow": 0.2, "warp_flutter": 0.08, "warp_makeup": 0.9,
+    "reverse_window": 420.0, "reverse_read_offset": 480.0,
+    "reverse_speed_ratio": 1.0, "reverse_direction": 1.0,
+    "reverse_crossfade": 90.0, "reverse_envelope": 0.15,
+    "reverse_stereo_offset": 18.0, "reverse_feedback_send": 0.35,
     "arp_gate": 0.72, "arp_voice_mix": 0.82,
     "arp_length": 8.0, "arp_swing": 0.0,
 }
@@ -273,6 +289,9 @@ ROUTE_TARGETS = (
     "WARP MOD RATE", "WARP MOD DEPTH", "WARP MOD SHAPE", "WARP RESONANCE",
     "WARP STEREO PHASE", "WARP WIDTH", "WARP DAMPING", "WARP DRIVE",
     "WARP WOW", "WARP FLUTTER", "WARP MAKEUP",
+    "REVERSE WINDOW", "REVERSE OFFSET", "REVERSE SPEED", "REVERSE DIRECTION",
+    "REVERSE CROSSFADE", "REVERSE ENVELOPE", "REVERSE STEREO",
+    "REVERSE FEEDBACK",
 )
 LFO_DIVISIONS = (
     ("4 BAR", 1.0 / 16.0),
@@ -669,6 +688,14 @@ class MotionEngine:
             "WARP WOW": "warp_wow",
             "WARP FLUTTER": "warp_flutter",
             "WARP MAKEUP": "warp_makeup",
+            "REVERSE WINDOW": "reverse_window",
+            "REVERSE OFFSET": "reverse_read_offset",
+            "REVERSE SPEED": "reverse_speed_ratio",
+            "REVERSE DIRECTION": "reverse_direction",
+            "REVERSE CROSSFADE": "reverse_crossfade",
+            "REVERSE ENVELOPE": "reverse_envelope",
+            "REVERSE STEREO": "reverse_stereo_offset",
+            "REVERSE FEEDBACK": "reverse_feedback_send",
         }[target]
         values[key] = denormalized(key, normalized(key, values[key]) + delta * 0.5)
         mirror_ambient(values, key, values[key])
@@ -804,6 +831,7 @@ class MotionPresetStore:
                 if key in ambient
             }
         payload["effects"] = normalize_effect_document(effects)
+        payload["legacy"] = normalize_legacy_values(ambient)
         self.slots[str(max(0, min(15, int(slot))))] = payload
         self.path.parent.mkdir(parents=True, exist_ok=True)
         temporary = self.path.with_suffix(self.path.suffix + ".tmp")
@@ -832,3 +860,8 @@ class MotionPresetStore:
         data = self.slots.get(str(max(0, min(15, int(slot)))))
         effects = data.get("effects") if isinstance(data, dict) else None
         return normalize_effect_document(effects)
+
+    def load_legacy_slot(self, slot):
+        data = self.slots.get(str(max(0, min(15, int(slot)))))
+        legacy = data.get("legacy") if isinstance(data, dict) else None
+        return normalize_legacy_values(legacy)

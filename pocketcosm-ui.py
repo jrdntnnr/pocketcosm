@@ -53,6 +53,14 @@ from pocketcosm_effects import (
     effect_name,
     schema_for,
 )
+from pocketcosm_legacy import (
+    LEGACY_SOUNDS,
+    LEGACY_STATE_KEYS,
+    legacy_defaults,
+    legacy_group,
+    legacy_sound_for_engine,
+    migrate_legacy_preset,
+)
 from pocketcosm_steps import (
     ARP_DIRECTION_NAMES,
     ARP_SCALE_OFFSETS,
@@ -68,6 +76,7 @@ from pocketcosm_midi import (
     MidiMappingEngine,
     MidiMappingStore,
     midi_destinations_for_effect,
+    midi_destinations_for_legacy,
 )
 from pocketcosm_calibration import CalibrationJournal, assess_input_peak
 from pocketcosm_listening import (
@@ -94,6 +103,7 @@ from pocketcosm_ui_shell import (
     controls_at,
     exit_controls,
     library_controls,
+    legacy_sound_controls,
     loop_controls,
     loop_tool_controls,
     menu_controls,
@@ -668,6 +678,10 @@ _EFFECT_PARAMETER_COLORS = {
     "warp_stereo_phase": BLUE, "warp_width": TEAL,
     "warp_damping": ORANGE, "warp_drive": RED,
     "warp_wow": GOLD, "warp_flutter": PURPLE, "warp_makeup": GREEN,
+    "reverse_window": TEAL, "reverse_read_offset": BLUE,
+    "reverse_speed_ratio": GOLD, "reverse_direction": PURPLE,
+    "reverse_crossfade": ORANGE, "reverse_envelope": GREEN,
+    "reverse_stereo_offset": BLUE, "reverse_feedback_send": RED,
 }
 EDIT_SLIDERS_BY_EFFECT = {
     identity: tuple(
@@ -688,6 +702,16 @@ EDIT_SLIDERS_BY_EFFECT = {
 def edit_sliders_for_effect(identity):
     """Return the truthful continuous editor for a canonical effect."""
     return EDIT_SLIDERS_BY_EFFECT.get(identity, EDIT_SLIDERS)
+
+
+def legacy_sliders_for_group(sound, group):
+    """Return one truthful page for an explicitly selected legacy engine."""
+    return tuple(
+        (parameter.bridge_key, parameter.label, parameter.low, parameter.high,
+         _EFFECT_PARAMETER_COLORS.get(parameter.bridge_key, TEAL),
+         parameter.unit, parameter.curve)
+        for parameter in legacy_group(sound, group)
+    )
 
 LEVEL_SLIDERS = (
     ("input_gain", "INPUT GAIN", 0, 8, TEAL, "x", "lin"),
@@ -759,6 +783,9 @@ PARAM_KEYS = ("grain", "delay", "bpm", "pitch", "pitchmix", "texture",
               "warp_mod_depth", "warp_mod_waveform", "warp_resonance",
               "warp_stereo_phase", "warp_width", "warp_damping",
               "warp_drive", "warp_wow", "warp_flutter", "warp_makeup",
+              "reverse_window", "reverse_read_offset", "reverse_speed_ratio",
+              "reverse_direction", "reverse_crossfade", "reverse_envelope",
+              "reverse_stereo_offset", "reverse_feedback_send",
               "arp_gate", "arp_voice_mix", "arp_length", "arp_swing")
 
 
@@ -828,6 +855,10 @@ DEFAULTS = {
     "warp_stereo_phase": 0.25, "warp_width": 0.85,
     "warp_damping": 0.32, "warp_drive": 0.18,
     "warp_wow": 0.2, "warp_flutter": 0.08, "warp_makeup": 0.9,
+    "reverse_window": 420.0, "reverse_read_offset": 480.0,
+    "reverse_speed_ratio": 1.0, "reverse_direction": 1.0,
+    "reverse_crossfade": 90.0, "reverse_envelope": 0.15,
+    "reverse_stereo_offset": 18.0, "reverse_feedback_send": 0.35,
     "ambient_capture": 0.82, "ambient_time": 0.1875,
     "ambient_evolution": 0.5, "ambient_regenerate": 0.45,
     "ambient_seed": 1701.0,
@@ -911,6 +942,8 @@ class PocketcosmUI:
         self.router = RouteStack("play")
         self._legacy_page_override = False
         self.sound_browser_preset_bank = 0
+        self.legacy_page_index = 0
+        self.legacy_mem = {}
         self.loop_view = 0
         self.loop_layer = "a"
         self.loop_source_only_restore = None
@@ -1188,7 +1221,11 @@ class PocketcosmUI:
             self.autosave.mark_dirty(time.monotonic())
 
     def available_midi_destinations(self):
-        return midi_destinations_for_effect(self.active_effect())
+        legacy = self.active_legacy_sound()
+        return (
+            midi_destinations_for_legacy(legacy)
+            if legacy is not None else midi_destinations_for_effect(self.active_effect())
+        )
 
     def selected_midi_target(self):
         destinations = self.available_midi_destinations()
@@ -1665,6 +1702,12 @@ class PocketcosmUI:
             self.set_value("texture", 0.12 + amount * 0.83)
         elif key == "ambient_regenerate":
             self.set_value("feedback", min(0.97, amount))
+        legacy = self.active_legacy_sound()
+        if legacy is not None and legacy.family == "reverse":
+            if key == "grain":
+                self.set_value("reverse_window", max(120.0, min(2400.0, value)))
+            elif key == "delay":
+                self.set_value("reverse_read_offset", max(5.0, min(3000.0, value)))
         # Send the semantic value last: the legacy compatibility adapter also
         # watches grain/density/feedback, and must not cap the ambient control.
         self.set_value(key, value)
@@ -2054,6 +2097,17 @@ class PocketcosmUI:
                 self.send_seq_pattern()
             elif identity in ((2, 0), (2, 1), (3, 0)):
                 self.send_mask_pattern(identity)
+        else:
+            legacy = self.active_legacy_sound()
+            restored = self.motion_store.load_legacy_slot(slot)
+            if not restored and legacy is not None:
+                restored = {
+                    key: value for key, value in
+                    migrate_legacy_preset(legacy, self.state).items()
+                    if key in LEGACY_STATE_KEYS
+                }
+            for key, value in restored.items():
+                self.set_value(key, value)
         self.motion = replacement
         self.motion_sent = {}
         self.motion_discrete = None
@@ -2278,6 +2332,10 @@ class PocketcosmUI:
         mode = int(self.state["mode"]) % len(ENGINE_NAMES)
         return bank_effect_for_engine(mode, self.state["variant"])
 
+    def active_legacy_sound(self):
+        """Return the selected compatibility engine, if this is not canonical."""
+        return legacy_sound_for_engine(self.state["mode"], self.state["variant"])
+
     def active_variation(self, identity=None):
         identity = self.active_effect() if identity is None else identity
         if identity is None or identity[0] not in VARIATION_NAMES_BY_BANK:
@@ -2288,6 +2346,13 @@ class PocketcosmUI:
     def remember_current_sound(self):
         identity = self.active_effect()
         if identity is None:
+            legacy = self.active_legacy_sound()
+            if legacy is not None:
+                if not hasattr(self, "legacy_mem"):
+                    self.legacy_mem = {}
+                self.legacy_mem[legacy.key] = {
+                    key: self.state[key] for key in PARAM_KEYS if key in self.state
+                }
             return
         values = {key: self.state[key] for key in PARAM_KEYS}
         if not hasattr(self, "effect_parameters"):
@@ -2304,9 +2369,7 @@ class PocketcosmUI:
             self.bank = bank
             self.bank_effect[bank] = effect
             return
-        current = self.active_effect()
-        if current is not None:
-            self.remember_current_sound()
+        self.remember_current_sound()
         mode, variant = bank_effect_target(bank, effect)
         self.action("transition")
         self.set_value("mode", mode)
@@ -2339,6 +2402,26 @@ class PocketcosmUI:
         self.sub[mode] = variant
         self.bank = bank
         self.bank_effect[bank] = effect
+
+    def select_legacy_sound(self, index):
+        """Select one retained old DSP state without touching the preset file."""
+        index = max(0, min(len(LEGACY_SOUNDS) - 1, int(index)))
+        sound = LEGACY_SOUNDS[index]
+        if self.active_legacy_sound() == sound:
+            return
+        if not hasattr(self, "legacy_mem"):
+            self.legacy_mem = {}
+        self.remember_current_sound()
+        self.action("transition")
+        self.set_value("mode", sound.mode)
+        self.set_value("variant", sound.variant)
+        self.set_value("effect_variation", 0)
+        values = self.legacy_mem.get(sound.key)
+        if values is None:
+            values = {**legacy_defaults(sound), **VARIANTS[sound.mode][sound.variant]}
+        for key, value in values.items():
+            self.set_value(key, value)
+        self.sub[sound.mode] = sound.variant
 
     def select_bank(self, bank):
         """Change bank and recall its most recently selected canonical effect."""
@@ -3257,17 +3340,50 @@ class PocketcosmUI:
         self.header_v2("SOUNDS")
         bank, effect, variation = self.sound_labels()
         slot = int(self.state["preset_slot"]) + 1
-        colors = (TEAL, PURPLE, BANK_COLORS[self.bank], RED)
+        colors = (TEAL, PURPLE, BANK_COLORS[self.bank], ORANGE, RED)
         sublabels = (
             f"{bank} / {effect} / {variation} · SLOT {slot}",
             "RECALL COMPLETE SOUNDS · EACH HAS ITS OWN EFFECT AND SETTINGS",
             "BANK → EFFECT → BEHAVIOR → EDIT",
+            "SEVEN RETAINED ORIGINAL ENGINES · SELECT AND EDIT",
             "READ-ONLY LISTENING CANDIDATES",
         )
         for control, color, sublabel in zip(sound_home_controls()[2:], colors, sublabels):
             self.panel_control(control, color=color, sublabel=sublabel)
         self.panel_control(sound_home_controls()[0], color=BLUE)
         self.panel_control(sound_home_controls()[1], active=True, color=TEAL)
+
+    def legacy_sounds_page_v2(self):
+        page_count = (len(LEGACY_SOUNDS) + 3) // 4
+        self.legacy_page_index = max(0, min(page_count - 1, self.legacy_page_index))
+        controls = {
+            control.key: control for control in legacy_sound_controls(
+                self.legacy_page_index, len(LEGACY_SOUNDS)
+            )
+        }
+        self.header_v2(f"LEGACY SOUNDS · PAGE {self.legacy_page_index + 1}/{page_count}")
+        self.panel_control(controls["browser_back"], color=BLUE)
+        self.panel_control(controls["browser_done"], active=True, color=TEAL)
+        active = self.active_legacy_sound()
+        for index, sound in enumerate(LEGACY_SOUNDS):
+            control = controls.get(f"legacy_{index}")
+            if control is None:
+                continue
+            self.panel_control(
+                control, active=active == sound,
+                color=RED if sound.family == "reverse" else
+                      PURPLE if sound.family in ("glitch", "arp") else BLUE,
+                label=sound.label,
+                sublabel=f"{sound.description.upper()} · TAP TO SELECT AND EDIT",
+            )
+        self.panel_control(
+            controls["legacy_previous"], color=BLUE,
+            dead=self.legacy_page_index == 0,
+        )
+        self.panel_control(
+            controls["legacy_next"], color=BLUE,
+            dead=self.legacy_page_index >= page_count - 1,
+        )
 
     def sound_browser_page_v2(self):
         route = self.router.current
@@ -3332,7 +3448,12 @@ class PocketcosmUI:
 
     def advanced_sound_specs(self):
         identity = self.active_effect()
-        pages = tuple(edit_sliders_for_group(identity, group) for group in ADVANCED_GROUPS)
+        legacy = self.active_legacy_sound() if identity is None else None
+        pages = tuple(
+            legacy_sliders_for_group(legacy, group) if legacy is not None
+            else edit_sliders_for_group(identity, group)
+            for group in ADVANCED_GROUPS
+        )
         index = max(0, min(
             len(ADVANCED_GROUPS) - 1, getattr(self, "advanced_group_index", 0)
         ))
@@ -4460,6 +4581,8 @@ class PocketcosmUI:
             self.sound_home_page_v2()
         elif route in SOUND_ROUTES[1:]:
             self.sound_browser_page_v2()
+        elif route == "legacy_sounds":
+            self.legacy_sounds_page_v2()
         elif route == "advanced_sound":
             self.advanced_sound_page_v2()
         elif route == "arp_pattern":
@@ -4874,6 +4997,31 @@ class PocketcosmUI:
                 self.enter_reference_mode()
             else:
                 self.router.push(control.payload)
+            return True
+
+        if route == "legacy_sounds":
+            controls = {
+                control.key: control for control in legacy_sound_controls(
+                    self.legacy_page_index, len(LEGACY_SOUNDS)
+                )
+            }
+            control = controls_at(controls.values(), pos)
+            if control is None:
+                return False
+            page_count = (len(LEGACY_SOUNDS) + 3) // 4
+            if control.key == "browser_back":
+                self.router.back()
+            elif control.key == "browser_done":
+                self.router.return_to_root()
+                self.set_root_route(self.router.root)
+            elif control.key == "legacy_previous":
+                self.legacy_page_index = max(0, self.legacy_page_index - 1)
+            elif control.key == "legacy_next":
+                self.legacy_page_index = min(page_count - 1, self.legacy_page_index + 1)
+            elif control.key.startswith("legacy_"):
+                self.select_legacy_sound(int(control.payload))
+                self.advanced_group_index = 0
+                self.router.push("advanced_sound")
             return True
 
         if route in SOUND_ROUTES[1:]:

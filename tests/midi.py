@@ -145,7 +145,8 @@ def main():
     if ("event_direction midi_custom ambient_capture" not in bridge
             or "connect 2 38 170" not in bridge
             or "connect 341 35 377" not in bridge
-            or "connect 377 15 166" not in bridge):
+            or "connect 377 15 393" not in bridge
+            or "connect 393 8 166" not in bridge):
         raise SystemExit("midi_custom UI routing is not connected to its own outlet")
 
     print("MIDI learn test passed")

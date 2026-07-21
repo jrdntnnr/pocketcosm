@@ -321,16 +321,30 @@ safety, and bounded 0.94-regeneration stability.
 
 ## Phase 6 — Legacy effect preservation
 
-- [ ] Add a Legacy Sounds page so old states are intentionally accessible, not
+- [x] Add a Legacy Sounds page so old states are intentionally accessible, not
   only encountered through preset recall.
-- [ ] Give Tape Reverse a truthful editor: window, read offset, speed ratio,
+- [x] Give Tape Reverse a truthful editor: window, read offset, speed ratio,
   direction, crossfade, envelope, stereo offset, and feedback/send amount.
-- [ ] Map CHOP, PING, ARP DOWN/RANDOM, REVERSE SWELL, and REVERSE WARP either to
+- [x] Map CHOP, PING, ARP DOWN/RANDOM, REVERSE SWELL, and REVERSE WARP either to
   their exact compatibility DSP or to an explicit non-destructive migration.
-- [ ] Never rewrite a legacy user preset merely because it was auditioned.
+- [x] Never rewrite a legacy user preset merely because it was auditioned.
 
 Acceptance gate: every legacy preset remains audible, editable, savable, and
 identifiable after the new schema ships.
+
+Implementation note, 2026-07-21: Sound Home now includes a two-page,
+touch-safe Legacy Sounds browser for CHOP, ARP DOWN, ARP RANDOM, TAPE REVERSE,
+REVERSE SWELL, REVERSE WARP, and PING. Each retained engine has a truthful
+grouped editor and an effect-aware MIDI surface; reverse adds an editable
+stereo dual-head engine with window, read offset, speed/direction, crossfade,
+swell envelope, stereo offset, and an independently bounded feedback return.
+Projects, recovery, A/B Motion scenes, MIDI, and preset companions preserve
+the dedicated controls. A 30-value recall migration derives reverse window
+and read offset from the historic grain/delay columns without rewriting the
+text preset. Engine-wide renders prove all retained states audible and
+distinct; dedicated reverse renders prove the three named constructions,
+opposite direction, stereo reach, transition safety, and bounded maximum
+feedback.
 
 ## Phase 7 — Presets, UX, and validation
 

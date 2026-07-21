@@ -83,7 +83,8 @@ def main():
             raise SystemExit(f"WARP bridge is missing {receiver}")
     for connection in (
         "#X connect 341 35 377 0;",
-        "#X connect 377 15 166 0;",
+        "#X connect 377 15 393 0;",
+        "#X connect 393 8 166 0;",
     ):
         if connection not in bridge:
             raise SystemExit(f"WARP bridge chain is broken: {connection}")

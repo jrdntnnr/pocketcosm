@@ -28,6 +28,8 @@ bash -n build-dsp.sh launch-pocketcosm.sh pocketcosm-audio-devices.sh restore-de
   tests/rendered-pattern-depth.sh \
   tests/rendered-warp-depth.sh \
   tests/rendered-warp-pitch.sh \
+  tests/legacy-recall.sh \
+  tests/rendered-legacy-reverse.sh \
   tests/rendered-ambient-core.sh \
   tests/rendered-ambient-behaviours.sh \
   tests/rendered-ambient-pitch.sh \
@@ -64,6 +66,7 @@ python3 -m py_compile tests/blocks-depth.py
 python3 -m py_compile tests/interrupt-depth.py
 python3 -m py_compile tests/pattern-depth.py
 python3 -m py_compile tests/warp-depth.py
+python3 -m py_compile tests/legacy-sounds.py
 python3 -m py_compile tests/audio_metrics.py
 python3 -m py_compile tests/ambient_evolution.py
 python3 -m py_compile tests/preset_loudness.py
@@ -154,6 +157,8 @@ tests/blocks-depth.py
 tests/interrupt-depth.py
 tests/pattern-depth.py
 tests/warp-depth.py
+tests/legacy-sounds.py
+tests/legacy-recall.sh
 tests/bank_mapping.py
 tests/ambient-ui.py
 tests/pd_structure.py
@@ -212,6 +217,7 @@ tests/rendered-interrupt-depth.sh
 tests/rendered-pattern-depth.sh
 tests/rendered-warp-depth.sh
 tests/rendered-warp-pitch.sh
+tests/rendered-legacy-reverse.sh
 tests/rendered-multidelay-variations.sh
 tests/rendered-loop-routes.sh
 tests/rendered-presets.sh
