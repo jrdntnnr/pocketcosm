@@ -215,7 +215,7 @@ def advanced_sound_controls(slider_count: int = 8) -> tuple[TouchControl, ...]:
 
 def advanced_sound_group_controls(
         slider_count: int = 3, *, include_builder: bool = False,
-        group_count: int = 4,
+        group_count: int = 4, builder_label: str = "BUILD ARP",
 ) -> tuple[TouchControl, ...]:
     """Touch-safe paged editor with up to six purpose tabs."""
     if not 1 <= slider_count <= 4:
@@ -243,7 +243,7 @@ def advanced_sound_group_controls(
     if include_builder:
         controls.extend((
             TouchControl("advanced_demo", (18, 344, 92, 60), "DEMO", "action"),
-            TouchControl("advanced_builder", (118, 344, 108, 60), "BUILD ARP", "navigation"),
+            TouchControl("advanced_builder", (118, 344, 108, 60), builder_label, "navigation"),
             TouchControl("advanced_sync", (234, 344, 88, 60), "SYNC", "selection"),
             TouchControl("advanced_verb", (330, 344, 88, 60), "VERB", "selection"),
             TouchControl("advanced_clock", (426, 344, 88, 60), "CLOCK", "action"),
@@ -327,6 +327,60 @@ def arp_note_controls() -> tuple[TouchControl, ...]:
         TouchControl("arp_note_count", (320, 236, 143, 72), "COUNT", "selection"),
         TouchControl("arp_note_reset", (471, 236, 151, 72), "RESET", "action"),
         TouchControl("arp_note_preview", (18, 320, 604, 80), "USER CHORD", "status"),
+    ))
+    return tuple(controls)
+
+
+def seq_pattern_controls() -> tuple[TouchControl, ...]:
+    """Overview controls for the touch-safe Micro Loop SEQ builder."""
+    controls = list(browser_header_controls())
+    settings = (
+        ("seq_length", "LENGTH"), ("seq_direction", "DIRECTION"),
+        ("seq_rotation", "ROTATION"), ("seq_swing", "SWING"),
+    )
+    for index, (key, label) in enumerate(settings):
+        controls.append(TouchControl(
+            key, (18 + index * 151, 64, 143, 52), label, "selection",
+        ))
+    for index in range(16):
+        column, row = index % 8, index // 8
+        controls.append(TouchControl(
+            f"seq_step_{index}", (18 + column * 76, 124 + row * 90, 70, 82),
+            str(index + 1), "selection", payload=index,
+        ))
+    controls.extend((
+        TouchControl("seq_step_length", (18, 304, 294, 52), "STEP SIZE", "slider"),
+        TouchControl("seq_transpose", (328, 304, 294, 52), "TRANSPOSE", "slider"),
+        TouchControl("seq_reset", (18, 364, 188, 52), "RESET STEPS", "action"),
+        TouchControl("seq_transport_reset", (214, 364, 196, 52), "RESET PLAYHEAD", "action"),
+        TouchControl("seq_seed", (418, 364, 204, 52), "NEW SEED", "action"),
+    ))
+    return tuple(controls)
+
+
+def seq_step_controls() -> tuple[TouchControl, ...]:
+    """Large direct semitone and articulation targets for one SEQ step."""
+    controls = list(browser_header_controls())
+    controls.extend((
+        TouchControl("seq_step_previous", (18, 64, 84, 56), "<", "navigation"),
+        TouchControl("seq_step_status", (110, 64, 420, 56), "STEP", "status"),
+        TouchControl("seq_step_next", (538, 64, 84, 56), ">", "navigation"),
+    ))
+    pitches = (-12, -7, -5, 0, 5, 7, 12, 24)
+    for index, pitch in enumerate(pitches):
+        column, row = index % 4, index // 4
+        controls.append(TouchControl(
+            f"seq_step_pitch_{index}",
+            (18 + column * 151, 128 + row * 60, 143, 52),
+            f"{pitch:+d} st", "selection", payload=pitch,
+        ))
+    controls.extend((
+        TouchControl("seq_step_pitch_down", (18, 248, 143, 60), "-1", "action"),
+        TouchControl("seq_step_pitch_up", (169, 248, 143, 60), "+1", "action"),
+        TouchControl("seq_step_enabled", (320, 248, 143, 60), "STEP ON", "action"),
+        TouchControl("seq_step_accent", (471, 248, 151, 60), "ACCENT", "action"),
+        TouchControl("seq_step_probability", (18, 316, 294, 84), "PROBABILITY", "selection"),
+        TouchControl("seq_step_ratchet", (328, 316, 294, 84), "RATCHET", "selection"),
     ))
     return tuple(controls)
 

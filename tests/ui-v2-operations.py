@@ -26,6 +26,8 @@ from pocketcosm_ui_shell import (
     arp_note_controls,
     arp_pattern_controls,
     arp_step_controls,
+    seq_pattern_controls,
+    seq_step_controls,
     audio_setup_controls,
     exit_controls,
     loop_controls,
@@ -224,6 +226,36 @@ def main():
         arp_payload = controller.effect_snapshot()["effects"]["arp"]
         if "patterns" not in arp_payload:
             raise SystemExit("ARP touch edits were not included in persistence snapshot")
+
+        # SEQ uses the same large-target construction flow with its own true
+        # semitone data rather than ARP note-slot aliases.
+        controller.select_effect(0, 1)
+        route(controller, "play", "sound_home", "advanced_sound")
+        seq_advanced = advanced_sound_group_controls(
+            len(controller.advanced_sound_specs()[2]), include_builder=True,
+            group_count=len(ui.ADVANCED_GROUPS), builder_label="BUILD SEQ",
+        )
+        controller.pointer_down(center(by_key(seq_advanced, "advanced_builder")))
+        if controller.router.current != "seq_pattern":
+            raise SystemExit("SEQ editor did not open its pattern builder")
+        seq_overview = seq_pattern_controls()
+        old_direction = controller.state["seq_direction"]
+        controller.pointer_down(center(by_key(seq_overview, "seq_direction")))
+        if controller.state["seq_direction"] == old_direction:
+            raise SystemExit("SEQ direction selection did not change")
+        controller.pointer_down(center(by_key(seq_overview, "seq_step_2")))
+        seq_step = seq_step_controls()
+        controller.pointer_down(center(by_key(seq_step, "seq_step_pitch_7")))
+        controller.pointer_down(center(by_key(seq_step, "seq_step_accent")))
+        controller.pointer_down(center(by_key(seq_step, "seq_step_probability")))
+        controller.pointer_down(center(by_key(seq_step, "seq_step_ratchet")))
+        edited = controller.seq_pattern_state().steps[2]
+        if (edited["pitch"], edited["accent"], edited["probability"],
+                edited["ratchet"]) != (24, True, 0.75, 2):
+            raise SystemExit(f"SEQ per-step touch editing failed: {edited}")
+        seq_payload = controller.effect_snapshot()["effects"]["seq"]
+        if "patterns" not in seq_payload:
+            raise SystemExit("SEQ touch edits were not included in persistence snapshot")
 
         # Layer transport, modifiers, and contextual tools.
         route(controller, "loop")

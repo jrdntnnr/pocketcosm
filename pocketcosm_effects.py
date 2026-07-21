@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import math
 
-from pocketcosm_steps import normalize_arp_pattern
+from pocketcosm_steps import normalize_arp_pattern, normalize_seq_pattern
 
 
 EFFECT_PARAMETER_VERSION = 1
@@ -62,6 +62,7 @@ class EffectParameter:
         value = max(self.low, min(self.high, value))
         if self.bridge_key in (
                 "arp_length", "arp_octaves", "arp_scale", "arp_direction",
+                "seq_length", "seq_direction", "seq_rotation",
                 "ambient_capture_policy", "ambient_voice_count",
                 "ambient_pitch_set", "ambient_pitch_range"):
             value = round(value)
@@ -89,6 +90,8 @@ _BRIDGE_DEFAULTS = {
     "constellation_particle_rate": 1, "constellation_reverse_chance": 0.5,
     "mosaic_fragment_size": 1800, "mosaic_position_jitter": 1,
     "mosaic_reverse_chance": 0,
+    "seq_length": 16, "seq_direction": 0, "seq_rotation": 0,
+    "seq_swing": 0,
 }
 
 _EFFECT_BRIDGE_DEFAULTS = {
@@ -143,6 +146,10 @@ _DEFINITIONS = {
         ("reverse_chance", "mosaic_reverse_chance", "REVERSE CHANCE", 0, 1, "%", "lin", "HERO", "pt-ambient-read-direction.pd"),
     ),
     "seq": (
+        ("pattern_length", "seq_length", "PATTERN LENGTH", 1, 16, "steps", "lin", "HERO", "pt-seq-state.pd"),
+        ("direction", "seq_direction", "DIRECTION", 0, 3, "direction", "lin", "HERO", "pt-seq-state.pd"),
+        ("rotation", "seq_rotation", "ROTATION", 0, 15, "steps", "lin", "HERO", "pt-seq-state.pd"),
+        ("swing", "seq_swing", "SWING", 0, 0.75, "%", "lin", "HERO", "pt-seq-state.pd"),
         ("step_length", "grain", "STEP LENGTH", 40, 900, "ms", "log", "CORE", "pt-microloop.pd"),
         ("tempo", "bpm", "TEMPO", 40, 200, "bpm", "lin", "RHYTHM", "pt-pattern-clock.pd"),
         ("transpose", "pitch", "TRANSPOSE", -24, 24, "st", "lin", "CHARACTER", "pt-microloop.pd"),
@@ -412,13 +419,17 @@ def normalize_effect_document(document):
                 clean_variations[str(variation_index)] = clean
         clean_patterns = {}
         patterns = effect_payload.get("patterns", {})
-        if name == "arp" and isinstance(patterns, dict):
+        normalizer = {
+            "arp": normalize_arp_pattern,
+            "seq": normalize_seq_pattern,
+        }.get(name)
+        if normalizer is not None and isinstance(patterns, dict):
             for variation, pattern in patterns.items():
                 try:
                     variation_index = max(0, min(3, int(variation)))
                 except (TypeError, ValueError):
                     continue
-                clean_patterns[str(variation_index)] = normalize_arp_pattern(pattern)
+                clean_patterns[str(variation_index)] = normalizer(pattern)
         if clean_variations or clean_patterns:
             payload = {"variations": clean_variations}
             if clean_patterns:
@@ -535,19 +546,27 @@ class EffectParameterState:
     def pattern(self, identity, variation=0):
         """Return the validated structured pattern for a sequenced effect."""
         name = effect_name(identity)
-        if name != "arp":
+        normalizer = {
+            "arp": normalize_arp_pattern,
+            "seq": normalize_seq_pattern,
+        }.get(name)
+        if normalizer is None:
             return None
         key = str(max(0, min(3, int(variation))))
         pattern = self._document["effects"].get(name, {}).get(
             "patterns", {}).get(key)
-        return normalize_arp_pattern(pattern)
+        return normalizer(pattern)
 
     def set_pattern(self, identity, variation, pattern):
         name = effect_name(identity)
-        if name != "arp":
+        normalizer = {
+            "arp": normalize_arp_pattern,
+            "seq": normalize_seq_pattern,
+        }.get(name)
+        if normalizer is None:
             return False
         payload = self._document["effects"].setdefault(name, {"variations": {}})
         payload.setdefault("patterns", {})[
             str(max(0, min(3, int(variation))))
-        ] = normalize_arp_pattern(pattern)
+        ] = normalizer(pattern)
         return True

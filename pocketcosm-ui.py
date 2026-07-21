@@ -57,6 +57,8 @@ from pocketcosm_steps import (
     ARP_DIRECTION_NAMES,
     ARP_SCALE_OFFSETS,
     ARP_SCALE_NAMES,
+    SEQ_DIRECTION_NAMES,
+    SeqPatternState,
     StepPatternState,
 )
 from pocketcosm_recordings import RecordingError, RecordingLibrary
@@ -83,6 +85,8 @@ from pocketcosm_ui_shell import (
     arp_note_controls,
     arp_pattern_controls,
     arp_step_controls,
+    seq_pattern_controls,
+    seq_step_controls,
     audio_setup_controls,
     browser_header_controls,
     controls_at,
@@ -622,6 +626,8 @@ _EFFECT_PARAMETER_COLORS = {
     "constellation_reverse_chance": PURPLE,
     "mosaic_fragment_size": TEAL, "mosaic_position_jitter": GOLD,
     "mosaic_reverse_chance": PURPLE,
+    "seq_length": GOLD, "seq_direction": PURPLE,
+    "seq_rotation": BLUE, "seq_swing": ORANGE,
 }
 EDIT_SLIDERS_BY_EFFECT = {
     identity: tuple(
@@ -682,6 +688,7 @@ PARAM_KEYS = ("grain", "delay", "bpm", "pitch", "pitchmix", "texture",
               "constellation_particle_rate", "constellation_reverse_chance",
               "mosaic_fragment_size", "mosaic_position_jitter",
               "mosaic_reverse_chance",
+              "seq_length", "seq_direction", "seq_rotation", "seq_swing",
               "arp_gate", "arp_voice_mix", "arp_length", "arp_swing")
 
 
@@ -712,6 +719,8 @@ DEFAULTS = {
     "constellation_reverse_chance": 0.5,
     "mosaic_fragment_size": 1800.0, "mosaic_position_jitter": 1.0,
     "mosaic_reverse_chance": 0.0,
+    "seq_length": 16.0, "seq_direction": 0.0, "seq_rotation": 0.0,
+    "seq_swing": 0.0,
     "ambient_capture": 0.82, "ambient_time": 0.1875,
     "ambient_evolution": 0.5, "ambient_regenerate": 0.45,
     "ambient_seed": 1701.0,
@@ -820,6 +829,7 @@ class PocketcosmUI:
         self.advanced_group_index = 0
         self.arp_selected_step = 0
         self.arp_selected_note = 0
+        self.seq_selected_step = 0
         self.sub = [0, 0, 0, 0, 0, 0]  # remembered variant per engine
         self.subdiv = 1  # tempo subdivision index
         self.revstyle = 0  # reverb style index
@@ -1115,6 +1125,33 @@ class PocketcosmUI:
             current - int(parameter.low) + 1
         ) % int(count)
         self.set_effect_parameter(parameter.key, value)
+
+    def seq_pattern_state(self):
+        """Return the active SEQ behaviour's authored semitone pattern."""
+        variation = self.active_variation((0, 1))
+        return SeqPatternState(self.effect_parameters.pattern((0, 1), variation))
+
+    def store_seq_pattern(self, pattern, bridge_keys=None):
+        pattern = pattern if isinstance(pattern, SeqPatternState) else SeqPatternState(pattern)
+        variation = self.active_variation((0, 1))
+        self.effect_parameters.set_pattern((0, 1), variation, pattern.to_dict())
+        values = pattern.bridge_values()
+        selected = values if bridge_keys is None else {
+            key: values[key] for key in bridge_keys if key in values
+        }
+        for key, value in selected.items():
+            self.send(f"set {key} {float(value):.6g}")
+        if hasattr(self, "autosave"):
+            self.autosave.mark_dirty(time.monotonic())
+
+    def send_seq_pattern(self):
+        self.store_seq_pattern(self.seq_pattern_state())
+
+    def cycle_seq_parameter(self, name, choices):
+        parameter = PARAMETER_BY_KEY[f"seq.{name}"]
+        current = self.state.get(parameter.bridge_key, parameter.default)
+        index = min(range(len(choices)), key=lambda item: abs(choices[item] - current))
+        self.set_effect_parameter(parameter.key, choices[(index + 1) % len(choices)])
 
     def save_midi_mappings(self):
         project_path = None
@@ -1659,6 +1696,8 @@ class PocketcosmUI:
                     self.set_value(key, value)
                 if identity == (2, 2):
                     self.send_arp_pattern()
+                elif identity == (0, 1):
+                    self.send_seq_pattern()
             if self.state.get("loop_valid", 0.0) < 0.5:
                 self.action("clear")
             if self.state.get("layer2_valid", 0.0) < 0.5:
@@ -1770,6 +1809,8 @@ class PocketcosmUI:
                 self.set_value(key, value)
             if identity == (2, 2):
                 self.send_arp_pattern()
+            elif identity == (0, 1):
+                self.send_seq_pattern()
         replacement = MotionEngine()
         replacement.load_dict(payload.get("motion", {}))
         self.motion = replacement
@@ -1822,6 +1863,8 @@ class PocketcosmUI:
                 self.set_value(key, value)
             if identity == (2, 2):
                 self.send_arp_pattern()
+            elif identity == (0, 1):
+                self.send_seq_pattern()
         self.motion = replacement
         self.motion_sent = {}
         self.motion_discrete = None
@@ -1887,6 +1930,8 @@ class PocketcosmUI:
                             self.set_value(key, value)
                         if identity == (2, 2):
                             self.send_arp_pattern()
+                        elif identity == (0, 1):
+                            self.send_seq_pattern()
             self.motion_discrete = signature
 
         mode = int(self.state["mode"]) % len(XY_SPECS)
@@ -2089,6 +2134,8 @@ class PocketcosmUI:
             self.set_value(key, value)
         if target == (2, 2) and hasattr(self, "send_arp_pattern"):
             self.send_arp_pattern()
+        elif target == (0, 1) and hasattr(self, "send_seq_pattern"):
+            self.send_seq_pattern()
         self.sub[mode] = variant
         self.bank = bank
         self.bank_effect[bank] = effect
@@ -2124,6 +2171,8 @@ class PocketcosmUI:
             self.set_value(key, value)
         if identity == (2, 2) and hasattr(self, "send_arp_pattern"):
             self.send_arp_pattern()
+        elif identity == (0, 1) and hasattr(self, "send_seq_pattern"):
+            self.send_seq_pattern()
 
     def switch_engine(self, new):
         """Switch effect engine, remembering each engine's own sound."""
@@ -3095,10 +3144,13 @@ class PocketcosmUI:
             f"EDIT · {labels[1]} / {labels[2]} · {ADVANCED_GROUPS[group_index]}"
         )
         is_arp = self.active_effect() == (2, 2)
+        is_seq = self.active_effect() == (0, 1)
+        has_builder = is_arp or is_seq
         controls = {
             control.key: control for control in advanced_sound_group_controls(
-                len(specs), include_builder=is_arp,
+                len(specs), include_builder=has_builder,
                 group_count=len(ADVANCED_GROUPS),
+                builder_label="BUILD ARP" if is_arp else "BUILD SEQ",
             )
         }
         self.panel_control(controls["browser_back"], color=BLUE)
@@ -3118,7 +3170,7 @@ class PocketcosmUI:
                        self.state[spec[0]], spec[2], spec[3], spec[1], spec[5], spec[6])
         self.panel_control(controls["advanced_demo"], active=self.state["demo"] >= 0.5,
                            color=GREEN)
-        if is_arp:
+        if has_builder:
             self.panel_control(controls["advanced_builder"], active=True, color=ORANGE,
                                sublabel="16-STEP CONSTRUCTION")
         self.panel_control(controls["advanced_sync"], active=True, color=GOLD,
@@ -3215,6 +3267,81 @@ class PocketcosmUI:
                            label=f"{round(step['probability'] * 100)}%",
                            sublabel="PROBABILITY · TAP TO CYCLE")
         self.panel_control(controls["arp_step_ratchet"], color=GOLD,
+                           label=f"×{step['ratchet']}",
+                           sublabel="RATCHET · TAP TO CYCLE")
+
+    def seq_pattern_page_v2(self):
+        self.header_v2("MICRO LOOP · SEQ BUILDER")
+        controls = {control.key: control for control in seq_pattern_controls()}
+        self.panel_control(controls["browser_back"], color=BLUE)
+        self.panel_control(controls["browser_done"], active=True, color=TEAL)
+        pattern = self.seq_pattern_state()
+        length = max(1, min(16, round(self.state["seq_length"])))
+        direction = max(0, min(
+            len(SEQ_DIRECTION_NAMES) - 1, round(self.state["seq_direction"])
+        ))
+        settings = (
+            ("seq_length", str(length), "STEPS", GOLD),
+            ("seq_direction", SEQ_DIRECTION_NAMES[direction], "DIRECTION", PURPLE),
+            ("seq_rotation", f"{round(self.state['seq_rotation']):+d}", "ROTATE", BLUE),
+            ("seq_swing", f"{round(self.state['seq_swing'] * 100)}%", "SWING", ORANGE),
+        )
+        for key, label, sublabel, color in settings:
+            self.panel_control(controls[key], active=True, color=color,
+                               label=label, sublabel=sublabel)
+        for index, step in enumerate(pattern.steps):
+            active = index < length and step["enabled"]
+            detail = f"{step['pitch']:+d}st · {round(step['probability'] * 100)}%"
+            if step["ratchet"] > 1:
+                detail += f" · ×{step['ratchet']}"
+            self.panel_control(
+                controls[f"seq_step_{index}"], active=active,
+                color=ORANGE if step["accent"] else (TEAL if active else MUTED),
+                label=str(index + 1), sublabel=detail,
+            )
+        size_spec = ("grain", "STEP SIZE", 40, 900, TEAL, "ms", "log")
+        pitch_spec = ("pitch", "TRANSPOSE", -24, 24, BLUE, "st", "lin")
+        for key, spec in (("seq_step_length", size_spec),
+                          ("seq_transpose", pitch_spec)):
+            self.fader(self.control_rect(controls[key]), spec[4], self.state[spec[0]],
+                       spec[2], spec[3], spec[1], spec[5], spec[6])
+        self.panel_control(controls["seq_reset"], color=ORANGE,
+                           sublabel="FACTORY PATTERN")
+        self.panel_control(controls["seq_transport_reset"], color=BLUE,
+                           sublabel="STEP ONE")
+        self.panel_control(controls["seq_seed"], color=PURPLE,
+                           sublabel=str(pattern.to_dict()["seed"]))
+
+    def seq_step_page_v2(self):
+        self.header_v2("MICRO LOOP · EDIT SEQ STEP")
+        controls = {control.key: control for control in seq_step_controls()}
+        self.panel_control(controls["browser_back"], color=BLUE)
+        self.panel_control(controls["browser_done"], active=True, color=TEAL)
+        pattern = self.seq_pattern_state()
+        index = max(0, min(15, self.seq_selected_step))
+        step = pattern.steps[index]
+        self.panel_control(controls["seq_step_previous"], color=BLUE)
+        self.panel_control(controls["seq_step_status"], active=step["enabled"], color=TEAL,
+                           label=f"STEP {index + 1} · {step['pitch']:+d} st",
+                           sublabel="ACTIVE" if step["enabled"] else "MUTED")
+        self.panel_control(controls["seq_step_next"], color=BLUE)
+        for note_index, pitch in enumerate((-12, -7, -5, 0, 5, 7, 12, 24)):
+            self.panel_control(
+                controls[f"seq_step_pitch_{note_index}"],
+                active=step["pitch"] == pitch, color=GREEN,
+                label=f"{pitch:+d} st", sublabel="PITCH",
+            )
+        self.panel_control(controls["seq_step_pitch_down"], color=BLUE,
+                           sublabel="SEMITONE")
+        self.panel_control(controls["seq_step_pitch_up"], color=BLUE,
+                           sublabel="SEMITONE")
+        self.panel_control(controls["seq_step_enabled"], active=step["enabled"], color=TEAL,
+                           label="STEP ON" if step["enabled"] else "STEP OFF")
+        self.panel_control(controls["seq_step_accent"], active=step["accent"], color=ORANGE)
+        self.panel_control(controls["seq_step_probability"], color=PURPLE,
+                           label=f"{round(step['probability'] * 100)}%",
+                           sublabel="PROBABILITY · TAP TO CYCLE")
+        self.panel_control(controls["seq_step_ratchet"], color=GOLD,
                            label=f"×{step['ratchet']}",
                            sublabel="RATCHET · TAP TO CYCLE")
 
@@ -4099,6 +4226,10 @@ class PocketcosmUI:
             self.arp_step_page_v2()
         elif route == "arp_notes":
             self.arp_notes_page_v2()
+        elif route == "seq_pattern":
+            self.seq_pattern_page_v2()
+        elif route == "seq_step":
+            self.seq_step_page_v2()
         elif route == "loop_tools":
             self.loop_tools_page_v2()
         elif route in ("source_detail", "fx_detail", "layer_a_detail",
@@ -4550,10 +4681,13 @@ class PocketcosmUI:
         if route == "advanced_sound":
             pages, _group_index, specs = self.advanced_sound_specs()
             is_arp = self.active_effect() == (2, 2)
+            is_seq = self.active_effect() == (0, 1)
+            has_builder = is_arp or is_seq
             controls = {
                 control.key: control for control in advanced_sound_group_controls(
-                    len(specs), include_builder=is_arp,
+                    len(specs), include_builder=has_builder,
                     group_count=len(ADVANCED_GROUPS),
+                    builder_label="BUILD ARP" if is_arp else "BUILD SEQ",
                 )
             }
             control = controls_at(controls.values(), pos)
@@ -4575,8 +4709,12 @@ class PocketcosmUI:
                 self.drag = ("fader", rect, spec)
                 self._fader_value(rect, spec, pos[0])
             elif control.key == "advanced_builder":
-                self.send_arp_pattern()
-                self.router.push("arp_pattern")
+                if is_arp:
+                    self.send_arp_pattern()
+                    self.router.push("arp_pattern")
+                elif is_seq:
+                    self.send_seq_pattern()
+                    self.router.push("seq_pattern")
             elif control.key == "advanced_demo":
                 self.toggle("demo")
             elif control.key == "advanced_sync":
@@ -4720,6 +4858,98 @@ class PocketcosmUI:
                     pattern.reset_notes()
                     self.arp_selected_note = 0
                     self.store_arp_pattern(pattern)
+            return True
+
+        if route == "seq_pattern":
+            controls = {control.key: control for control in seq_pattern_controls()}
+            control = controls_at(controls.values(), pos)
+            if control is None:
+                return False
+            if control.key == "browser_back":
+                self.router.back()
+            elif control.key == "browser_done":
+                self.router.return_to_root()
+                self.set_root_route(self.router.root)
+            elif control.key == "seq_length":
+                self.cycle_seq_parameter("pattern_length", tuple(range(1, 17)))
+            elif control.key == "seq_direction":
+                self.cycle_seq_parameter("direction", tuple(range(4)))
+            elif control.key == "seq_rotation":
+                self.cycle_seq_parameter("rotation", tuple(range(16)))
+            elif control.key == "seq_swing":
+                self.cycle_seq_parameter(
+                    "swing", (0.0, 0.08, 0.16, 0.25, 0.33, 0.5, 0.67, 0.75)
+                )
+            elif control.key.startswith("seq_step_") and control.key[9:].isdigit():
+                self.seq_selected_step = int(control.payload)
+                self.router.push("seq_step")
+            elif control.key in ("seq_step_length", "seq_transpose"):
+                spec = (
+                    ("grain", "STEP SIZE", 40, 900, TEAL, "ms", "log")
+                    if control.key == "seq_step_length" else
+                    ("pitch", "TRANSPOSE", -24, 24, BLUE, "st", "lin")
+                )
+                rect = self.control_rect(control)
+                self.drag = ("fader", rect, spec)
+                self._fader_value(rect, spec, pos[0])
+            elif control.key == "seq_reset":
+                pattern = self.seq_pattern_state()
+                pattern.reset_steps()
+                self.store_seq_pattern(pattern)
+                self.action("seq_reset")
+            elif control.key == "seq_transport_reset":
+                self.action("seq_reset")
+                self.flash("seq_reset")
+            elif control.key == "seq_seed":
+                pattern = self.seq_pattern_state()
+                seed = pattern.to_dict()["seed"]
+                pattern.set_seed((seed * 25173 + 13849) % 65536)
+                self.store_seq_pattern(pattern, ("seq_seed",))
+                self.action("seq_reset")
+            return True
+
+        if route == "seq_step":
+            controls = {control.key: control for control in seq_step_controls()}
+            control = controls_at(controls.values(), pos)
+            if control is None:
+                return False
+            if control.key == "browser_back":
+                self.router.back()
+                return True
+            if control.key == "browser_done":
+                self.router.return_to_root()
+                self.set_root_route(self.router.root)
+                return True
+            if control.key == "seq_step_previous":
+                self.seq_selected_step = (self.seq_selected_step - 1) % 16
+                return True
+            if control.key == "seq_step_next":
+                self.seq_selected_step = (self.seq_selected_step + 1) % 16
+                return True
+            pattern = self.seq_pattern_state()
+            index = self.seq_selected_step
+            step = pattern.steps[index]
+            if control.key.startswith("seq_step_pitch_") and control.payload is not None:
+                pattern.set_step(index, pitch=int(control.payload))
+            elif control.key == "seq_step_pitch_down":
+                pattern.set_step(index, pitch=step["pitch"] - 1)
+            elif control.key == "seq_step_pitch_up":
+                pattern.set_step(index, pitch=step["pitch"] + 1)
+            elif control.key == "seq_step_enabled":
+                pattern.set_step(index, enabled=not step["enabled"])
+            elif control.key == "seq_step_accent":
+                pattern.set_step(index, accent=not step["accent"])
+            elif control.key == "seq_step_probability":
+                choices = (1.0, 0.75, 0.5, 0.25, 0.0)
+                current = min(range(len(choices)), key=lambda item: abs(
+                    choices[item] - step["probability"]
+                ))
+                pattern.set_step(index, probability=choices[(current + 1) % len(choices)])
+            elif control.key == "seq_step_ratchet":
+                pattern.set_step(index, ratchet=step["ratchet"] % 4 + 1)
+            else:
+                return True
+            self.store_seq_pattern(pattern, (f"seq_step_{index}",))
             return True
 
         if route == "menu":

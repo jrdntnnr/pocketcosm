@@ -244,9 +244,9 @@ are stereo, unclipped, measurably distinct, and free of positive tail growth.
 
 ### SEQ
 
-- [ ] Add 1–16-step length, step enable, per-step pitch, probability, accent,
+- [x] Add 1–16-step length, step enable, per-step pitch, probability, accent,
   ratchet, direction, rotation, swing, and reset.
-- [ ] Allow direct touch editing without shrinking controls below the existing
+- [x] Allow direct touch editing without shrinking controls below the existing
   touch target standard.
 
 ### GLIDE

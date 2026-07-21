@@ -31,6 +31,7 @@ PARAM_KEYS = (
     "tunnel_descent_interval", "tunnel_resonance",
     "constellation_particle_rate", "constellation_reverse_chance",
     "mosaic_fragment_size", "mosaic_position_jitter", "mosaic_reverse_chance",
+    "seq_length", "seq_direction", "seq_rotation", "seq_swing",
     "arp_gate", "arp_voice_mix", "arp_length", "arp_swing",
 )
 
@@ -68,6 +69,10 @@ PARAM_SPECS = {
     "mosaic_fragment_size": (120.0, 6000.0, "log"),
     "mosaic_position_jitter": (0.2, 1.0, "lin"),
     "mosaic_reverse_chance": (0.0, 1.0, "lin"),
+    "seq_length": (1.0, 16.0, "lin"),
+    "seq_direction": (0.0, 3.0, "lin"),
+    "seq_rotation": (0.0, 15.0, "lin"),
+    "seq_swing": (0.0, 0.75, "lin"),
     "arp_gate": (0.05, 1.0, "lin"),
     "arp_voice_mix": (0.0, 1.0, "lin"),
     "arp_length": (1.0, 16.0, "lin"),
@@ -90,6 +95,8 @@ PARAM_DEFAULTS = {
     "constellation_reverse_chance": 0.5,
     "mosaic_fragment_size": 1800.0, "mosaic_position_jitter": 1.0,
     "mosaic_reverse_chance": 0.0,
+    "seq_length": 16.0, "seq_direction": 0.0,
+    "seq_rotation": 0.0, "seq_swing": 0.0,
     "arp_gate": 0.72, "arp_voice_mix": 0.82,
     "arp_length": 8.0, "arp_swing": 0.0,
 }
@@ -105,6 +112,7 @@ ROUTE_TARGETS = (
     "TUNNEL PERIOD", "TUNNEL DIRECTION", "TUNNEL DESCENT", "TUNNEL RESONANCE",
     "PARTICLE RATE", "REVERSE CHANCE",
     "FRAGMENT SIZE", "POSITION JITTER", "MOSAIC REVERSE",
+    "SEQ LENGTH", "SEQ DIRECTION", "SEQ ROTATION", "SEQ SWING",
 )
 LFO_DIVISIONS = (
     ("4 BAR", 1.0 / 16.0),
@@ -425,6 +433,10 @@ class MotionEngine:
             "FRAGMENT SIZE": "mosaic_fragment_size",
             "POSITION JITTER": "mosaic_position_jitter",
             "MOSAIC REVERSE": "mosaic_reverse_chance",
+            "SEQ LENGTH": "seq_length",
+            "SEQ DIRECTION": "seq_direction",
+            "SEQ ROTATION": "seq_rotation",
+            "SEQ SWING": "seq_swing",
         }[target]
         values[key] = denormalized(key, normalized(key, values[key]) + delta * 0.5)
         mirror_ambient(values, key, values[key])

@@ -1,8 +1,9 @@
 """Reusable, versioned step-pattern data for Pocketcosm sequenced effects.
 
-The model is intentionally independent from pygame and Pure Data.  ARP is its
-first consumer; SEQ, BLOCKS, INTERRUPT, and PATTERN can reuse the same touch
-editor and persistence contract in later roadmap phases.
+The model is intentionally independent from pygame and Pure Data. ARP is its
+first consumer. SEQ now shares the editor/persistence contract while keeping a
+dedicated semitone model; later sequenced effects can do the same without
+forcing their musical data into ARP's scale-slot representation.
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ ARP_SCALE_NAMES = (
     "CHROMATIC", "MAJOR", "MINOR", "PENTATONIC", "FIFTHS", "OCTAVES", "USER",
 )
 ARP_DIRECTION_NAMES = ("UP", "DOWN", "BOUNCE", "RANDOM", "AS PLAYED")
+SEQ_DIRECTION_NAMES = ("FORWARD", "REVERSE", "PENDULUM", "RANDOM")
 ARP_SCALE_OFFSETS = (
     (0, 1, 2, 3, 4, 5, 6, 7),
     (0, 2, 4, 5, 7, 9, 11, 12),
@@ -28,6 +30,8 @@ ARP_SCALE_OFFSETS = (
     (0, 12, 24, 36, 48, 60, 72, 84),
 )
 DEFAULT_USER_NOTES = (0, 2, 3, 7, 10, 12, 15, 19)
+DEFAULT_SEQ_PITCHES = (0, 7, -5, 12, 0, -12, 7, 5,
+                       0, 7, -5, 12, 0, -12, 5, -7)
 
 
 def _finite(value, fallback):
@@ -137,6 +141,88 @@ def decode_step(value):
     })
 
 
+def default_seq_step(index=0):
+    return {
+        "pitch": DEFAULT_SEQ_PITCHES[int(index) % MAX_PATTERN_STEPS],
+        "enabled": True,
+        "probability": 1.0,
+        "accent": False,
+        "ratchet": 1,
+    }
+
+
+def normalize_seq_step(step, index=0):
+    if not isinstance(step, dict):
+        step = {}
+    fallback = DEFAULT_SEQ_PITCHES[index % MAX_PATTERN_STEPS]
+    return {
+        "pitch": _integer(step.get("pitch", fallback), fallback, -24, 24),
+        "enabled": bool(step.get("enabled", True)),
+        "probability": max(
+            0.0, min(1.0, _finite(step.get("probability", 1.0), 1.0))
+        ),
+        "accent": bool(step.get("accent", False)),
+        "ratchet": _integer(step.get("ratchet", 1), 1, 1, 4),
+    }
+
+
+def default_seq_pattern():
+    return {
+        "version": STEP_PATTERN_VERSION,
+        "steps": [default_seq_step(index) for index in range(MAX_PATTERN_STEPS)],
+        "seed": 2719,
+    }
+
+
+def normalize_seq_pattern(pattern):
+    """Return a complete, bounded 16-step semitone sequence."""
+    if not isinstance(pattern, dict):
+        return default_seq_pattern()
+    try:
+        version = int(pattern.get("version", 0))
+    except (TypeError, ValueError, OverflowError):
+        version = 0
+    if version != STEP_PATTERN_VERSION:
+        return default_seq_pattern()
+    raw_steps = pattern.get("steps", [])
+    if not isinstance(raw_steps, (list, tuple)):
+        raw_steps = []
+    return {
+        "version": STEP_PATTERN_VERSION,
+        "steps": [
+            normalize_seq_step(
+                raw_steps[index] if index < len(raw_steps) else {}, index
+            )
+            for index in range(MAX_PATTERN_STEPS)
+        ],
+        "seed": _integer(pattern.get("seed", 2719), 2719, 0, 65535),
+    }
+
+
+def encode_seq_step(step):
+    """Pack one SEQ step into an exactly representable 17-bit Pd integer."""
+    step = normalize_seq_step(step)
+    probability = _integer(step["probability"] * 100.0, 100, 0, 100)
+    return (
+        step["pitch"] + 24
+        + (64 if step["enabled"] else 0)
+        + probability * 128
+        + (16384 if step["accent"] else 0)
+        + (step["ratchet"] - 1) * 32768
+    )
+
+
+def decode_seq_step(value):
+    value = _integer(value, 0, 0, 131071)
+    return normalize_seq_step({
+        "pitch": (value % 64) - 24,
+        "enabled": (value // 64) % 2,
+        "probability": ((value // 128) % 128) / 100.0,
+        "accent": (value // 16384) % 2,
+        "ratchet": ((value // 32768) % 4) + 1,
+    })
+
+
 class StepPatternState:
     """Small mutable facade shared by touch editors and persistence adapters."""
 
@@ -202,4 +288,41 @@ class StepPatternState:
         values["arp_note_count"] = len(self.user_notes)
         values["arp_seed"] = self._pattern["seed"]
         values["arp_onset_reset"] = 1 if self._pattern["onset_reset"] else 0
+        return values
+
+
+class SeqPatternState:
+    """Mutable, versioned state for Micro Loop SEQ's authored steps."""
+
+    def __init__(self, pattern=None):
+        self._pattern = normalize_seq_pattern(pattern)
+
+    def to_dict(self):
+        return deepcopy(normalize_seq_pattern(self._pattern))
+
+    @property
+    def steps(self):
+        return self._pattern["steps"]
+
+    def set_step(self, index, **changes):
+        index = _integer(index, 0, 0, MAX_PATTERN_STEPS - 1)
+        updated = dict(self.steps[index])
+        updated.update(changes)
+        self.steps[index] = normalize_seq_step(updated, index)
+        return dict(self.steps[index])
+
+    def reset_steps(self):
+        self._pattern["steps"] = [
+            default_seq_step(index) for index in range(MAX_PATTERN_STEPS)
+        ]
+
+    def set_seed(self, seed):
+        self._pattern["seed"] = _integer(seed, 2719, 0, 65535)
+
+    def bridge_values(self):
+        values = {
+            f"seq_step_{index}": encode_seq_step(step)
+            for index, step in enumerate(self.steps)
+        }
+        values["seq_seed"] = self._pattern["seed"]
         return values
