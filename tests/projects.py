@@ -49,6 +49,9 @@ def main():
             }}}, "tunnel": {"variations": {"1": {
                 "tunnel.cycle_period": 8400, "tunnel.scan_direction": -0.6,
                 "tunnel.descent_interval": -17, "tunnel.resonance": 0.72,
+            }}}, "constellation": {"variations": {"3": {
+                "constellation.particle_rate": 2.4,
+                "constellation.reverse_chance": 0.68,
             }}}}},
         )
         project_id = created["id"]
@@ -87,6 +90,14 @@ def main():
             "tunnel.resonance": 0.72,
         }:
             raise SystemExit(f"TUNNEL Hero state did not round-trip: {tunnel}")
+        constellation = loaded["effects"]["effects"]["constellation"]["variations"]["3"]
+        if constellation != {
+            "constellation.particle_rate": 2.4,
+            "constellation.reverse_chance": 0.68,
+        }:
+            raise SystemExit(
+                f"CONSTELLATION Hero state did not round-trip: {constellation}"
+            )
         if json.loads(motion.read_text(encoding="utf-8"))["motion"] != 1:
             raise SystemExit("motion preset companion was not restored")
         if not (loops / "slot-2.wav").exists():

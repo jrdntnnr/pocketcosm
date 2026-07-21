@@ -39,8 +39,8 @@ def main():
     if "msg 20 360 0.38;" not in shimmer or "msg 80 360 1;" not in shimmer:
         raise AssertionError("MIST and BLOOM do not have distinct harmonic emphasis")
     scheduler = (ROOT / "pt-ambient-scheduler.pd").read_text(encoding="utf-8")
-    if r"if($f3==0\,0.2+($f1*0.16)+($f2*0.05)" not in scheduler:
-        raise AssertionError("MIST does not have a dedicated low-density voice topology")
+    if r"if(($f3==0)&&($f5==0)\,0.65" not in scheduler:
+        raise AssertionError("MIST does not have dedicated low-energy voice topology")
 
     print("BLOOM hero-depth test passed")
 

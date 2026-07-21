@@ -78,6 +78,10 @@ Interface:
   direction, a downward interval, and bounded moving resonance. DRONE,
   DESCEND, RESONATE, and INFINITE apply those controls through different read,
   pitch, and feedback paths rather than acting as parameter labels alone.
+  CONSTELLATION's Hero editor adds an independent particle-rate multiplier and
+  Random reverse probability. FORWARD, REVERSE, ALTERNATE, and RANDOM now set
+  signed, history-bounded reservoir playback direction per particle; they no
+  longer share a forward-only voice path.
 - Glitch effects expose four variations each: QUARTERS, SYNCOPATE, TUMBLE, and
   FRACTURE for BLOCKS; GATE, STUTTER, BURST, and CHANCE for INTERRUPT; and
   UPWARD, DOWNWARD, BOUNCE, and RANDOM for ARP. These change trigger masks,

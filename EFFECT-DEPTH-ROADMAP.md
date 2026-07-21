@@ -162,9 +162,9 @@ discontinuities; legacy ARP Down/Random preset routing remains active.
 
 ### CONSTELLATION
 
-- [ ] Add particle rate/life, voice count, pitch set/range, direction chance,
+- [x] Add particle rate/life, voice count, pitch set/range, direction chance,
   stereo spread, and diffusion.
-- [ ] Make FORWARD, REVERSE, ALTERNATE, and RANDOM control the active core's
+- [x] Make FORWARD, REVERSE, ALTERNATE, and RANDOM control the active core's
   read direction and scheduling.
 
 ### MOSAIC
@@ -215,6 +215,16 @@ differ. A moving band-pass resonance is inserted as a unity-conscious
 crossfade inside TUNNEL's feedback return and is bypassed for other heroes.
 Neutral, descending, and resonant construction renders plus all four Behaviour
 renders are stereo, unclipped, safe, and measurably distinct.
+
+CONSTELLATION now adds a 0.25×–4× Particle Rate and a Random Reverse Chance on
+its Hero page; life, count, pitch set/range, spread, and diffusion remain on
+their purpose-based pages. The formerly unused second particle-event field now
+carries signed playback direction into each reservoir voice. FORWARD and
+REVERSE are exact, ALTERNATE follows the event index, and RANDOM uses the stored
+probability with deterministic slow-arc variation. Reverse ramps are bounded by
+the captured-history length, and RANDOM also uses a dedicated sparse-energy
+topology. Three authored density/direction renders and all four Behaviour
+renders are stereo, unclipped, and measurably distinct.
 
 ## Phase 3 — Micro Loop construction
 

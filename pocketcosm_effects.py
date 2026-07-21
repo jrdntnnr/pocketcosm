@@ -86,6 +86,7 @@ _BRIDGE_DEFAULTS = {
     "bloom_harmonic_interval": 12,
     "tunnel_cycle_period": 12000, "tunnel_scan_direction": -1,
     "tunnel_descent_interval": -12, "tunnel_resonance": 0.45,
+    "constellation_particle_rate": 1, "constellation_reverse_chance": 0.5,
 }
 
 _EFFECT_BRIDGE_DEFAULTS = {
@@ -223,6 +224,8 @@ _DEFINITIONS = {
         ("pitch_probability", "ambient_pitch_probability", "PITCH CHANCE", 0, 1, "%", "lin", "PITCH", "pt-ambient-voice.pd"),
         ("harmonic_level", "ambient_harmonic_level", "HARMONIC LEVEL", 0, 1, "%", "lin", "PITCH", "pt-ambient-shimmer.pd"),
         ("pitch_range", "ambient_pitch_range", "PITCH RANGE", 0, 2, "pitchrange", "lin", "PITCH", "pt-ambient-voice.pd", "pt-ambient-shimmer.pd"),
+        ("particle_rate", "constellation_particle_rate", "PARTICLE RATE", 0.25, 4, "x", "log", "HERO", "pt-ambient-scheduler.pd"),
+        ("reverse_chance", "constellation_reverse_chance", "RANDOM REVERSE", 0, 1, "%", "lin", "HERO", "pt-constellation-direction.pd"),
     ),
     "blocks": (
         ("block_size", "grain", "BLOCK SIZE", 30, 350, "ms", "log", "CORE", "pt-glitch.pd"),

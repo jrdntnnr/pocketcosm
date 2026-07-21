@@ -30,6 +30,8 @@ def base_state():
         "bloom_harmonic_interval": 12.0,
         "tunnel_cycle_period": 12000.0, "tunnel_scan_direction": -1.0,
         "tunnel_descent_interval": -12.0, "tunnel_resonance": 0.45,
+        "constellation_particle_rate": 1.0,
+        "constellation_reverse_chance": 0.5,
         "arp_gate": 0.72, "arp_voice_mix": 0.82,
         "arp_length": 8.0, "arp_swing": 0.0,
     }
@@ -100,6 +102,21 @@ def main():
     tunnel_b = engine.tick(14.5, tunnel_base, 120, -30, load_ui().AMBIENT_XY_SPEC)
     if abs(tunnel_b["tunnel_cycle_period"] - tunnel_a["tunnel_cycle_period"]) < 10:
         raise SystemExit("Motion cannot reach TUNNEL's cycle construction")
+    engine.routes[0] = {
+        "source": 1, "target": motion.ROUTE_TARGETS.index("PARTICLE RATE"),
+        "depth": 1.0,
+    }
+    engine.reset_smoothing()
+    constellation_base = dict(base_state(), constellation_particle_rate=1.0)
+    constellation_a = engine.tick(
+        15.0, constellation_base, 120, -30, load_ui().AMBIENT_XY_SPEC
+    )
+    constellation_b = engine.tick(
+        15.5, constellation_base, 120, -30, load_ui().AMBIENT_XY_SPEC
+    )
+    if abs(constellation_b["constellation_particle_rate"]
+           - constellation_a["constellation_particle_rate"]) < 0.01:
+        raise SystemExit("Motion cannot reach CONSTELLATION's particle rate")
 
     # Gesture capture is bounded, automatically loops, and interpolates rather
     # than stepping between sparse touch events.
@@ -153,6 +170,8 @@ def main():
         ("tunnel_scan_direction", -1.0),
         ("tunnel_descent_interval", -12.0),
         ("tunnel_resonance", 0.45),
+        ("constellation_particle_rate", 1.0),
+        ("constellation_reverse_chance", 0.5),
     ):
         if abs(migrated[key] - expected) > 1e-6:
             raise SystemExit(f"legacy Motion scene migrated {key} incorrectly: {migrated[key]}")

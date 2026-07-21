@@ -37,6 +37,13 @@ def main():
         "tunnel.descent_interval", "tunnel.resonance",
     }.issubset(tunnel_targets):
         raise SystemExit("MIDI learn lacks TUNNEL's Hero construction controls")
+    constellation_targets = {
+        item[0] for item in midi_destinations_for_effect((1, 2))
+    }
+    if not {
+        "constellation.particle_rate", "constellation.reverse_chance",
+    }.issubset(constellation_targets):
+        raise SystemExit("MIDI learn lacks CONSTELLATION's Hero controls")
 
     arp_midi = MidiMappingEngine()
     arp_midi.arm("arp.note_length")

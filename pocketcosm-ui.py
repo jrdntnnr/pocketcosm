@@ -618,6 +618,8 @@ _EFFECT_PARAMETER_COLORS = {
     "bloom_harmonic_interval": RED,
     "tunnel_cycle_period": GOLD, "tunnel_scan_direction": TEAL,
     "tunnel_descent_interval": BLUE, "tunnel_resonance": ORANGE,
+    "constellation_particle_rate": GOLD,
+    "constellation_reverse_chance": PURPLE,
 }
 EDIT_SLIDERS_BY_EFFECT = {
     identity: tuple(
@@ -675,6 +677,7 @@ PARAM_KEYS = ("grain", "delay", "bpm", "pitch", "pitchmix", "texture",
               "bloom_harmonic_interval",
               "tunnel_cycle_period", "tunnel_scan_direction",
               "tunnel_descent_interval", "tunnel_resonance",
+              "constellation_particle_rate", "constellation_reverse_chance",
               "arp_gate", "arp_voice_mix", "arp_length", "arp_swing")
 
 
@@ -701,6 +704,8 @@ DEFAULTS = {
     "bloom_harmonic_interval": 12.0,
     "tunnel_cycle_period": 12000.0, "tunnel_scan_direction": -1.0,
     "tunnel_descent_interval": -12.0, "tunnel_resonance": 0.45,
+    "constellation_particle_rate": 1.0,
+    "constellation_reverse_chance": 0.5,
     "ambient_capture": 0.82, "ambient_time": 0.1875,
     "ambient_evolution": 0.5, "ambient_regenerate": 0.45,
     "ambient_seed": 1701.0,
@@ -2342,7 +2347,10 @@ class PocketcosmUI:
         pygame.draw.line(self.screen, BAR_BORDER, (0, 55), (WIDTH, 55), 2)
         route = self.router.current
         if title is not None:
-            self.text(title, (320, 28), "display", 18, INK, "center")
+            size = 18
+            while size > 12 and self.f("display", size).size(title)[0] > 430:
+                size -= 1
+            self.text(title, (320, 28), "display", size, INK, "center")
             return
         menu = shell_controls()[0]
         self.panel_control(menu, color=TEAL, label="MENU")

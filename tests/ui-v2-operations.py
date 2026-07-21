@@ -156,6 +156,11 @@ def main():
                 "tunnel_descent_interval", "tunnel_resonance",
         }:
             raise SystemExit("v2 advanced editor did not expose TUNNEL's Hero page")
+        controller.select_effect(1, 2)
+        if {spec[0] for spec in controller.advanced_sound_specs()[2]} != {
+                "constellation_particle_rate", "constellation_reverse_chance",
+        }:
+            raise SystemExit("v2 advanced editor did not expose CONSTELLATION's Hero page")
         identity = controller.active_effect()
         if identity not in ((1, 0), (1, 1), (1, 2), (0, 0)):
             controller.select_effect(1, 0)

@@ -29,6 +29,7 @@ PARAM_KEYS = (
     "bloom_harmonic_interval",
     "tunnel_cycle_period", "tunnel_scan_direction",
     "tunnel_descent_interval", "tunnel_resonance",
+    "constellation_particle_rate", "constellation_reverse_chance",
     "arp_gate", "arp_voice_mix", "arp_length", "arp_swing",
 )
 
@@ -61,6 +62,8 @@ PARAM_SPECS = {
     "tunnel_scan_direction": (-1.0, 1.0, "lin"),
     "tunnel_descent_interval": (-24.0, 0.0, "lin"),
     "tunnel_resonance": (0.0, 1.0, "lin"),
+    "constellation_particle_rate": (0.25, 4.0, "log"),
+    "constellation_reverse_chance": (0.0, 1.0, "lin"),
     "arp_gate": (0.05, 1.0, "lin"),
     "arp_voice_mix": (0.0, 1.0, "lin"),
     "arp_length": (1.0, 16.0, "lin"),
@@ -79,6 +82,8 @@ PARAM_DEFAULTS = {
     "ambient_harmonic_level": 1.0, "bloom_harmonic_interval": 12.0,
     "tunnel_cycle_period": 12000.0, "tunnel_scan_direction": -1.0,
     "tunnel_descent_interval": -12.0, "tunnel_resonance": 0.45,
+    "constellation_particle_rate": 1.0,
+    "constellation_reverse_chance": 0.5,
     "arp_gate": 0.72, "arp_voice_mix": 0.82,
     "arp_length": 8.0, "arp_swing": 0.0,
 }
@@ -92,6 +97,7 @@ ROUTE_TARGETS = (
     "DAMPING", "PITCH CHANCE", "HARMONICS",
     "BLOOM INTERVAL",
     "TUNNEL PERIOD", "TUNNEL DIRECTION", "TUNNEL DESCENT", "TUNNEL RESONANCE",
+    "PARTICLE RATE", "REVERSE CHANCE",
 )
 LFO_DIVISIONS = (
     ("4 BAR", 1.0 / 16.0),
@@ -407,6 +413,8 @@ class MotionEngine:
             "TUNNEL DIRECTION": "tunnel_scan_direction",
             "TUNNEL DESCENT": "tunnel_descent_interval",
             "TUNNEL RESONANCE": "tunnel_resonance",
+            "PARTICLE RATE": "constellation_particle_rate",
+            "REVERSE CHANCE": "constellation_reverse_chance",
         }[target]
         values[key] = denormalized(key, normalized(key, values[key]) + delta * 0.5)
         mirror_ambient(values, key, values[key])

@@ -37,6 +37,9 @@ def main():
             "tunnel.pitch_range": 1, "tunnel.harmonic_level": 0.61,
             "tunnel.cycle_period": 17600, "tunnel.scan_direction": 0.4,
             "tunnel.descent_interval": -19, "tunnel.resonance": 0.81,
+        }}}, "constellation": {"variations": {"2": {
+            "constellation.particle_rate": 3.1,
+            "constellation.reverse_chance": 0.27,
         }}}}}
         first = journal.checkpoint(
             {"bpm": 100, "mix": 0.8}, {"routes": []}, "alpha",
