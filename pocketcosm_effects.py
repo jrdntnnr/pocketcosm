@@ -150,6 +150,31 @@ _EFFECT_BRIDGE_DEFAULTS = {
     ("mosaic", "ambient_pitch_set"): 1,
 }
 
+# Motion is a continuously smoothed modulation source.  Do not advertise
+# selectors, counters, pattern geometry, clock ownership, or event-threshold
+# controls as Motion destinations: fractional intermediate values can change
+# topology unpredictably even when their numeric range is otherwise valid.
+_MOTION_UNSAFE_BRIDGE_KEYS = frozenset({
+    "bpm", "texture", "density", "onset",
+    "arp_length", "arp_octaves", "arp_scale", "arp_direction",
+    "seq_length", "seq_direction", "seq_rotation",
+    "glide_direction", "glide_quantize",
+    "micro_repeat_count", "micro_pitch_set",
+    "blocks_length", "blocks_repeat_count",
+    "interrupt_burst_count", "interrupt_retrigger_policy",
+    "pattern_tap_count", "pattern_length", "pattern_rotation",
+    "pattern_direction", "warp_mod_waveform",
+    "ambient_capture_policy", "ambient_voice_count",
+    "ambient_pitch_set", "ambient_pitch_range",
+})
+
+
+def pd_receiver_name(bridge_key):
+    """Return the production Pd receive symbol for one UI bridge key."""
+    if bridge_key == "onset":
+        return "pc-onset-sensitivity"
+    return f"pc-{str(bridge_key).replace('_', '-')}"
+
 
 def _p(effect, name, bridge, label, low, high, unit, curve, group, *receivers,
        modulation_safe=True, visible=True, default=None):
@@ -177,28 +202,28 @@ _DEFINITIONS = {
         ("particle_life", "ambient_particle_life", "FRAGMENT LIFE", 0.25, 2, "x", "lin", "RHYTHM", "pt-ambient-scheduler.pd"),
         ("attack", "ambient_attack", "FRAGMENT ATTACK", 10, 2000, "ms", "log", "RHYTHM", "pt-ambient-voice.pd"),
         ("release", "ambient_release", "FRAGMENT RELEASE", 50, 6000, "ms", "log", "RHYTHM", "pt-ambient-voice.pd"),
-        ("capture_policy", "ambient_capture_policy", "CAPTURE POLICY", 0, 3, "policy", "lin", "RHYTHM", "pt-ambient-memory.pd"),
-        ("capture_sensitivity", "onset", "CAPTURE SENS", 0, 1, "%", "lin", "CHARACTER", "pt-ambient-memory.pd"),
+        ("capture_policy", "ambient_capture_policy", "CAPTURE POLICY", 0, 3, "policy", "lin", "RHYTHM", "pt-ambient-capture-policy.pd"),
+        ("capture_sensitivity", "onset", "CAPTURE SENS", 0, 1, "%", "lin", "CHARACTER", "pt-onset.pd"),
         ("source_pitch", "pitch", "SOURCE PITCH", -24, 24, "st", "lin", "SHARED", "pt-pitch.pd"),
-        ("space", "space", "FIELD SIZE", 0, 1, "%", "lin", "CHARACTER", "pt-ambient-core.pd"),
+        ("space", "space", "FIELD SIZE", 0, 1, "%", "lin", "SHARED", "pt-output.pd"),
         ("width", "ambient_width", "STEREO SPREAD", 0, 1, "%", "lin", "CHARACTER", "pt-ambient-scheduler.pd"),
-        ("diffusion", "ambient_diffusion_depth", "DIFFUSION", 0, 1, "%", "lin", "CHARACTER", "pt-ambient-diffusion.pd"),
+        ("diffusion", "ambient_diffusion_depth", "DIFFUSION", 0, 1, "%", "lin", "CHARACTER", "pt-ambient-scheduler.pd"),
         ("tone", "tone", "TONE", 50, 120, "midi", "lin", "SHARED", "pt-ambient-core.pd", "pt-output.pd"),
         ("mix", "mix", "WET MIX", 0, 1, "%", "lin", "SHARED", "pt-output.pd"),
-        ("damping", "ambient_damping", "REGEN DAMPING", 0, 1, "%", "lin", "SHARED", "pt-ambient-core.pd"),
+        ("damping", "ambient_damping", "REGEN DAMPING", 0, 1, "%", "lin", "CHARACTER", "pt-ambient-feedback-topology.pd"),
         ("pitch_set", "ambient_pitch_set", "PITCH SET", 0, 4, "pitchset", "lin", "PITCH", "pt-ambient-voice.pd"),
         ("pitch_probability", "ambient_pitch_probability", "PITCH CHANCE", 0, 1, "%", "lin", "PITCH", "pt-ambient-voice.pd"),
         ("harmonic_level", "ambient_harmonic_level", "HARMONIC LEVEL", 0, 1, "%", "lin", "PITCH", "pt-ambient-shimmer.pd"),
-        ("pitch_range", "ambient_pitch_range", "PITCH RANGE", 0, 2, "pitchrange", "lin", "PITCH", "pt-ambient-voice.pd", "pt-ambient-shimmer.pd"),
+        ("pitch_range", "ambient_pitch_range", "PITCH RANGE", 0, 2, "pitchrange", "lin", "PITCH", "pt-ambient-voice.pd", "pt-ambient-pitch-interval.pd"),
         ("fragment_size", "mosaic_fragment_size", "FRAGMENT SIZE", 120, 6000, "ms", "log", "HERO", "pt-ambient-scheduler.pd"),
         ("position_jitter", "mosaic_position_jitter", "POSITION JITTER", 0.2, 1, "%", "lin", "HERO", "pt-ambient-scheduler.pd"),
         ("reverse_chance", "mosaic_reverse_chance", "REVERSE CHANCE", 0, 1, "%", "lin", "HERO", "pt-ambient-read-direction.pd"),
     ),
     "seq": (
-        ("pattern_length", "seq_length", "PATTERN LENGTH", 1, 16, "steps", "lin", "HERO", "pt-seq-state.pd"),
-        ("direction", "seq_direction", "DIRECTION", 0, 3, "direction", "lin", "HERO", "pt-seq-state.pd"),
-        ("rotation", "seq_rotation", "ROTATION", 0, 15, "steps", "lin", "HERO", "pt-seq-state.pd"),
-        ("swing", "seq_swing", "SWING", 0, 0.75, "%", "lin", "HERO", "pt-seq-state.pd"),
+        ("pattern_length", "seq_length", "PATTERN LENGTH", 1, 16, "steps", "lin", "HERO", "pt-seq-sequencer.pd"),
+        ("direction", "seq_direction", "DIRECTION", 0, 3, "direction", "lin", "HERO", "pt-seq-sequencer.pd"),
+        ("rotation", "seq_rotation", "ROTATION", 0, 15, "steps", "lin", "HERO", "pt-seq-sequencer.pd"),
+        ("swing", "seq_swing", "SWING", 0, 0.75, "%", "lin", "HERO", "pt-seq-sequencer.pd"),
         ("step_length", "grain", "STEP LENGTH", 40, 900, "ms", "log", "CORE", "pt-microloop.pd"),
         ("repeat_count", "micro_repeat_count", "REPEAT COUNT", 1, 8, "repeats", "lin", "CORE", "pt-micro-repeat-control.pd"),
         ("repeat_decay", "micro_repeat_decay", "REPEAT DECAY", 0, 0.95, "%", "lin", "CORE", "pt-micro-repeat-control.pd"),
@@ -249,18 +274,18 @@ _DEFINITIONS = {
         ("particle_life", "ambient_particle_life", "SWELL LIFE", 0.25, 2, "x", "lin", "RHYTHM", "pt-ambient-scheduler.pd"),
         ("attack", "ambient_attack", "SWELL ATTACK", 10, 2000, "ms", "log", "RHYTHM", "pt-ambient-voice.pd"),
         ("release", "ambient_release", "SWELL RELEASE", 50, 6000, "ms", "log", "RHYTHM", "pt-ambient-voice.pd"),
-        ("capture_policy", "ambient_capture_policy", "CAPTURE POLICY", 0, 3, "policy", "lin", "RHYTHM", "pt-ambient-memory.pd"),
-        ("capture_sensitivity", "onset", "CAPTURE SENS", 0, 1, "%", "lin", "CHARACTER", "pt-ambient-memory.pd"),
-        ("space", "space", "BLOOM SPACE", 0, 1, "%", "lin", "CHARACTER", "pt-ambient-core.pd"),
+        ("capture_policy", "ambient_capture_policy", "CAPTURE POLICY", 0, 3, "policy", "lin", "RHYTHM", "pt-ambient-capture-policy.pd"),
+        ("capture_sensitivity", "onset", "CAPTURE SENS", 0, 1, "%", "lin", "CHARACTER", "pt-onset.pd"),
+        ("space", "space", "BLOOM SPACE", 0, 1, "%", "lin", "SHARED", "pt-output.pd"),
         ("brightness", "tone", "BRIGHTNESS", 50, 120, "midi", "lin", "CHARACTER", "pt-ambient-core.pd"),
         ("width", "ambient_width", "BLOOM SPREAD", 0, 1, "%", "lin", "CHARACTER", "pt-ambient-scheduler.pd"),
         ("mix", "mix", "WET MIX", 0, 1, "%", "lin", "SHARED", "pt-output.pd"),
-        ("diffusion", "ambient_diffusion_depth", "DIFFUSION", 0, 1, "%", "lin", "SHARED", "pt-ambient-diffusion.pd"),
-        ("damping", "ambient_damping", "REGEN DAMPING", 0, 1, "%", "lin", "SHARED", "pt-ambient-core.pd"),
+        ("diffusion", "ambient_diffusion_depth", "DIFFUSION", 0, 1, "%", "lin", "SHARED", "pt-ambient-scheduler.pd"),
+        ("damping", "ambient_damping", "REGEN DAMPING", 0, 1, "%", "lin", "SHARED", "pt-ambient-feedback-topology.pd"),
         ("pitch_set", "ambient_pitch_set", "HARMONIC SET", 0, 4, "pitchset", "lin", "PITCH", "pt-ambient-voice.pd"),
         ("pitch_probability", "ambient_pitch_probability", "LIFT CHANCE", 0, 1, "%", "lin", "PITCH", "pt-ambient-voice.pd"),
         ("harmonic_level", "ambient_harmonic_level", "HARMONIC MIX", 0, 1, "%", "lin", "PITCH", "pt-ambient-shimmer.pd"),
-        ("pitch_range", "ambient_pitch_range", "HARMONIC RANGE", 0, 2, "pitchrange", "lin", "PITCH", "pt-ambient-voice.pd", "pt-ambient-shimmer.pd"),
+        ("pitch_range", "ambient_pitch_range", "HARMONIC RANGE", 0, 2, "pitchrange", "lin", "PITCH", "pt-ambient-voice.pd", "pt-ambient-pitch-interval.pd"),
         ("harmonic_interval", "bloom_harmonic_interval", "BLOOM INTERVAL", -12, 12, "st", "lin", "HERO", "pt-bloom-harmonics.pd"),
     ),
     "tunnel": (
@@ -271,18 +296,18 @@ _DEFINITIONS = {
         ("particle_life", "ambient_particle_life", "CYCLE LIFE", 0.25, 2, "x", "lin", "RHYTHM", "pt-ambient-scheduler.pd"),
         ("attack", "ambient_attack", "TUNNEL ATTACK", 10, 2000, "ms", "log", "RHYTHM", "pt-ambient-voice.pd"),
         ("release", "ambient_release", "TUNNEL RELEASE", 50, 6000, "ms", "log", "RHYTHM", "pt-ambient-voice.pd"),
-        ("capture_policy", "ambient_capture_policy", "CAPTURE POLICY", 0, 3, "policy", "lin", "RHYTHM", "pt-ambient-memory.pd"),
-        ("capture_sensitivity", "onset", "CAPTURE SENS", 0, 1, "%", "lin", "CHARACTER", "pt-ambient-memory.pd"),
-        ("chamber", "space", "CHAMBER", 0, 1, "%", "lin", "CHARACTER", "pt-ambient-core.pd"),
+        ("capture_policy", "ambient_capture_policy", "CAPTURE POLICY", 0, 3, "policy", "lin", "RHYTHM", "pt-ambient-capture-policy.pd"),
+        ("capture_sensitivity", "onset", "CAPTURE SENS", 0, 1, "%", "lin", "CHARACTER", "pt-onset.pd"),
+        ("chamber", "space", "CHAMBER", 0, 1, "%", "lin", "SHARED", "pt-output.pd"),
         ("filter", "tone", "FILTER", 50, 120, "midi", "lin", "CHARACTER", "pt-ambient-core.pd"),
         ("width", "ambient_width", "STEREO ORBIT", 0, 1, "%", "lin", "CHARACTER", "pt-ambient-scheduler.pd"),
         ("mix", "mix", "WET MIX", 0, 1, "%", "lin", "SHARED", "pt-output.pd"),
-        ("diffusion", "ambient_diffusion_depth", "DIFFUSION", 0, 1, "%", "lin", "SHARED", "pt-ambient-diffusion.pd"),
-        ("damping", "ambient_damping", "TUNNEL DAMPING", 0, 1, "%", "lin", "SHARED", "pt-ambient-core.pd"),
+        ("diffusion", "ambient_diffusion_depth", "DIFFUSION", 0, 1, "%", "lin", "SHARED", "pt-ambient-scheduler.pd"),
+        ("damping", "ambient_damping", "TUNNEL DAMPING", 0, 1, "%", "lin", "SHARED", "pt-ambient-feedback-topology.pd"),
         ("pitch_set", "ambient_pitch_set", "DESCENT SET", 0, 4, "pitchset", "lin", "PITCH", "pt-ambient-voice.pd"),
         ("pitch_probability", "ambient_pitch_probability", "DESCENT CHANCE", 0, 1, "%", "lin", "PITCH", "pt-ambient-voice.pd"),
         ("harmonic_level", "ambient_harmonic_level", "DESCENT MIX", 0, 1, "%", "lin", "PITCH", "pt-ambient-shimmer.pd"),
-        ("pitch_range", "ambient_pitch_range", "DESCENT RANGE", 0, 2, "pitchrange", "lin", "PITCH", "pt-ambient-voice.pd", "pt-ambient-shimmer.pd"),
+        ("pitch_range", "ambient_pitch_range", "DESCENT RANGE", 0, 2, "pitchrange", "lin", "PITCH", "pt-ambient-voice.pd", "pt-ambient-pitch-interval.pd"),
         ("cycle_period", "tunnel_cycle_period", "CYCLE PERIOD", 2000, 30000, "ms", "log", "HERO", "pt-tunnel-cycle.pd"),
         ("scan_direction", "tunnel_scan_direction", "SCAN DIRECTION", -1, 1, "bipolar", "lin", "HERO", "pt-ambient-scheduler.pd"),
         ("descent_interval", "tunnel_descent_interval", "DESCENT INTERVAL", -24, 0, "st", "lin", "HERO", "pt-tunnel-harmonics.pd"),
@@ -296,31 +321,31 @@ _DEFINITIONS = {
         ("particle_life", "ambient_particle_life", "PARTICLE LIFE", 0.25, 2, "x", "lin", "RHYTHM", "pt-ambient-scheduler.pd"),
         ("attack", "ambient_attack", "PARTICLE ATTACK", 10, 2000, "ms", "log", "RHYTHM", "pt-ambient-voice.pd"),
         ("release", "ambient_release", "PARTICLE RELEASE", 50, 6000, "ms", "log", "RHYTHM", "pt-ambient-voice.pd"),
-        ("capture_policy", "ambient_capture_policy", "CAPTURE POLICY", 0, 3, "policy", "lin", "RHYTHM", "pt-ambient-memory.pd"),
-        ("attack_sensitivity", "onset", "ATTACK SENS", 0, 1, "%", "lin", "CHARACTER", "pt-ambient-memory.pd"),
-        ("field_size", "space", "FIELD SIZE", 0, 1, "%", "lin", "CHARACTER", "pt-ambient-core.pd"),
+        ("capture_policy", "ambient_capture_policy", "CAPTURE POLICY", 0, 3, "policy", "lin", "RHYTHM", "pt-ambient-capture-policy.pd"),
+        ("attack_sensitivity", "onset", "ATTACK SENS", 0, 1, "%", "lin", "CHARACTER", "pt-onset.pd"),
+        ("field_size", "space", "FIELD SIZE", 0, 1, "%", "lin", "SHARED", "pt-output.pd"),
         ("tone", "tone", "TONE", 50, 120, "midi", "lin", "CHARACTER", "pt-ambient-core.pd"),
         ("width", "ambient_width", "STEREO SPREAD", 0, 1, "%", "lin", "CHARACTER", "pt-ambient-scheduler.pd"),
         ("mix", "mix", "WET MIX", 0, 1, "%", "lin", "SHARED", "pt-output.pd"),
-        ("diffusion", "ambient_diffusion_depth", "DIFFUSION", 0, 1, "%", "lin", "SHARED", "pt-ambient-diffusion.pd"),
-        ("damping", "ambient_damping", "TAIL DAMPING", 0, 1, "%", "lin", "SHARED", "pt-ambient-core.pd"),
+        ("diffusion", "ambient_diffusion_depth", "DIFFUSION", 0, 1, "%", "lin", "SHARED", "pt-ambient-scheduler.pd"),
+        ("damping", "ambient_damping", "TAIL DAMPING", 0, 1, "%", "lin", "SHARED", "pt-ambient-feedback-topology.pd"),
         ("pitch_set", "ambient_pitch_set", "PARTICLE SET", 0, 4, "pitchset", "lin", "PITCH", "pt-ambient-voice.pd"),
         ("pitch_probability", "ambient_pitch_probability", "PITCH CHANCE", 0, 1, "%", "lin", "PITCH", "pt-ambient-voice.pd"),
         ("harmonic_level", "ambient_harmonic_level", "HARMONIC LEVEL", 0, 1, "%", "lin", "PITCH", "pt-ambient-shimmer.pd"),
-        ("pitch_range", "ambient_pitch_range", "PITCH RANGE", 0, 2, "pitchrange", "lin", "PITCH", "pt-ambient-voice.pd", "pt-ambient-shimmer.pd"),
+        ("pitch_range", "ambient_pitch_range", "PITCH RANGE", 0, 2, "pitchrange", "lin", "PITCH", "pt-ambient-voice.pd", "pt-ambient-pitch-interval.pd"),
         ("particle_rate", "constellation_particle_rate", "PARTICLE RATE", 0.25, 4, "x", "log", "HERO", "pt-ambient-scheduler.pd"),
         ("reverse_chance", "constellation_reverse_chance", "RANDOM REVERSE", 0, 1, "%", "lin", "HERO", "pt-ambient-read-direction.pd"),
     ),
     "blocks": (
         ("block_size", "grain", "BLOCK SIZE", 30, 350, "ms", "log", "CORE", "pt-glitch.pd"),
         ("repeat_count", "blocks_repeat_count", "REPEAT COUNT", 1, 8, "repeats", "lin", "CORE", "pt-glitch-repeat-control.pd"),
-        ("repeat_spacing", "blocks_repeat_spacing", "REPEAT SPACING", 5, 500, "ms", "log", "CORE", "pt-glitch-repeat-control.pd"),
+        ("repeat_spacing", "blocks_repeat_spacing", "REPEAT SPACING", 5, 500, "ms", "log", "CORE", "pt-blocks-voice.pd"),
         ("feedback_decay", "blocks_repeat_decay", "FEEDBACK DECAY", 0, 0.95, "%", "lin", "CORE", "pt-glitch-repeat-control.pd"),
         ("tempo", "bpm", "TEMPO", 40, 200, "bpm", "lin", "RHYTHM", "pt-pattern-clock.pd"),
         ("pattern_length", "blocks_length", "PATTERN LENGTH", 1, 16, "steps", "lin", "RHYTHM", "pt-blocks-control.pd"),
         ("swing", "blocks_swing", "SWING", 0, 0.75, "%", "lin", "RHYTHM", "pt-blocks-control.pd"),
         ("activity", "density", "ACTIVITY", 0, 1, "%", "lin", "RHYTHM", "pt-glitch.pd"),
-        ("trigger_sensitivity", "onset", "TRIGGER SENS", 0, 1, "%", "lin", "HERO", "pt-glitch.pd"),
+        ("trigger_sensitivity", "onset", "TRIGGER SENS", 0, 1, "%", "lin", "HERO", "pt-onset.pd"),
         ("size_jitter", "blocks_size_jitter", "SIZE JITTER", 0, 1, "%", "lin", "CHARACTER", "pt-blocks-control.pd"),
         ("reverse_chance", "blocks_reverse_chance", "REVERSE CHANCE", 0, 1, "%", "lin", "CHARACTER", "pt-blocks-voice.pd"),
         ("pitch_chance", "blocks_pitch_chance", "PITCH CHANCE", 0, 1, "%", "lin", "CHARACTER", "pt-blocks-voice.pd"),
@@ -352,14 +377,14 @@ _DEFINITIONS = {
     ),
     "arp": (
         ("note_length", "grain", "NOTE LENGTH", 40, 350, "ms", "log", "CORE", "pt-arp.pd"),
-        ("gate", "arp_gate", "GATE LENGTH", 0.05, 1, "%", "lin", "CORE", "pt-arp.pd"),
+        ("gate", "arp_gate", "GATE LENGTH", 0.05, 1, "%", "lin", "CORE", "pt-arp-sequencer.pd"),
         ("tempo", "bpm", "TEMPO", 40, 200, "bpm", "lin", "RHYTHM", "pt-pattern-clock.pd"),
-        ("pattern_length", "arp_length", "PATTERN LENGTH", 1, 16, "steps", "lin", "RHYTHM", "pt-arp.pd"),
-        ("swing", "arp_swing", "SWING", 0, 0.75, "%", "lin", "RHYTHM", "pt-arp.pd"),
-        ("root_pitch", "pitch", "ROOT PITCH", -24, 24, "st", "lin", "CHARACTER", "pt-arp.pd"),
-        ("scale", "arp_scale", "SCALE / CHORD", 0, 6, "", "lin", "CHARACTER", "pt-arp.pd"),
-        ("octave_range", "arp_octaves", "OCTAVE RANGE", 1, 4, "oct", "lin", "CHARACTER", "pt-arp.pd"),
-        ("direction", "arp_direction", "DIRECTION", 0, 4, "", "lin", "CHARACTER", "pt-arp.pd"),
+        ("pattern_length", "arp_length", "PATTERN LENGTH", 1, 16, "steps", "lin", "RHYTHM", "pt-arp-sequencer.pd"),
+        ("swing", "arp_swing", "SWING", 0, 0.75, "%", "lin", "RHYTHM", "pt-arp-sequencer.pd"),
+        ("root_pitch", "pitch", "ROOT PITCH", -24, 24, "st", "lin", "CHARACTER", "pt-arp-sequencer.pd"),
+        ("scale", "arp_scale", "SCALE / CHORD", 0, 6, "", "lin", "CHARACTER", "pt-arp-sequencer.pd"),
+        ("octave_range", "arp_octaves", "OCTAVE RANGE", 1, 4, "oct", "lin", "CHARACTER", "pt-arp-sequencer.pd"),
+        ("direction", "arp_direction", "DIRECTION", 0, 4, "", "lin", "CHARACTER", "pt-arp-sequencer.pd"),
         ("activity", "density", "ACTIVITY", 0, 1, "%", "lin", "RHYTHM", "pt-event-input.pd"),
         ("repeats", "feedback", "REPEATS", 0, 0.97, "%", "lin", "CORE", "pt-arp.pd"),
         ("voice_mix", "arp_voice_mix", "ARP VOICE", 0, 1, "%", "lin", "CORE", "pt-arp.pd"),
@@ -417,7 +442,10 @@ _DEFINITIONS = {
 
 EFFECT_SCHEMAS = {
     IDENTITY_BY_EFFECT[effect]: tuple(
-        _p(effect, name, bridge, label, low, high, unit, curve, group, *receivers)
+        _p(
+            effect, name, bridge, label, low, high, unit, curve, group,
+            *receivers, modulation_safe=bridge not in _MOTION_UNSAFE_BRIDGE_KEYS,
+        )
         for name, bridge, label, low, high, unit, curve, group, *receivers in definitions
     )
     for effect, definitions in _DEFINITIONS.items()
@@ -438,6 +466,14 @@ _COMPATIBILITY_RANGES = {
     "ambient_time": (0, 1, "lin"), "ambient_evolution": (0, 1, "lin"),
     "ambient_regenerate": (0, 1, "lin"),
 }
+
+# These are the only effect controls physically stored in the original text
+# row.  Semantic Ambient fields were later compatibility additions and must
+# not inherit stale values when a 30-value row has no companion document.
+_LEGACY_PRESET_BRIDGE_KEYS = frozenset({
+    "grain", "delay", "bpm", "pitch", "pitchmix", "texture",
+    "density", "onset", "tone", "feedback", "space", "mix",
+})
 
 
 def _storage_schema(identity):
@@ -485,6 +521,24 @@ def storage_schema_for(identity):
     except (TypeError, ValueError):
         return ()
     return EFFECT_STORAGE_SCHEMAS.get(identity, ())
+
+
+def migrate_legacy_bridge_values(identity, controls):
+    """Combine one old 30-value control base with deterministic deep defaults.
+
+    Only fields present in the legacy preset ABI are inherited from the live
+    recall.  Every namespaced field added later starts from its owning effect's
+    schema default, independent of whichever processor was active beforehand.
+    """
+    controls = controls if isinstance(controls, dict) else {}
+    values = {}
+    for parameter in storage_schema_for(identity):
+        value = parameter.default
+        if (parameter.bridge_key in _LEGACY_PRESET_BRIDGE_KEYS
+                and parameter.bridge_key in controls):
+            value = controls[parameter.bridge_key]
+        values[parameter.bridge_key] = parameter.clamp(value)
+    return values
 
 
 def effect_name(identity):

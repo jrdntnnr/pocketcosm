@@ -403,25 +403,55 @@ def motion_targets_for_effect(identity):
     )
 
 
+def motion_parameter_specs_for_effect(identity):
+    """Return active-effect bounds for continuously modulated parameters."""
+    try:
+        parameters = EFFECT_SCHEMAS.get(tuple(int(item) for item in identity), ())
+    except (TypeError, ValueError):
+        parameters = ()
+    return {
+        parameter.bridge_key: (parameter.low, parameter.high, parameter.curve)
+        for parameter in parameters if parameter.modulation_safe
+    }
+
+
 def motion_targets_for_legacy(sound):
     """Return stable Motion destination names consumed by one retained engine."""
-    return _targets_for_keys(parameter.bridge_key for parameter in legacy_schema(sound))
+    return _targets_for_keys(
+        parameter.bridge_key for parameter in legacy_schema(sound)
+        if parameter.bridge_key != "reverse_direction"
+    )
+
+
+def motion_parameter_specs_for_legacy(sound):
+    """Return retained-engine bounds, excluding discrete direction switching."""
+    return {
+        parameter.bridge_key: (parameter.low, parameter.high, parameter.curve)
+        for parameter in legacy_schema(sound)
+        if parameter.bridge_key != "reverse_direction"
+    }
 
 
 def clamp(value, low=0.0, high=1.0):
-    return max(low, min(high, float(value)))
+    try:
+        value = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return float(low)
+    if not math.isfinite(value):
+        return float(low)
+    return max(float(low), min(float(high), value))
 
 
-def normalized(key, value):
-    low, high, curve = PARAM_SPECS[key]
+def normalized(key, value, specs=None):
+    low, high, curve = (specs or PARAM_SPECS)[key]
     value = clamp(value, low, high)
     if curve == "log":
         return math.log(value / low) / math.log(high / low)
     return (value - low) / (high - low)
 
 
-def denormalized(key, amount):
-    low, high, curve = PARAM_SPECS[key]
+def denormalized(key, amount, specs=None):
+    low, high, curve = (specs or PARAM_SPECS)[key]
     amount = clamp(amount)
     if curve == "log":
         return low * ((high / low) ** amount)
@@ -716,17 +746,20 @@ class MotionEngine:
             return math.log(value / low) / math.log(high / low)
         return (value - low) / (high - low)
 
-    def _apply_target(self, values, target, delta, xy_specs):
+    def _apply_target(self, values, target, delta, xy_specs, parameter_specs=None):
         if target in ("SHAPE", "ACTIVITY"):
             axis = xy_specs[0 if target == "SHAPE" else 1]
             amount = self._axis_amount(values, axis) + delta * 0.5
             self._xy_axis(values, axis, clamp(amount))
             return
         key = TARGET_PARAMETER_KEYS[target]
-        values[key] = denormalized(key, normalized(key, values[key]) + delta * 0.5)
+        specs = parameter_specs if parameter_specs and key in parameter_specs else None
+        values[key] = denormalized(
+            key, normalized(key, values[key], specs) + delta * 0.5, specs
+        )
         mirror_ambient(values, key, values[key])
 
-    def tick(self, now, base, bpm, input_db, xy_specs):
+    def tick(self, now, base, bpm, input_db, xy_specs, parameter_specs=None):
         """Return smoothed effective parameters for the current control frame."""
         now = float(now)
         if self._phase_origin is None:
@@ -743,11 +776,17 @@ class MotionEngine:
             if source == 0:
                 continue
             target = ROUTE_TARGETS[int(route["target"]) % len(ROUTE_TARGETS)]
-            self._apply_target(values, target, sources[source] * float(route["depth"]), xy_specs)
+            self._apply_target(
+                values, target, sources[source] * float(route["depth"]),
+                xy_specs, parameter_specs,
+            )
 
         expression_name = EXPRESSION_TARGETS[self.expression_target]
         if self.expression_seen and expression_name not in ("OFF", "MORPH"):
-            self._apply_target(values, expression_name, self.expression_value * 2.0 - 1.0, xy_specs)
+            self._apply_target(
+                values, expression_name, self.expression_value * 2.0 - 1.0,
+                xy_specs, parameter_specs,
+            )
 
         dt = 0.05 if self._last_tick is None else clamp(now - self._last_tick, 0.001, 0.25)
         self._last_tick = now
@@ -756,6 +795,10 @@ class MotionEngine:
         for key, target in values.items():
             current = self._smoothed.get(key, float(base.get(key, target)))
             current += (float(target) - current) * alpha
+            bounds = ((parameter_specs or {}).get(key) or PARAM_SPECS.get(key))
+            if bounds is not None:
+                low, high, _curve = bounds
+                current = clamp(current, low, high)
             if key in ("pitch", "tone"):
                 current = round(current, 3)
             self._smoothed[key] = current

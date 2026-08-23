@@ -68,19 +68,19 @@ these states a migration path or a truthful compatibility editor.
   to `grain`, `texture`, `density`, and `feedback`.
 - [x] Define a versioned parameter schema with type, range, curve, unit,
   default, display label, effect ownership, and modulation safety metadata.
-- [ ] Add crash-safe preset migration: all existing 30-value presets must load
+- [x] Add crash-safe preset migration: all existing 30-value presets must load
   identically, while new fields use deterministic defaults.
 - [x] Retain per-effect parameter memory when switching effects and behaviours.
 - [x] Build Core, Rhythm, Character, and Shared Output editor groups. Show only
   applicable groups, use paging instead of a denser screen, and keep primary
   performance controls one tap away.
-- [ ] Make every displayed control pass an automated send-to-DSP contract test;
+- [x] Make every displayed control pass an automated send-to-DSP contract test;
   reject controls that have no consumer on the active signal path.
 - [x] Distinguish **Behaviour** (a topology or sequence) from **Variation** (a
   parameter starting point). Do not imply topology when only a macro changes.
 - [x] Extend preset, project, recovery, A/B scene, Motion, and MIDI persistence
   to the new parameter schema before adding large numbers of controls.
-- [ ] Add bounded modulation ranges so Motion and MIDI cannot destabilize
+- [x] Add bounded modulation ranges so Motion and MIDI cannot destabilize
   feedback, delay time, pitch, or event density.
 
 Acceptance gate: old presets null-test or remain within the existing render
@@ -98,7 +98,23 @@ round-trip the document without modifying `presets.txt`. Schema, UI, switching,
 persistence, recovery, MIDI, Pd load, render-safety, and long-core tests pass.
 The editor now uses four 52-pixel touch tabs and shows no more than four
 purpose-related controls at once; unavailable groups are identified instead of
-filled with generic controls. The old-preset null/tolerance gate remains open.
+filled with generic controls.
+
+Validation closure, 2026-08-23: all sixteen immutable 30-value reference slots
+now pass deterministic migration without modifying the source row; legacy
+shared controls remain exact, effect-owned additions use schema defaults, and
+missing or interrupted companion data falls back without being rewritten.
+The complete reference bank remains inside the existing render-safety
+tolerance. Every canonical and retained legacy editor control is now checked
+from UI metadata through the bridge to a direct consumer in the production Pd
+graph, which also exposed and corrected stale consumer declarations and three
+ARP controls missing from per-effect memory. Motion no longer advertises
+discrete selectors, counters, pattern geometry, self-clock, or event-threshold
+controls as continuously smoothed destinations. Its active effect supplies
+effect-specific bounds and the final frame is hard-clamped; exhaustive hostile
+endpoint runs cover every advertised Motion target and every effect-aware MIDI
+destination. Phase 0's software acceptance gate is closed; direct hardware
+listening and live CPU observation remain the separate Phase 7 release gate.
 
 ## Phase 1 — ARP becomes a musical arpeggiator
 

@@ -38,6 +38,8 @@ from pocketcosm_motion import (
     ROUTE_TARGETS,
     MotionEngine,
     MotionPresetStore,
+    motion_parameter_specs_for_effect,
+    motion_parameter_specs_for_legacy,
     motion_targets_for_effect,
     motion_targets_for_legacy,
 )
@@ -54,6 +56,7 @@ from pocketcosm_effects import (
     EffectParameterState,
     default_bridge_values,
     effect_name,
+    migrate_legacy_bridge_values,
     schema_for,
 )
 from pocketcosm_legacy import (
@@ -800,7 +803,8 @@ PARAM_KEYS = ("grain", "delay", "bpm", "pitch", "pitchmix", "texture",
               "reverse_window", "reverse_read_offset", "reverse_speed_ratio",
               "reverse_direction", "reverse_crossfade", "reverse_envelope",
               "reverse_stereo_offset", "reverse_feedback_send",
-              "arp_gate", "arp_voice_mix", "arp_length", "arp_swing")
+              "arp_gate", "arp_voice_mix", "arp_length", "arp_swing",
+              "arp_octaves", "arp_scale", "arp_direction")
 
 
 DEFAULTS = {
@@ -1260,6 +1264,16 @@ class PocketcosmUI:
             if legacy is not None else motion_targets_for_effect(self.active_effect())
         )
         return targets or ("MIX",)
+
+    def available_motion_parameter_specs(self):
+        """Use the selected processor's narrower, schema-owned safe bounds."""
+        legacy_getter = getattr(self, "active_legacy_sound", None)
+        legacy = legacy_getter() if legacy_getter is not None else None
+        return (
+            motion_parameter_specs_for_legacy(legacy)
+            if legacy is not None
+            else motion_parameter_specs_for_effect(self.active_effect())
+        )
 
     def selected_midi_target(self):
         destinations = self.available_midi_destinations()
@@ -1985,7 +1999,10 @@ class PocketcosmUI:
             if identity is not None:
                 variation = self.active_variation(identity)
                 if not self.effect_parameters.has(identity, variation):
-                    self.effect_parameters.capture(identity, variation, self.state)
+                    self.effect_parameters.capture(
+                        identity, variation,
+                        migrate_legacy_bridge_values(identity, self.state),
+                    )
                 restored_values = {
                     **default_bridge_values(identity),
                     **self.effect_parameters.bridge_values(identity, variation),
@@ -2103,7 +2120,10 @@ class PocketcosmUI:
         if identity is not None:
             variation = self.active_variation(identity)
             if not self.effect_parameters.has(identity, variation):
-                self.effect_parameters.capture(identity, variation, self.state)
+                self.effect_parameters.capture(
+                    identity, variation,
+                    migrate_legacy_bridge_values(identity, self.state),
+                )
             restored_values = {
                 **default_bridge_values(identity),
                 **self.effect_parameters.bridge_values(identity, variation),
@@ -2162,7 +2182,10 @@ class PocketcosmUI:
         if identity is not None:
             variation = self.active_variation(identity)
             if not self.effect_parameters.has(identity, variation):
-                self.effect_parameters.capture(identity, variation, self.state)
+                self.effect_parameters.capture(
+                    identity, variation,
+                    migrate_legacy_bridge_values(identity, self.state),
+                )
             restored_values = {
                 **default_bridge_values(identity),
                 **self.effect_parameters.bridge_values(identity, variation),
@@ -2276,6 +2299,7 @@ class PocketcosmUI:
             self.motion_base.get("bpm", self.state["bpm"]),
             max(self.state.get("inmeter_l", -100), self.state.get("inmeter_r", -100)),
             xy_spec,
+            self.available_motion_parameter_specs(),
         )
         for key, value in effective.items():
             if key == "arp_length":
