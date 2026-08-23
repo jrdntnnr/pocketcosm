@@ -58,6 +58,9 @@ python3 -m py_compile tests/ui-v2-operations.py
 python3 -m py_compile tests/docs-ui-v2.py
 python3 -m py_compile tests/effect-editors.py
 python3 -m py_compile tests/effect-parameters.py
+python3 -m py_compile tests/control-dsp-contract.py
+python3 -m py_compile tests/preset-migration.py
+python3 -m py_compile tests/modulation-bounds.py
 python3 -m py_compile tests/arp-pattern.py
 python3 -m py_compile tests/seq-pattern.py
 python3 -m py_compile tests/glide-depth.py
@@ -152,6 +155,9 @@ tests/ui-v2-operations.py
 tests/docs-ui-v2.py
 tests/effect-editors.py
 tests/effect-parameters.py
+tests/control-dsp-contract.py
+tests/preset-migration.py
+tests/modulation-bounds.py
 tests/arp-pattern.py
 tests/seq-pattern.py
 tests/glide-depth.py
