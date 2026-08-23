@@ -3,6 +3,9 @@
 A lightweight Pure Data granular memory effect for PocketTerm35 / Raspberry Pi 5,
 with a dedicated native Pygame touchscreen interface.
 
+Current implementation work is split between the broad [project roadmap](ROADMAP.md)
+and the focused [effect-depth roadmap](EFFECT-DEPTH-ROADMAP.md).
+
 ## Requirements
 
 - Raspberry Pi OS or Debian on a Raspberry Pi 5
@@ -57,15 +60,33 @@ Interface:
   clears protected regeneration. Bypass is under Mix / Master and Menu / Audio
   & System so Play remains focused on shaping the ambient output. TONE shapes
   both the audible field and the spectrum retained by its regeneration loop.
-- Micro Loop effects each expose four additional touch variations: SHARDS,
-  OCTAVES, FIFTHS, and DRIFT for MOSAIC; GRID, SKIP, BURST, and SPARSE for SEQ;
-  and RISE, FALL, PENDULUM, and SCATTER for GLIDE. Each variation changes the
-  fragment trigger, duration, pitch path, and repeat topology.
-- Granules effects also expose four touch variations: MIST, BLOOM, PULSE, and
+- Micro Loop exposes GRID, SKIP, BURST, and SPARSE behaviours for SEQ, plus
+  RISE, FALL, PENDULUM, and SCATTER for GLIDE. These change fragment triggers,
+  duration, pitch path, and repeat topology. MOSAIC's SHARDS, OCTAVES, FIFTHS,
+  and DRIFT now alter the active Ambient Core's event cadence, particle life,
+  envelopes, width, diffusion, harmonic injection, and regeneration taps.
+- Granules exposes four **Behaviours** per effect: MIST, BLOOM, PULSE, and
   BACKWASH for BLOOM; DRONE, DESCEND, RESONATE, and INFINITE for TUNNEL; and
-  FORWARD, REVERSE, ALTERNATE, and RANDOM for CONSTELLATION. They change onset/clock
-  scheduling, scan direction, pitch trajectory, chain length, and Clouds
-  texture while retaining the bank's live-input response.
+  FORWARD, REVERSE, ALTERNATE, and RANDOM for CONSTELLATION. In addition to
+  distinct starting values, Behaviour now reaches the protected core's live
+  scheduler, voice envelope, pitch injection, diffusion, and feedback-tap
+  topology; it is no longer routed only to a muted compatibility processor.
+  BLOOM's Hero editor adds a stored -12 to +12 semitone harmonic interval;
+  BACKWASH reverses that interval, while MIST, BLOOM, and PULSE use distinctly
+  diffuse, swelling, and short high-energy reservoir-voice topologies.
+  TUNNEL's Hero editor separates cycle period and depth, adds bipolar scan
+  direction, a downward interval, and bounded moving resonance. DRONE,
+  DESCEND, RESONATE, and INFINITE apply those controls through different read,
+  pitch, and feedback paths rather than acting as parameter labels alone.
+  CONSTELLATION's Hero editor adds an independent particle-rate multiplier and
+  Random reverse probability. FORWARD, REVERSE, ALTERNATE, and RANDOM now set
+  signed, history-bounded reservoir playback direction per particle; they no
+  longer share a forward-only voice path.
+  MOSAIC's Hero editor separates Fragment Size, Position Jitter, and Reverse
+  Chance from Memory and Evolution. A safe minimum scan drift prevents static
+  regenerative buildup, short fragments receive bounded energy compensation,
+  and SHARDS/OCTAVES/FIFTHS/DRIFT choose different harmonic pairs as well as
+  scheduler and feedback motion.
 - Glitch effects expose four variations each: QUARTERS, SYNCOPATE, TUMBLE, and
   FRACTURE for BLOCKS; GATE, STUTTER, BURST, and CHANCE for INTERRUPT; and
   UPWARD, DOWNWARD, BOUNCE, and RANDOM for ARP. These change trigger masks,
@@ -126,9 +147,25 @@ Interface:
   preset list performs the same overwrite of the active slot. To change the
   slot's effect itself, use **Choose Effect**, select Bank → Effect → Behavior,
   edit the resulting sound, and save it to the active slot.
-  The editor changes with the recalled effect: BLOOM exposes Memory, Evolution,
-  and Regenerate; BLOCKS exposes Block Size, Activity, Trigger, and Repeats;
-  ARP exposes note length and root pitch; WARP exposes rate, regeneration,
+  Advanced Sound separates parameters into touch-safe **Core**, **Rhythm**,
+  **Character**, and **Output** pages; groups unused by the current processor
+  are marked instead of being filled with generic controls. The editor changes with the recalled effect:
+  BLOOM, TUNNEL, CONSTELLATION, and MOSAIC expose their semantic Memory,
+  Evolution, and Regenerate controls plus voice count, particle life,
+  attack/release, stereo width, diffusion, and regeneration damping. Capture
+  Policy selects **Always** (the legacy energy/onset union), **Onset**,
+  **Manual** (controlled by the Play-page Capture amount), or **Hold Existing**
+  (no new source writes). A dedicated **Pitch** page selects Octaves, Fifth
+  Field, Fourths, Upward, or Downward material; Pitch Chance controls how many
+  particles are shifted, Harmonic Level controls the stereo injection, and
+  Pitch Range safely limits both paths to Unison, Fifth, or Octave. BLOCKS
+  exposes Block Size, Activity, Trigger, and Repeats;
+  ARP exposes note length, independent gate, tempo, pattern length, swing,
+  root pitch, scale, octave range, direction, activity, repeats, and its own
+  voice blend. Tap **Build ARP** for the 16-step pattern editor: each step has
+  note slot, on/off, probability, accent, and ratchet controls. The builder
+  also edits four-to-eight User chord offsets, sequence reset, deterministic
+  random seed, and optional reset-on-attack. WARP exposes rate, regeneration,
   filter, event age, and bend shape. Shared controls appear only where they
   actually feed that effect's signal or event path.
   If a phrase loop exists, SAVE also writes its true-stereo
@@ -338,7 +375,8 @@ Performance motion:
 - ROUTES provides four independent source/destination/depth assignments. Tap a
   source or destination to cycle it, drag DEPTH left for inverted movement or
   right for positive movement, and tap the three clock buttons to change LFO
-  and random divisions.
+  and random divisions. Ambient routes include particle life, envelopes,
+  width, diffusion, damping, pitch probability, and harmonic level.
 - On GESTURE, tap ARM RECORD and draw either on its large pad or return to the
   Play XY pad. Lifting the finger closes and immediately loops up to 16
   seconds of interpolated Evolution/Regenerate movement. PLAY pauses or resumes it;

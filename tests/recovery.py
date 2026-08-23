@@ -14,6 +14,8 @@ def main():
     import sys
     sys.path.insert(0, str(ROOT))
     from pocketcosm_recovery import AutosaveScheduler, RecoveryJournal
+    from pocketcosm_effects import normalize_effect_document
+    from pocketcosm_steps import StepPatternState
 
     with tempfile.TemporaryDirectory(prefix="pocketcosm-recovery-") as temp:
         journal = RecoveryJournal(temp)
@@ -28,9 +30,30 @@ def main():
             raise SystemExit("interrupted audio checkpoint lacked previous-generation fallback")
         if journal.audio_dir.joinpath("layer-a.wav").stat().st_size <= 44:
             raise SystemExit("previous good loop audio was not restored atomically")
-        first = journal.checkpoint({"bpm": 100, "mix": 0.8}, {"routes": []}, "alpha", now=10)
+        arp_pattern = StepPatternState()
+        arp_pattern.set_step(2, enabled=False, accent=True)
+        effect_state = {"version": 1, "effects": {"arp": {"variations": {"0": {
+            "arp.note_length": 140,
+        }}, "patterns": {"0": arp_pattern.to_dict()}}, "tunnel": {"variations": {"3": {
+            "tunnel.pitch_range": 1, "tunnel.harmonic_level": 0.61,
+            "tunnel.cycle_period": 17600, "tunnel.scan_direction": 0.4,
+            "tunnel.descent_interval": -19, "tunnel.resonance": 0.81,
+        }}}, "constellation": {"variations": {"2": {
+            "constellation.particle_rate": 3.1,
+            "constellation.reverse_chance": 0.27,
+        }}}, "mosaic": {"variations": {"1": {
+            "mosaic.fragment_size": 3600,
+            "mosaic.position_jitter": 0.72,
+            "mosaic.reverse_chance": 0.18,
+        }}}}}
+        first = journal.checkpoint(
+            {"bpm": 100, "mix": 0.8}, {"routes": []}, "alpha",
+            effects=effect_state, now=10,
+        )
         if first["clean"] or journal.unclean_session()["controls"]["bpm"] != 100:
             raise SystemExit("unclean recovery checkpoint did not load")
+        if journal.unclean_session()["effects"] != normalize_effect_document(effect_state):
+            raise SystemExit("namespaced effect state did not enter recovery journal")
         second = journal.checkpoint({"bpm": 120, "mix": 0.9}, {"routes": [1]}, "alpha", now=20)
         if second["sequence"] != 2 or not journal.previous.exists():
             raise SystemExit("recovery journal did not retain last-known-good generation")

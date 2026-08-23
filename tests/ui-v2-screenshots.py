@@ -97,6 +97,19 @@ def main():
             ("sound-variation", "play", ("sound_home", "sound_bank", "sound_effect", "sound_variation"), {}),
             ("sound-preset", "play", ("sound_home", "sound_preset"), {}),
             ("advanced-sound", "play", ("sound_home", "sound_preset", "advanced_sound"), {}),
+            ("advanced-pitch", "play", ("sound_home", "sound_preset", "advanced_sound"),
+             {"advanced_group_index": 4}),
+            ("advanced-hero", "play", ("sound_home", "sound_preset", "advanced_sound"),
+             {"advanced_group_index": 5}),
+            ("advanced-tunnel-hero", "play", ("sound_home", "sound_preset", "advanced_sound"),
+             {"advanced_group_index": 5}),
+            ("advanced-constellation-hero", "play", ("sound_home", "sound_preset", "advanced_sound"),
+             {"advanced_group_index": 5}),
+            ("advanced-mosaic-hero", "play", ("sound_home", "sound_preset", "advanced_sound"),
+             {"advanced_group_index": 5}),
+            ("arp-pattern", "play", ("sound_home", "advanced_sound", "arp_pattern"), {}),
+            ("arp-step", "play", ("sound_home", "advanced_sound", "arp_pattern", "arp_step"), {}),
+            ("arp-notes", "play", ("sound_home", "advanced_sound", "arp_pattern", "arp_notes"), {}),
             ("menu", "play", ("menu",), {}),
             ("library", "play", ("menu", "library"), {}),
             ("midi", "play", ("menu", "midi_setup"), {}),
@@ -123,6 +136,14 @@ def main():
         ]
         rendered = []
         for name, root, details, state in routes:
+            if name == "advanced-tunnel-hero":
+                controller.select_effect(1, 1)
+            elif name == "advanced-constellation-hero":
+                controller.select_effect(1, 2)
+            elif name == "advanced-mosaic-hero":
+                controller.select_effect(0, 0)
+            elif name.startswith("arp-"):
+                controller.select_effect(2, 2)
             controller.set_root_route(root)
             for route in details:
                 controller.router.push(route)

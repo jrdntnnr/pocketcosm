@@ -11,7 +11,51 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 def main():
     import sys
     sys.path.insert(0, str(ROOT))
-    from pocketcosm_midi import MidiMappingEngine, MidiMappingStore
+    from pocketcosm_midi import (
+        MidiMappingEngine, MidiMappingStore, midi_destinations_for_effect,
+    )
+
+    arp_destinations = midi_destinations_for_effect((2, 2))
+    arp_targets = {destination[0] for destination in arp_destinations}
+    if "arp.note_length" not in arp_targets or "bloom.memory" in arp_targets:
+        raise SystemExit("MIDI page is not scoped to the active effect")
+    if not {"arp.gate", "arp.swing", "arp.pattern_length", "arp.voice_mix"}.issubset(
+            arp_targets):
+        raise SystemExit("MIDI learn lacks high-value ARP construction controls")
+    if not {"master_volume", "record_request", "scene_morph"}.issubset(arp_targets):
+        raise SystemExit("effect-aware MIDI page lost global performance controls")
+
+    bloom_targets = {item[0] for item in midi_destinations_for_effect((1, 0))}
+    if not {
+        "bloom.pitch_set", "bloom.pitch_probability",
+        "bloom.harmonic_level", "bloom.pitch_range", "bloom.harmonic_interval",
+    }.issubset(bloom_targets):
+        raise SystemExit("MIDI learn lacks the Ambient Pitch page")
+    tunnel_targets = {item[0] for item in midi_destinations_for_effect((1, 1))}
+    if not {
+        "tunnel.cycle_period", "tunnel.scan_direction",
+        "tunnel.descent_interval", "tunnel.resonance",
+    }.issubset(tunnel_targets):
+        raise SystemExit("MIDI learn lacks TUNNEL's Hero construction controls")
+    constellation_targets = {
+        item[0] for item in midi_destinations_for_effect((1, 2))
+    }
+    if not {
+        "constellation.particle_rate", "constellation.reverse_chance",
+    }.issubset(constellation_targets):
+        raise SystemExit("MIDI learn lacks CONSTELLATION's Hero controls")
+    mosaic_targets = {item[0] for item in midi_destinations_for_effect((0, 0))}
+    if not {
+        "mosaic.fragment_size", "mosaic.position_jitter", "mosaic.reverse_chance",
+    }.issubset(mosaic_targets):
+        raise SystemExit("MIDI learn lacks MOSAIC's Hero controls")
+
+    arp_midi = MidiMappingEngine()
+    arp_midi.arm("arp.note_length")
+    arp_midi.handle("cc", 71, 0, 1, {"arp.note_length": 120})
+    arp_output = arp_midi.handle("cc", 71, 127, 1, {"arp.note_length": 120})
+    if arp_output != [("set", "arp.note_length", 350.0)]:
+        raise SystemExit(f"namespaced ARP MIDI destination has wrong range: {arp_output}")
 
     engine = MidiMappingEngine()
     engine.arm("mix")
@@ -100,7 +144,9 @@ def main():
         raise SystemExit("expression CC bypasses custom-map gating")
     if ("event_direction midi_custom ambient_capture" not in bridge
             or "connect 2 38 170" not in bridge
-            or "connect 2 44 166" not in bridge):
+            or "connect 341 35 377" not in bridge
+            or "connect 377 15 393" not in bridge
+            or "connect 393 8 166" not in bridge):
         raise SystemExit("midi_custom UI routing is not connected to its own outlet")
 
     print("MIDI learn test passed")

@@ -43,7 +43,8 @@ def main():
 
             controller.pointer_down(layout["midi_rows"][0].center)
             controller.pointer_down(layout["midi_actions"][0].center)
-            first_target = ui.MIDI_DESTINATIONS[0][0]
+            destinations = controller.available_midi_destinations()
+            first_target = destinations[0][0]
             if controller.midi.armed_target != first_target:
                 raise SystemExit("LEARN did not arm the selected destination")
             controller.handle_midi_event("cc", 74, 100, 1)
@@ -60,7 +61,7 @@ def main():
                 raise SystemExit("touchscreen mapping options did not update")
 
             controller.midi_target_index = 1
-            second_target = ui.MIDI_DESTINATIONS[1][0]
+            second_target = destinations[1][0]
             controller.midi.arm(second_target)
             controller.handle_midi_event("cc", 74, 64, 1)
             if not controller.midi.conflicts():

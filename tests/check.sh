@@ -19,7 +19,23 @@ bash -n build-dsp.sh launch-pocketcosm.sh pocketcosm-audio-devices.sh restore-de
   tests/rendered-ambience.sh tests/rendered-output-stage.sh \
   tests/rendered-micro-variations.sh tests/rendered-granule-variations.sh \
   tests/rendered-glitch-variations.sh tests/rendered-multidelay-variations.sh \
+  tests/rendered-arp-patterns.sh \
+  tests/rendered-seq-patterns.sh \
+  tests/rendered-glide-depth.sh \
+  tests/rendered-micro-shared.sh \
+  tests/rendered-blocks-depth.sh \
+  tests/rendered-interrupt-depth.sh \
+  tests/rendered-pattern-depth.sh \
+  tests/rendered-warp-depth.sh \
+  tests/rendered-warp-pitch.sh \
+  tests/legacy-recall.sh \
+  tests/rendered-legacy-reverse.sh \
   tests/rendered-ambient-core.sh \
+  tests/rendered-ambient-behaviours.sh \
+  tests/rendered-ambient-pitch.sh \
+  tests/rendered-tunnel-depth.sh \
+  tests/rendered-constellation-depth.sh \
+  tests/rendered-mosaic-depth.sh \
   tests/ambient-signal-path.sh \
   tests/factory-reference-path.sh \
   tests/ambient-hardware-preflight.sh tests/ambient-hardware-session.sh \
@@ -27,17 +43,34 @@ bash -n build-dsp.sh launch-pocketcosm.sh pocketcosm-audio-devices.sh restore-de
   tests/hardware-clock-soak.sh tests/hardware-recording-probes.sh \
   tests/rendered-ambient-heroes.sh \
   tests/rendered-factory-references.sh \
+  tests/rendered-factory-v2.sh \
   tests/rendered-ambient-hold.sh \
   tests/output-recording.sh tests/event-engine.sh tests/rendered-layers.sh \
   tests/layer2-undo.sh tests/project-persistence.sh tests/recording-preview.sh
 python3 -m py_compile pocketcosm-ui.py
 python3 -m py_compile pocketcosm_ui_shell.py
 python3 -m py_compile pocketcosm_calibration.py
+python3 -m py_compile pocketcosm_effects.py
+python3 -m py_compile pocketcosm_steps.py
 python3 -m py_compile tests/ui-v2.py
 python3 -m py_compile tests/ui-v2-screenshots.py
 python3 -m py_compile tests/ui-v2-operations.py
 python3 -m py_compile tests/docs-ui-v2.py
 python3 -m py_compile tests/effect-editors.py
+python3 -m py_compile tests/effect-parameters.py
+python3 -m py_compile tests/arp-pattern.py
+python3 -m py_compile tests/seq-pattern.py
+python3 -m py_compile tests/glide-depth.py
+python3 -m py_compile tests/micro-shared.py
+python3 -m py_compile tests/step-mask.py
+python3 -m py_compile tests/blocks-depth.py
+python3 -m py_compile tests/interrupt-depth.py
+python3 -m py_compile tests/pattern-depth.py
+python3 -m py_compile tests/warp-depth.py
+python3 -m py_compile tests/legacy-sounds.py
+python3 -m py_compile tests/deep-edit-tools.py
+python3 -m py_compile tests/factory-v2.py
+python3 -m py_compile tests/factory-v2-render-fixture.py
 python3 -m py_compile tests/audio_metrics.py
 python3 -m py_compile tests/ambient_evolution.py
 python3 -m py_compile tests/preset_loudness.py
@@ -57,6 +90,13 @@ python3 -m py_compile tests/ambient_scheduler.py
 python3 -m py_compile tests/ambient_topology.py
 python3 -m py_compile tests/ambient_shimmer.py
 python3 -m py_compile tests/ambient_controls.py
+python3 -m py_compile tests/ambient-depth.py
+python3 -m py_compile tests/ambient-pitch.py
+python3 -m py_compile tests/bloom-depth.py
+python3 -m py_compile tests/tunnel-depth.py
+python3 -m py_compile tests/constellation-depth.py
+python3 -m py_compile tests/mosaic-depth.py
+python3 -m py_compile tests/render_distinction.py
 python3 -m py_compile tests/hardware_session.py
 python3 -m py_compile tests/hardware_clock_soak.py
 python3 -m py_compile tests/recording_probes.py
@@ -111,6 +151,20 @@ tests/ui-v2-screenshots.py
 tests/ui-v2-operations.py
 tests/docs-ui-v2.py
 tests/effect-editors.py
+tests/effect-parameters.py
+tests/arp-pattern.py
+tests/seq-pattern.py
+tests/glide-depth.py
+tests/micro-shared.py
+tests/step-mask.py
+tests/blocks-depth.py
+tests/interrupt-depth.py
+tests/pattern-depth.py
+tests/warp-depth.py
+tests/legacy-sounds.py
+tests/deep-edit-tools.py
+tests/factory-v2.py
+tests/legacy-recall.sh
 tests/bank_mapping.py
 tests/ambient-ui.py
 tests/pd_structure.py
@@ -119,6 +173,12 @@ tests/ambient_scheduler.py
 tests/ambient_topology.py
 tests/ambient_shimmer.py
 tests/ambient_controls.py
+tests/ambient-depth.py
+tests/ambient-pitch.py
+tests/bloom-depth.py
+tests/tunnel-depth.py
+tests/constellation-depth.py
+tests/mosaic-depth.py
 tests/hardware_session.py
 tests/hardware_clock_soak.py
 tests/calibration.py
@@ -154,8 +214,24 @@ tests/rendered-variants.sh
 tests/rendered-micro-variations.sh
 tests/rendered-granule-variations.sh
 tests/rendered-glitch-variations.sh
+tests/rendered-arp-patterns.sh
+tests/rendered-seq-patterns.sh
+tests/rendered-glide-depth.sh
+tests/rendered-micro-shared.sh
+tests/rendered-blocks-depth.sh
+tests/rendered-interrupt-depth.sh
+tests/rendered-pattern-depth.sh
+tests/rendered-warp-depth.sh
+tests/rendered-warp-pitch.sh
+tests/rendered-legacy-reverse.sh
 tests/rendered-multidelay-variations.sh
 tests/rendered-loop-routes.sh
 tests/rendered-presets.sh
 tests/rendered-stability.sh
 tests/rendered-ambient-core.sh
+tests/rendered-ambient-behaviours.sh
+tests/rendered-ambient-pitch.sh
+tests/rendered-tunnel-depth.sh
+tests/rendered-constellation-depth.sh
+tests/rendered-mosaic-depth.sh
+tests/rendered-factory-v2.sh

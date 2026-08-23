@@ -146,6 +146,7 @@ def main():
         performance_xy_spec = ui.PocketcosmUI.performance_xy_spec
         set_performance_value = ui.PocketcosmUI.set_performance_value
         cycle_event_direction = ui.PocketcosmUI.cycle_event_direction
+        send_mask_pattern = ui.PocketcosmUI.send_mask_pattern
         denormalized = staticmethod(ui.PocketcosmUI.denormalized)
 
         def __init__(self):
@@ -156,11 +157,17 @@ def main():
             self.sub = [0, 0, 0, 0, 0, 0]
             self.effect_mem = {}
             self.variation_mem = {}
+            self.effect_parameters = ui.EffectParameterState()
+            self.mask_undo = {}
             self.actions = []
+            self.messages = []
             self.set_keys = []
 
         def action(self, key):
             self.actions.append(key)
+
+        def send(self, message):
+            self.messages.append(message)
 
         def set_value(self, key, value):
             self.state[key] = float(value)

@@ -22,6 +22,14 @@ if str(ROOT) not in sys.path:
 
 from pocketcosm_ui_shell import (
     advanced_sound_controls,
+    advanced_sound_group_controls,
+    advanced_tool_controls,
+    arp_note_controls,
+    arp_pattern_controls,
+    arp_step_controls,
+    seq_pattern_controls,
+    seq_step_controls,
+    step_mask_controls,
     audio_setup_controls,
     exit_controls,
     loop_controls,
@@ -126,13 +134,162 @@ def main():
         if "action preset_save" not in messages:
             raise SystemExit("v2 preset save did not reach the existing protocol")
         controller.pointer_down(center(by_key(presets, "preset_advanced")))
-        advanced = advanced_sound_controls()
-        for key in ("advanced_demo", "advanced_sync", "advanced_verb", "advanced_clock"):
+        grouped = advanced_sound_group_controls(
+            len(controller.advanced_sound_specs()[2]),
+            group_count=len(ui.ADVANCED_GROUPS),
+        )
+        controller.pointer_down(center(by_key(grouped, "advanced_group_2")))
+        if controller.advanced_group_index != 2:
+            raise SystemExit("v2 advanced editor did not open Character page")
+        controller.pointer_down(center(by_key(grouped, "advanced_group_4")))
+        if controller.advanced_group_index != 4 or {
+                spec[0] for spec in controller.advanced_sound_specs()[2]
+        } != {
+            "ambient_pitch_set", "ambient_pitch_probability",
+            "ambient_harmonic_level", "ambient_pitch_range",
+        }:
+            raise SystemExit("v2 advanced editor did not expose the Ambient Pitch page")
+        controller.select_effect(1, 0)
+        controller.pointer_down(center(by_key(grouped, "advanced_group_5")))
+        if (controller.advanced_group_index != 5
+                or controller.advanced_sound_specs()[2][0][0] != "bloom_harmonic_interval"):
+            raise SystemExit("v2 advanced editor did not expose BLOOM's Hero page")
+        controller.select_effect(1, 1)
+        if {spec[0] for spec in controller.advanced_sound_specs()[2]} != {
+                "tunnel_cycle_period", "tunnel_scan_direction",
+                "tunnel_descent_interval", "tunnel_resonance",
+        }:
+            raise SystemExit("v2 advanced editor did not expose TUNNEL's Hero page")
+        controller.select_effect(1, 2)
+        if {spec[0] for spec in controller.advanced_sound_specs()[2]} != {
+                "constellation_particle_rate", "constellation_reverse_chance",
+        }:
+            raise SystemExit("v2 advanced editor did not expose CONSTELLATION's Hero page")
+        controller.select_effect(0, 0)
+        if {spec[0] for spec in controller.advanced_sound_specs()[2]} != {
+                "mosaic_fragment_size", "mosaic_position_jitter",
+                "mosaic_reverse_chance",
+        }:
+            raise SystemExit("v2 advanced editor did not expose MOSAIC's Hero page")
+        identity = controller.active_effect()
+        if identity not in ((1, 0), (1, 1), (1, 2), (0, 0)):
+            controller.select_effect(1, 0)
+            identity = (1, 0)
+        controller.autosave.dirty_since = None
+        controller.set_value("ambient_harmonic_level", 0.37)
+        if controller.autosave.dirty_since is None:
+            raise SystemExit("deep effect edit did not request crash-safe autosave")
+        controller.select_effect(1, (identity[1] + 1) % 3)
+        controller.select_effect(*identity)
+        if abs(controller.state["ambient_harmonic_level"] - 0.37) > 1e-6:
+            raise SystemExit("effect switching discarded a deep Ambient parameter")
+        advanced = advanced_sound_group_controls(
+            len(controller.advanced_sound_specs()[2]),
+            group_count=len(ui.ADVANCED_GROUPS),
+        )
+        for key in ("advanced_demo", "advanced_sync", "advanced_verb"):
             controller.pointer_down(center(by_key(advanced, key)))
+        controller.pointer_down(center(by_key(advanced, "advanced_tools")))
+        if controller.router.current != "advanced_tools":
+            raise SystemExit("v2 advanced editor did not open edit tools")
+        tools = advanced_tool_controls()
+        controller.pointer_down(center(by_key(tools, "tool_clock")))
+        controller.pointer_down(center(by_key(tools, "browser_back")))
         save_count = messages.count("action preset_save")
         controller.pointer_down(center(by_key(advanced, "advanced_save")))
         if messages.count("action preset_save") != save_count + 1:
             raise SystemExit("v2 current-sound editor did not save its active preset slot")
+
+        # ARP has a dedicated construction flow rather than forcing discrete
+        # musical choices and 16 steps through generic horizontal faders.
+        controller.select_effect(2, 2)
+        route(controller, "play", "sound_home", "advanced_sound")
+        arp_advanced = advanced_sound_group_controls(
+            len(controller.advanced_sound_specs()[2]), include_builder=True,
+            group_count=len(ui.ADVANCED_GROUPS),
+        )
+        controller.pointer_down(center(by_key(arp_advanced, "advanced_builder")))
+        if controller.router.current != "arp_pattern":
+            raise SystemExit("ARP editor did not open its pattern builder")
+        overview = arp_pattern_controls()
+        old_scale = controller.state["arp_scale"]
+        controller.pointer_down(center(by_key(overview, "arp_scale")))
+        if controller.state["arp_scale"] == old_scale:
+            raise SystemExit("ARP scale selection did not change")
+        controller.pointer_down(center(by_key(overview, "arp_step_3")))
+        step_controls = arp_step_controls()
+        controller.pointer_down(center(by_key(step_controls, "arp_step_note_7")))
+        controller.pointer_down(center(by_key(step_controls, "arp_step_accent")))
+        controller.pointer_down(center(by_key(step_controls, "arp_step_probability")))
+        controller.pointer_down(center(by_key(step_controls, "arp_step_ratchet")))
+        step = controller.arp_pattern_state().steps[3]
+        if (step["note"], step["accent"], step["probability"], step["ratchet"]) \
+                != (7, True, 0.75, 2):
+            raise SystemExit(f"ARP per-step touch editing failed: {step}")
+        controller.pointer_down(center(by_key(step_controls, "browser_back")))
+        controller.pointer_down(center(by_key(overview, "arp_notes")))
+        note_controls = arp_note_controls()
+        controller.pointer_down(center(by_key(note_controls, "arp_user_note_2")))
+        before_note = controller.arp_pattern_state().user_notes[2]
+        controller.pointer_down(center(by_key(note_controls, "arp_note_up")))
+        if controller.arp_pattern_state().user_notes[2] != before_note + 1:
+            raise SystemExit("ARP custom note touch editing failed")
+        arp_payload = controller.effect_snapshot()["effects"]["arp"]
+        if "patterns" not in arp_payload:
+            raise SystemExit("ARP touch edits were not included in persistence snapshot")
+
+        # SEQ uses the same large-target construction flow with its own true
+        # semitone data rather than ARP note-slot aliases.
+        controller.select_effect(0, 1)
+        route(controller, "play", "sound_home", "advanced_sound")
+        seq_advanced = advanced_sound_group_controls(
+            len(controller.advanced_sound_specs()[2]), include_builder=True,
+            group_count=len(ui.ADVANCED_GROUPS), builder_label="BUILD SEQ",
+        )
+        controller.pointer_down(center(by_key(seq_advanced, "advanced_builder")))
+        if controller.router.current != "seq_pattern":
+            raise SystemExit("SEQ editor did not open its pattern builder")
+        seq_overview = seq_pattern_controls()
+        old_direction = controller.state["seq_direction"]
+        controller.pointer_down(center(by_key(seq_overview, "seq_direction")))
+        if controller.state["seq_direction"] == old_direction:
+            raise SystemExit("SEQ direction selection did not change")
+        controller.pointer_down(center(by_key(seq_overview, "seq_step_2")))
+        seq_step = seq_step_controls()
+        controller.pointer_down(center(by_key(seq_step, "seq_step_pitch_7")))
+        controller.pointer_down(center(by_key(seq_step, "seq_step_accent")))
+        controller.pointer_down(center(by_key(seq_step, "seq_step_probability")))
+        controller.pointer_down(center(by_key(seq_step, "seq_step_ratchet")))
+        edited = controller.seq_pattern_state().steps[2]
+        if (edited["pitch"], edited["accent"], edited["probability"],
+                edited["ratchet"]) != (24, True, 0.75, 2):
+            raise SystemExit(f"SEQ per-step touch editing failed: {edited}")
+        seq_payload = controller.effect_snapshot()["effects"]["seq"]
+        if "patterns" not in seq_payload:
+            raise SystemExit("SEQ touch edits were not included in persistence snapshot")
+
+        controller.select_effect(2, 0)
+        route(controller, "play", "sound_home", "advanced_sound")
+        mask_advanced = advanced_sound_group_controls(
+            len(controller.advanced_sound_specs()[2]), include_builder=True,
+            group_count=len(ui.ADVANCED_GROUPS), builder_label="EDIT MASK",
+        )
+        controller.pointer_down(center(by_key(mask_advanced, "advanced_builder")))
+        if controller.router.current != "step_mask":
+            raise SystemExit("BLOCKS did not open the shared mask editor")
+        mask_controls = step_mask_controls()
+        original_mask = list(controller.mask_pattern_state().steps)
+        controller.pointer_down(center(by_key(mask_controls, "mask_randomize")))
+        if controller.mask_pattern_state().steps == original_mask:
+            raise SystemExit("shared mask regenerate did not alter BLOCKS")
+        controller.pointer_down(center(by_key(mask_controls, "mask_undo")))
+        if controller.mask_pattern_state().steps != original_mask:
+            raise SystemExit("shared mask undo did not restore BLOCKS")
+        controller.pointer_down(center(by_key(mask_controls, "mask_step_0")))
+        if controller.mask_pattern_state().steps[0] == original_mask[0]:
+            raise SystemExit("one-tap shared mask editing failed")
+        if "patterns" not in controller.effect_snapshot()["effects"]["blocks"]:
+            raise SystemExit("BLOCKS mask was not included in persistence snapshot")
 
         # Layer transport, modifiers, and contextual tools.
         route(controller, "loop")

@@ -8,6 +8,7 @@ import pathlib
 import time
 
 from pocketcosm_projects import _atomic_bytes, _atomic_copy, project_state
+from pocketcosm_effects import normalize_effect_document
 
 
 RECOVERY_VERSION = 1
@@ -40,7 +41,8 @@ def _decode(data):
     motion = payload.get("motion", {})
     if not isinstance(motion, dict):
         return None
-    payload = dict(payload, controls=controls, motion=motion)
+    effects = normalize_effect_document(payload.get("effects"))
+    payload = dict(payload, controls=controls, motion=motion, effects=effects)
     return payload
 
 
@@ -70,7 +72,8 @@ class RecoveryJournal:
         payload = self.load()
         return payload if payload is not None and not payload.get("clean", False) else None
 
-    def checkpoint(self, controls, motion, project_id=None, *, clean=False, now=None):
+    def checkpoint(self, controls, motion, project_id=None, *, effects=None,
+                   clean=False, now=None):
         old = self._read(self.current)
         sequence = int(old.get("sequence", 0)) + 1 if old else 1
         payload = {
@@ -81,6 +84,7 @@ class RecoveryJournal:
             "project_id": str(project_id) if project_id else None,
             "controls": project_state(controls),
             "motion": motion if isinstance(motion, dict) else {},
+            "effects": normalize_effect_document(effects),
             "audio": {"layer_a": "audio/layer-a.wav", "layer_b": "audio/layer-b.wav"},
         }
         encoded = (json.dumps(_document(payload), indent=2, sort_keys=True) + "\n").encode("utf-8")

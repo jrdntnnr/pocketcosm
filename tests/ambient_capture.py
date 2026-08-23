@@ -14,7 +14,8 @@ def main():
             raise AssertionError(f"Ambient Core does not capture the complete pre-FX bus: {bus}")
     if "r~ pc-source-l;" in memory or "r~ pc-source-r;" in memory:
         raise AssertionError("Ambient Core still excludes PRE-FX loop material")
-    for token in ("env~ 1024;", "r pc-onset;", "delay 1200;", "max~;",
+    for token in ("env~ 1024;", "r pc-onset;", "delay 1200;",
+                  "pt-ambient-capture-policy;",
                   "r pc-freeze;", "r pc-ambient-capture;"):
         if token not in memory:
             raise AssertionError(f"protected capture path is missing: {token}")
@@ -27,6 +28,11 @@ def main():
         raise AssertionError("source capture still bypasses the onset window combiner")
     if "msg 700 180 stop;" not in memory:
         raise AssertionError("repeated onsets cannot retrigger the capture window safely")
+    policy = (ROOT / "pt-ambient-capture-policy.pd").read_text(encoding="utf-8")
+    if ("r pc-ambient-capture-policy;" not in policy
+            or r"if($v3<0.5\,max($v1\,$v2)" not in policy
+            or r"if($v3<2.5\,1\,0)" not in policy):
+        raise AssertionError("capture policy does not implement Always/Onset/Manual/Hold")
     hold_writer = ("expr if($f3>0\\,if(($f1>55)||($f2>55)\\,1\\,0)\\,"
                    "if(round($f4)==1\\,if(($f1>44)||($f2>44)\\,1\\,0)\\,"
                    "if(round($f4)==2\\,if(($f1>50)||($f2>50)\\,1\\,0)\\,"

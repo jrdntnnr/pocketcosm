@@ -8,8 +8,11 @@ import os
 import pathlib
 import tempfile
 
+from pocketcosm_effects import EFFECT_SCHEMAS
+from pocketcosm_legacy import LEGACY_STATE_KEYS, legacy_schema
 
-MIDI_DESTINATIONS = (
+
+_LEGACY_MIDI_DESTINATIONS = (
     ("ambient_time", "TIME", "continuous", 0.0, 1.0),
     ("ambient_evolution", "EVOLUTION", "continuous", 0.0, 1.0),
     ("ambient_regenerate", "REGENERATE", "continuous", 0.0, 1.0),
@@ -19,10 +22,12 @@ MIDI_DESTINATIONS = (
     ("feedback", "LEGACY FEEDBACK", "continuous", 0.0, 0.97),
     ("grain", "LEGACY GRAIN", "continuous", 40.0, 1000.0),
     ("density", "ACTIVITY", "continuous", 0.0, 1.0),
+    ("onset", "TRIGGER SENSITIVITY", "continuous", 0.0, 1.0),
     ("texture", "SHAPE", "continuous", 0.0, 1.0),
     ("pitch", "PITCH", "continuous", -24.0, 24.0),
     ("pitchmix", "PITCH VOICE", "continuous", 0.0, 1.0),
     ("bpm", "TEMPO", "continuous", 40.0, 200.0),
+    ("subdivision", "BEAT DIVISION", "continuous", 0.125, 1.0),
     ("input_gain", "INPUT GAIN", "continuous", 0.0, 8.0),
     ("output_gain", "OUTPUT TRIM", "continuous", 0.0, 2.0),
     ("master_volume", "SYSTEM VOLUME", "continuous", 0.0, 4.0),
@@ -52,7 +57,72 @@ MIDI_DESTINATIONS = (
     ("project_save", "SAVE PROJECT", "ui_action", 0.0, 1.0),
     ("project_load", "LOAD PROJECT", "ui_action", 0.0, 1.0),
 )
+
+EFFECT_MIDI_DESTINATIONS = tuple(
+    (parameter.key, f"{parameter.effect.upper()} · {parameter.label}",
+     "continuous", parameter.low, parameter.high)
+    for identity in sorted(EFFECT_SCHEMAS)
+    for parameter in EFFECT_SCHEMAS[identity]
+)
+_LEGACY_DEEP_MIDI_DESTINATIONS = tuple(
+    (parameter.bridge_key, f"LEGACY REVERSE · {parameter.label}",
+     "continuous", parameter.low, parameter.high)
+    for parameter in legacy_schema("tape_reverse")
+    if parameter.bridge_key in LEGACY_STATE_KEYS
+)
+MIDI_DESTINATIONS = (
+    _LEGACY_MIDI_DESTINATIONS + EFFECT_MIDI_DESTINATIONS
+    + _LEGACY_DEEP_MIDI_DESTINATIONS
+)
 DESTINATION_BY_KEY = {item[0]: item for item in MIDI_DESTINATIONS}
+
+_GLOBAL_MIDI_KEYS = {
+    "input_gain", "output_gain", "master_volume", "layer_crossfade",
+    "loop_gain", "layer2_gain", "loop_pan", "layer2_pan", "scene_morph",
+    "freeze", "ambient_capture", "ambient_panic", "bypass", "loop_play",
+    "layer2_play", "loop_mute", "layer2_mute", "record_request",
+    "overdub_request", "undo", "layer2_record_request",
+    "layer2_overdub_request", "layer2_undo", "scene_a", "scene_b",
+    "output_record", "project_save", "project_load",
+}
+_GLOBAL_MIDI_DESTINATIONS = tuple(
+    destination for destination in _LEGACY_MIDI_DESTINATIONS
+    if destination[0] in _GLOBAL_MIDI_KEYS
+)
+
+
+def midi_destinations_for_effect(identity):
+    """Show active-effect parameters plus genuinely global destinations."""
+    try:
+        parameters = EFFECT_SCHEMAS.get(tuple(int(item) for item in identity), ())
+    except (TypeError, ValueError):
+        parameters = ()
+    effect_destinations = tuple(
+        DESTINATION_BY_KEY[parameter.key] for parameter in parameters
+    )
+    return effect_destinations + _GLOBAL_MIDI_DESTINATIONS
+
+
+def midi_destinations_for_legacy(sound):
+    """Show only controls consumed by the selected retained legacy engine."""
+    destinations = []
+    seen = set()
+    for parameter in legacy_schema(sound):
+        destination = (
+            parameter.bridge_key,
+            f"{sound.label} · {parameter.label}",
+            "continuous",
+            parameter.low,
+            parameter.high,
+        )
+        if parameter.bridge_key in DESTINATION_BY_KEY and destination[0] not in seen:
+            destinations.append(destination)
+            seen.add(destination[0])
+    destinations.extend(
+        destination for destination in _GLOBAL_MIDI_DESTINATIONS
+        if destination[0] not in seen
+    )
+    return tuple(destinations)
 
 
 def _normalize_mapping(mapping):

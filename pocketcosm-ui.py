@@ -11,6 +11,7 @@ the Pd engine (UDP set/action/sync) is unchanged.
 from __future__ import annotations
 
 import math
+import copy
 import os
 import pathlib
 import shutil
@@ -37,6 +38,8 @@ from pocketcosm_motion import (
     ROUTE_TARGETS,
     MotionEngine,
     MotionPresetStore,
+    motion_targets_for_effect,
+    motion_targets_for_legacy,
 )
 from pocketcosm_layers import (
     DEFAULT_LAYER_PRESET_PATH,
@@ -46,8 +49,47 @@ from pocketcosm_layers import (
 )
 from pocketcosm_projects import PROJECT_STATE_KEYS, ProjectError, ProjectManager
 from pocketcosm_recovery import AutosaveScheduler, RecoveryJournal
+from pocketcosm_effects import (
+    PARAMETER_BY_KEY,
+    EffectParameterState,
+    default_bridge_values,
+    effect_name,
+    schema_for,
+)
+from pocketcosm_legacy import (
+    LEGACY_SOUNDS,
+    LEGACY_STATE_KEYS,
+    legacy_defaults,
+    legacy_group,
+    legacy_schema,
+    legacy_sound_for_engine,
+    migrate_legacy_preset,
+)
+from pocketcosm_editing import parameter_help
+from pocketcosm_factory import (
+    FACTORY_PRESETS,
+    factory_bridge_values,
+    factory_identity,
+    factory_pattern,
+    factory_preset,
+)
+from pocketcosm_steps import (
+    ARP_DIRECTION_NAMES,
+    ARP_SCALE_OFFSETS,
+    ARP_SCALE_NAMES,
+    SEQ_DIRECTION_NAMES,
+    MaskPatternState,
+    SeqPatternState,
+    StepPatternState,
+)
 from pocketcosm_recordings import RecordingError, RecordingLibrary
-from pocketcosm_midi import MIDI_DESTINATIONS, MidiMappingEngine, MidiMappingStore
+from pocketcosm_midi import (
+    MIDI_DESTINATIONS,
+    MidiMappingEngine,
+    MidiMappingStore,
+    midi_destinations_for_effect,
+    midi_destinations_for_legacy,
+)
 from pocketcosm_calibration import CalibrationJournal, assess_input_peak
 from pocketcosm_listening import (
     ListeningReviewStore,
@@ -61,11 +103,21 @@ from pocketcosm_ui_shell import (
     RouteStack,
     TouchControl,
     advanced_sound_controls,
+    advanced_sound_group_controls,
+    advanced_tool_controls,
+    arp_note_controls,
+    arp_pattern_controls,
+    arp_step_controls,
+    seq_pattern_controls,
+    seq_step_controls,
+    step_mask_controls,
     audio_setup_controls,
     browser_header_controls,
     controls_at,
     exit_controls,
+    factory_sound_controls,
     library_controls,
+    legacy_sound_controls,
     loop_controls,
     loop_tool_controls,
     menu_controls,
@@ -173,10 +225,10 @@ MICRO_VARIATION_MACROS = (
         {"grain": 380, "subdivision": 1.0, "feedback": 0.72, "space": 0.52, "mix": 0.93, "tone": 90},
     ),
     (
-        {"grain": 460, "subdivision": 0.75, "feedback": 0.62, "space": 0.58, "mix": 0.91, "tone": 90},
-        {"grain": 460, "subdivision": 0.75, "feedback": 0.62, "space": 0.52, "mix": 0.91, "tone": 94},
-        {"grain": 260, "subdivision": 0.5, "feedback": 0.54, "space": 0.42, "mix": 0.93, "tone": 102},
-        {"grain": 95, "subdivision": 0.333333, "feedback": 0.68, "space": 0.48, "mix": 0.95, "tone": 96},
+        {"grain": 460, "subdivision": 0.75, "feedback": 0.62, "space": 0.58, "mix": 0.91, "tone": 90, "glide_start": -12, "glide_end": 12, "glide_direction": 0, "glide_rate": 1, "glide_curve": 0.25, "glide_quantize": 1, "glide_deviation": 0, "glide_overlap": 0.45, "glide_stereo_phase": 0.2},
+        {"grain": 460, "subdivision": 0.75, "feedback": 0.62, "space": 0.52, "mix": 0.91, "tone": 94, "glide_start": -12, "glide_end": 12, "glide_direction": 1, "glide_rate": 1, "glide_curve": -0.25, "glide_quantize": 1, "glide_deviation": 0, "glide_overlap": 0.45, "glide_stereo_phase": 0.2},
+        {"grain": 260, "subdivision": 0.5, "feedback": 0.54, "space": 0.42, "mix": 0.93, "tone": 102, "glide_start": -7, "glide_end": 12, "glide_direction": 2, "glide_rate": 0.75, "glide_curve": 0, "glide_quantize": 2, "glide_deviation": 1, "glide_overlap": 0.65, "glide_stereo_phase": 0.45},
+        {"grain": 95, "subdivision": 0.333333, "feedback": 0.68, "space": 0.48, "mix": 0.95, "tone": 96, "glide_start": -19, "glide_end": 19, "glide_direction": 3, "glide_rate": 2, "glide_curve": -0.45, "glide_quantize": 1, "glide_deviation": 7, "glide_overlap": 0.8, "glide_stereo_phase": 0.75},
     ),
 )
 
@@ -223,10 +275,10 @@ GLITCH_VARIATION_MACROS = (
         {"grain": 48, "bpm": 138, "subdivision": 0.25, "density": 0.88, "onset": 0.78, "feedback": 0.66, "space": 0.46, "tone": 90, "mix": 0.96},
     ),
     (
-        {"grain": 95, "bpm": 112, "subdivision": 0.5, "density": 0.46, "onset": 0.72, "feedback": 0.38, "space": 0.20, "tone": 110, "mix": 0.91},
-        {"grain": 55, "bpm": 124, "subdivision": 0.25, "density": 0.70, "onset": 0.76, "feedback": 0.52, "space": 0.28, "tone": 104, "mix": 0.94},
-        {"grain": 42, "bpm": 136, "subdivision": 0.25, "density": 0.86, "onset": 0.82, "feedback": 0.62, "space": 0.38, "tone": 96, "mix": 0.96},
-        {"grain": 135, "bpm": 108, "subdivision": 0.333333, "density": 0.58, "onset": 0.66, "feedback": 0.72, "space": 0.52, "tone": 88, "mix": 0.95},
+        {"grain": 95, "bpm": 112, "subdivision": 0.5, "density": 0.46, "onset": 0.72, "feedback": 0.38, "space": 0.20, "tone": 110, "mix": 0.91, "interrupt_gate_depth": 0.92, "interrupt_gate_length": 0.82, "interrupt_burst_count": 2, "interrupt_burst_rate": 115, "interrupt_probability": 0.48, "interrupt_retrigger_policy": 0, "interrupt_stereo_alternation": 0.08, "interrupt_attack": 5, "interrupt_release": 38, "interrupt_swing": 0},
+        {"grain": 55, "bpm": 124, "subdivision": 0.25, "density": 0.70, "onset": 0.76, "feedback": 0.52, "space": 0.28, "tone": 104, "mix": 0.94, "interrupt_gate_depth": 1.0, "interrupt_gate_length": 0.58, "interrupt_burst_count": 5, "interrupt_burst_rate": 58, "interrupt_probability": 0.72, "interrupt_retrigger_policy": 1, "interrupt_stereo_alternation": 0.3, "interrupt_attack": 2, "interrupt_release": 18, "interrupt_swing": 0.08},
+        {"grain": 42, "bpm": 136, "subdivision": 0.25, "density": 0.86, "onset": 0.82, "feedback": 0.62, "space": 0.38, "tone": 96, "mix": 0.96, "interrupt_gate_depth": 0.96, "interrupt_gate_length": 0.68, "interrupt_burst_count": 9, "interrupt_burst_rate": 34, "interrupt_probability": 0.88, "interrupt_retrigger_policy": 1, "interrupt_stereo_alternation": 0.72, "interrupt_attack": 1, "interrupt_release": 12, "interrupt_swing": 0.16},
+        {"grain": 135, "bpm": 108, "subdivision": 0.333333, "density": 0.58, "onset": 0.66, "feedback": 0.72, "space": 0.52, "tone": 88, "mix": 0.95, "interrupt_gate_depth": 0.78, "interrupt_gate_length": 0.9, "interrupt_burst_count": 4, "interrupt_burst_rate": 145, "interrupt_probability": 0.34, "interrupt_retrigger_policy": 2, "interrupt_stereo_alternation": 1.0, "interrupt_attack": 8, "interrupt_release": 65, "interrupt_swing": 0.28},
     ),
     (
         {"grain": 145, "bpm": 112, "subdivision": 0.5, "density": 0.50, "pitch": 0, "pitchmix": 0.35, "feedback": 0.40, "space": 0.28, "tone": 108, "mix": 0.92},
@@ -244,16 +296,16 @@ MULTIDELAY_VARIATION_NAMES = (
 )
 MULTIDELAY_VARIATION_MACROS = (
     (
-        {"bpm": 104, "subdivision": 0.5, "feedback": 0.38, "space": 0.22, "mix": 0.84, "tone": 110},
-        {"bpm": 112, "subdivision": 0.5, "feedback": 0.48, "space": 0.30, "mix": 0.88, "tone": 106},
-        {"bpm": 120, "subdivision": 0.333333, "feedback": 0.58, "space": 0.38, "mix": 0.92, "tone": 100},
-        {"bpm": 126, "subdivision": 0.25, "feedback": 0.68, "space": 0.48, "mix": 0.95, "tone": 94},
+        {"bpm": 104, "subdivision": 0.5, "feedback": 0.38, "space": 0.22, "mix": 0.84, "tone": 110, "pattern_left_division": 0.5, "pattern_right_division": 0.5, "pattern_tap_count": 2, "pattern_tap_1_level": 1, "pattern_tap_1_pan": -0.35, "pattern_tap_2_level": 0.72, "pattern_tap_2_pan": 0.35, "pattern_tap_3_level": 0, "pattern_tap_3_pan": 0, "pattern_tap_4_level": 0, "pattern_tap_4_pan": 0, "pattern_length": 8, "pattern_rotation": 0, "pattern_direction": 0, "pattern_swing": 0, "pattern_diffusion": 0.08, "pattern_width": 0.55, "pattern_damping": 0.22},
+        {"bpm": 112, "subdivision": 0.5, "feedback": 0.48, "space": 0.30, "mix": 0.88, "tone": 106, "pattern_left_division": 0.5, "pattern_right_division": 0.75, "pattern_tap_count": 3, "pattern_tap_1_level": 1, "pattern_tap_1_pan": -1, "pattern_tap_2_level": 0.78, "pattern_tap_2_pan": 1, "pattern_tap_3_level": 0.52, "pattern_tap_3_pan": -0.55, "pattern_tap_4_level": 0, "pattern_tap_4_pan": 0, "pattern_length": 12, "pattern_rotation": 2, "pattern_direction": 0, "pattern_swing": 0.12, "pattern_diffusion": 0.18, "pattern_width": 1, "pattern_damping": 0.32},
+        {"bpm": 120, "subdivision": 0.333333, "feedback": 0.58, "space": 0.38, "mix": 0.92, "tone": 100, "pattern_left_division": 0.333333, "pattern_right_division": 0.666667, "pattern_tap_count": 4, "pattern_tap_1_level": 1, "pattern_tap_1_pan": -0.8, "pattern_tap_2_level": 0.8, "pattern_tap_2_pan": 0.8, "pattern_tap_3_level": 0.62, "pattern_tap_3_pan": -0.25, "pattern_tap_4_level": 0.46, "pattern_tap_4_pan": 0.25, "pattern_length": 16, "pattern_rotation": 0, "pattern_direction": 2, "pattern_swing": 0.2, "pattern_diffusion": 0.42, "pattern_width": 0.86, "pattern_damping": 0.46},
+        {"bpm": 126, "subdivision": 0.25, "feedback": 0.68, "space": 0.48, "mix": 0.95, "tone": 94, "pattern_left_division": 0.25, "pattern_right_division": 1, "pattern_tap_count": 4, "pattern_tap_1_level": 0.88, "pattern_tap_1_pan": -1, "pattern_tap_2_level": 0.72, "pattern_tap_2_pan": 1, "pattern_tap_3_level": 0.68, "pattern_tap_3_pan": -0.65, "pattern_tap_4_level": 0.58, "pattern_tap_4_pan": 0.65, "pattern_length": 7, "pattern_rotation": 3, "pattern_direction": 3, "pattern_swing": 0.33, "pattern_diffusion": 0.66, "pattern_width": 1, "pattern_damping": 0.58},
     ),
     (
-        {"bpm": 146, "subdivision": 0.25, "feedback": 0.84, "space": 0.72, "mix": 0.96, "tone": 86},
-        {"bpm": 118, "subdivision": 0.333333, "feedback": 0.72, "space": 0.58, "mix": 0.94, "tone": 92},
-        {"bpm": 96, "subdivision": 0.5, "feedback": 0.78, "space": 0.68, "mix": 0.96, "tone": 82},
-        {"bpm": 72, "subdivision": 0.75, "feedback": 0.88, "space": 0.82, "mix": 0.98, "tone": 76},
+        {"feedback": 0.56, "space": 0.32, "mix": 0.9, "tone": 108, "warp_pitch_interval": 0, "warp_pitch_depth": 0, "warp_delay_min": 180, "warp_delay_max": 420, "warp_mod_rate": 0.12, "warp_mod_depth": 0.06, "warp_mod_waveform": 0, "warp_resonance": 0.55, "warp_stereo_phase": 0.08, "warp_width": 0.65, "warp_damping": 0.25, "warp_drive": 0.12, "warp_wow": 0.05, "warp_flutter": 0.02, "warp_makeup": 1},
+        {"feedback": 0.62, "space": 0.48, "mix": 0.94, "tone": 101, "warp_pitch_interval": 7, "warp_pitch_depth": 0.72, "warp_delay_min": 65, "warp_delay_max": 480, "warp_mod_rate": 0.18, "warp_mod_depth": 0.38, "warp_mod_waveform": 1, "warp_resonance": 0.35, "warp_stereo_phase": 0.25, "warp_width": 0.85, "warp_damping": 0.35, "warp_drive": 0.2, "warp_wow": 0.28, "warp_flutter": 0.1, "warp_makeup": 1},
+        {"feedback": 0.68, "space": 0.62, "mix": 0.96, "tone": 94, "warp_pitch_interval": 12, "warp_pitch_depth": 0.5, "warp_delay_min": 140, "warp_delay_max": 900, "warp_mod_rate": 0.11, "warp_mod_depth": 0.72, "warp_mod_waveform": 0, "warp_resonance": 0.65, "warp_stereo_phase": 0.5, "warp_width": 1, "warp_damping": 0.48, "warp_drive": 0.28, "warp_wow": 0.35, "warp_flutter": 0.16, "warp_makeup": 1.05},
+        {"feedback": 0.72, "space": 0.78, "mix": 0.98, "tone": 84, "warp_pitch_interval": -12, "warp_pitch_depth": 0.9, "warp_delay_min": 35, "warp_delay_max": 1200, "warp_mod_rate": 0.07, "warp_mod_depth": 0.9, "warp_mod_waveform": 3, "warp_resonance": 0.42, "warp_stereo_phase": 0.33, "warp_width": 1, "warp_damping": 0.62, "warp_drive": 0.62, "warp_wow": 0.85, "warp_flutter": 0.55, "warp_makeup": 0.95},
     ),
 )
 
@@ -269,6 +321,14 @@ VARIATION_MACROS_BY_BANK = {
     2: GLITCH_VARIATION_MACROS,
     3: MULTIDELAY_VARIATION_MACROS,
 }
+
+# Phase 2 routes every canonical four-way selection into active DSP. Keep this
+# set as the explicit compatibility hook for any future macro-only sound.
+MACRO_ONLY_VARIATION_EFFECTS = set()
+
+
+def variation_role(identity):
+    return "STARTING VARIATION" if identity in MACRO_ONLY_VARIATION_EFFECTS else "BEHAVIOR"
 
 
 def bank_effect_for_engine(mode, variant):
@@ -550,10 +610,122 @@ EDIT_SLIDERS_BY_EFFECT = {
     ),
 }
 
+ADVANCED_GROUPS = ("CORE", "RHYTHM", "CHARACTER", "SHARED", "PITCH", "HERO")
+ADVANCED_GROUP_COLORS = (TEAL, GOLD, ORANGE, PURPLE, GREEN, RED)
+
+
+def edit_sliders_for_group(identity, group):
+    """Return only one purpose-based page from the active effect schema."""
+    return tuple(
+        (parameter.bridge_key, parameter.label, parameter.low, parameter.high,
+         _EFFECT_PARAMETER_COLORS.get(parameter.bridge_key, TEAL),
+         parameter.unit, parameter.curve)
+        for parameter in schema_for(identity)
+        if parameter.group == group
+    )
+
+# Phase 0 namespaced schema is the runtime authority.  The legacy literal
+# above remains temporarily as a readable migration reference while presets
+# still use the old Pd keys; editor labels/ranges now come from the validated
+# schema and can no longer drift independently from persistence metadata.
+_EFFECT_PARAMETER_COLORS = {
+    "grain": TEAL, "ambient_time": BLUE,
+    "bpm": GOLD, "subdivision": GOLD,
+    "pitch": BLUE, "pitchmix": BLUE,
+    "density": PURPLE, "onset": RED,
+    "feedback": ORANGE, "ambient_regenerate": ORANGE,
+    "texture": ORANGE, "ambient_evolution": TEAL,
+    "tone": GREEN, "space": PURPLE, "mix": TEAL,
+    "arp_gate": TEAL, "arp_voice_mix": BLUE, "arp_length": GOLD,
+    "arp_swing": ORANGE, "arp_octaves": BLUE, "arp_scale": GREEN,
+    "arp_direction": PURPLE,
+    "ambient_capture_policy": RED, "ambient_voice_count": GOLD,
+    "ambient_particle_life": TEAL, "ambient_attack": BLUE,
+    "ambient_release": PURPLE, "ambient_width": BLUE,
+    "ambient_diffusion_depth": TEAL, "ambient_damping": ORANGE,
+    "ambient_pitch_set": GREEN, "ambient_pitch_probability": GOLD,
+    "ambient_harmonic_level": BLUE, "ambient_pitch_range": PURPLE,
+    "bloom_harmonic_interval": RED,
+    "tunnel_cycle_period": GOLD, "tunnel_scan_direction": TEAL,
+    "tunnel_descent_interval": BLUE, "tunnel_resonance": ORANGE,
+    "constellation_particle_rate": GOLD,
+    "constellation_reverse_chance": PURPLE,
+    "mosaic_fragment_size": TEAL, "mosaic_position_jitter": GOLD,
+    "mosaic_reverse_chance": PURPLE,
+    "seq_length": GOLD, "seq_direction": PURPLE,
+    "seq_rotation": BLUE, "seq_swing": ORANGE,
+    "glide_start": BLUE, "glide_end": GREEN,
+    "glide_direction": PURPLE, "glide_rate": GOLD,
+    "glide_curve": ORANGE, "glide_quantize": GREEN,
+    "glide_deviation": RED, "glide_overlap": TEAL,
+    "glide_stereo_phase": BLUE,
+    "micro_capture_position": BLUE, "micro_capture_jitter": GOLD,
+    "micro_reverse_chance": PURPLE, "micro_pitch_set": GREEN,
+    "micro_repeat_count": GOLD, "micro_repeat_decay": ORANGE,
+    "micro_pan": BLUE, "micro_spread": TEAL,
+    "blocks_length": GOLD, "blocks_size_jitter": ORANGE,
+    "blocks_gate_attack": BLUE, "blocks_gate_release": PURPLE,
+    "blocks_stereo_offset": TEAL, "blocks_reverse_chance": PURPLE,
+    "blocks_pitch_chance": GREEN, "blocks_pitch_range": BLUE,
+    "blocks_swing": ORANGE, "blocks_repeat_count": GOLD,
+    "blocks_repeat_spacing": TEAL, "blocks_repeat_decay": ORANGE,
+    "interrupt_gate_depth": RED, "interrupt_gate_length": TEAL,
+    "interrupt_burst_count": GOLD, "interrupt_burst_rate": BLUE,
+    "interrupt_probability": PURPLE, "interrupt_retrigger_policy": ORANGE,
+    "interrupt_stereo_alternation": TEAL,
+    "interrupt_attack": BLUE, "interrupt_release": PURPLE,
+    "interrupt_swing": ORANGE,
+    "pattern_left_division": BLUE, "pattern_right_division": TEAL,
+    "pattern_tap_count": GOLD,
+    "pattern_tap_1_level": GREEN, "pattern_tap_1_pan": PURPLE,
+    "pattern_tap_2_level": GREEN, "pattern_tap_2_pan": PURPLE,
+    "pattern_tap_3_level": GREEN, "pattern_tap_3_pan": PURPLE,
+    "pattern_tap_4_level": GREEN, "pattern_tap_4_pan": PURPLE,
+    "pattern_length": GOLD, "pattern_rotation": BLUE,
+    "pattern_direction": PURPLE, "pattern_swing": ORANGE,
+    "pattern_diffusion": TEAL, "pattern_width": BLUE,
+    "pattern_damping": ORANGE,
+    "warp_pitch_interval": GREEN, "warp_pitch_depth": PURPLE,
+    "warp_delay_min": BLUE, "warp_delay_max": TEAL,
+    "warp_mod_rate": GOLD, "warp_mod_depth": PURPLE,
+    "warp_mod_waveform": ORANGE, "warp_resonance": RED,
+    "warp_stereo_phase": BLUE, "warp_width": TEAL,
+    "warp_damping": ORANGE, "warp_drive": RED,
+    "warp_wow": GOLD, "warp_flutter": PURPLE, "warp_makeup": GREEN,
+    "reverse_window": TEAL, "reverse_read_offset": BLUE,
+    "reverse_speed_ratio": GOLD, "reverse_direction": PURPLE,
+    "reverse_crossfade": ORANGE, "reverse_envelope": GREEN,
+    "reverse_stereo_offset": BLUE, "reverse_feedback_send": RED,
+}
+EDIT_SLIDERS_BY_EFFECT = {
+    identity: tuple(
+        (parameter.bridge_key, parameter.label, parameter.low, parameter.high,
+         _EFFECT_PARAMETER_COLORS.get(parameter.bridge_key, TEAL),
+         parameter.unit, parameter.curve)
+        for parameter in schema_for(identity)
+    )
+    for identity in (
+        (0, 0), (0, 1), (0, 2),
+        (1, 0), (1, 1), (1, 2),
+        (2, 0), (2, 1), (2, 2),
+        (3, 0), (3, 1),
+    )
+}
+
 
 def edit_sliders_for_effect(identity):
     """Return the truthful continuous editor for a canonical effect."""
     return EDIT_SLIDERS_BY_EFFECT.get(identity, EDIT_SLIDERS)
+
+
+def legacy_sliders_for_group(sound, group):
+    """Return one truthful page for an explicitly selected legacy engine."""
+    return tuple(
+        (parameter.bridge_key, parameter.label, parameter.low, parameter.high,
+         _EFFECT_PARAMETER_COLORS.get(parameter.bridge_key, TEAL),
+         parameter.unit, parameter.curve)
+        for parameter in legacy_group(sound, group)
+    )
 
 LEVEL_SLIDERS = (
     ("input_gain", "INPUT GAIN", 0, 8, TEAL, "x", "lin"),
@@ -576,10 +748,59 @@ LOOP_QUANTIZE = (("FREE", 0), ("BEAT", 1), ("BAR", 2))
 LOOP_BARS = (("FREE", 0), ("1 BAR", 1), ("2 BARS", 2), ("4 BARS", 4), ("8 BARS", 8))
 LAYER_SOURCES = ("INPUT", "FX RETURN", "FINAL BUS", "LAYER A")
 EVENT_DIRECTIONS = ("FORWARD", "REVERSE", "ALTERNATE", "RANDOM")
+CAPTURE_POLICIES = ("ALWAYS", "ONSET", "MANUAL", "HOLD EXISTING")
+AMBIENT_PITCH_SETS = ("OCTAVES", "FIFTH FIELD", "FOURTHS", "UPWARD", "DOWNWARD")
+AMBIENT_PITCH_RANGES = ("UNISON", "FIFTH", "OCTAVE")
 # Sound params remembered per engine (Phase 16 per-effect memory).
 PARAM_KEYS = ("grain", "delay", "bpm", "pitch", "pitchmix", "texture",
               "density", "onset", "tone", "feedback", "space", "mix",
-              "ambient_time", "ambient_evolution", "ambient_regenerate")
+              "ambient_time", "ambient_evolution", "ambient_regenerate",
+              "ambient_capture_policy", "ambient_voice_count",
+              "ambient_particle_life", "ambient_attack", "ambient_release",
+              "ambient_width", "ambient_diffusion_depth", "ambient_damping",
+              "ambient_pitch_set", "ambient_pitch_probability",
+              "ambient_harmonic_level", "ambient_pitch_range",
+              "bloom_harmonic_interval",
+              "tunnel_cycle_period", "tunnel_scan_direction",
+              "tunnel_descent_interval", "tunnel_resonance",
+              "constellation_particle_rate", "constellation_reverse_chance",
+              "mosaic_fragment_size", "mosaic_position_jitter",
+              "mosaic_reverse_chance",
+              "seq_length", "seq_direction", "seq_rotation", "seq_swing",
+              "glide_start", "glide_end", "glide_direction", "glide_rate",
+              "glide_curve", "glide_quantize", "glide_deviation",
+              "glide_overlap", "glide_stereo_phase",
+              "micro_capture_position", "micro_capture_jitter",
+              "micro_reverse_chance", "micro_pitch_set",
+              "micro_repeat_count", "micro_repeat_decay",
+              "micro_pan", "micro_spread",
+              "blocks_length", "blocks_size_jitter", "blocks_gate_attack",
+              "blocks_gate_release", "blocks_stereo_offset",
+              "blocks_reverse_chance", "blocks_pitch_chance",
+              "blocks_pitch_range", "blocks_swing", "blocks_repeat_count",
+              "blocks_repeat_spacing", "blocks_repeat_decay",
+              "interrupt_gate_depth", "interrupt_gate_length",
+              "interrupt_burst_count", "interrupt_burst_rate",
+              "interrupt_probability", "interrupt_retrigger_policy",
+              "interrupt_stereo_alternation", "interrupt_attack",
+              "interrupt_release", "interrupt_swing",
+              "pattern_left_division", "pattern_right_division",
+              "pattern_tap_count", "pattern_tap_1_level", "pattern_tap_1_pan",
+              "pattern_tap_2_level", "pattern_tap_2_pan",
+              "pattern_tap_3_level", "pattern_tap_3_pan",
+              "pattern_tap_4_level", "pattern_tap_4_pan",
+              "pattern_length", "pattern_rotation", "pattern_direction",
+              "pattern_swing", "pattern_diffusion", "pattern_width",
+              "pattern_damping",
+              "warp_pitch_interval", "warp_pitch_depth",
+              "warp_delay_min", "warp_delay_max", "warp_mod_rate",
+              "warp_mod_depth", "warp_mod_waveform", "warp_resonance",
+              "warp_stereo_phase", "warp_width", "warp_damping",
+              "warp_drive", "warp_wow", "warp_flutter", "warp_makeup",
+              "reverse_window", "reverse_read_offset", "reverse_speed_ratio",
+              "reverse_direction", "reverse_crossfade", "reverse_envelope",
+              "reverse_stereo_offset", "reverse_feedback_send",
+              "arp_gate", "arp_voice_mix", "arp_length", "arp_swing")
 
 
 DEFAULTS = {
@@ -593,6 +814,65 @@ DEFAULTS = {
     "grain": 220.0, "delay": 480.0, "bpm": 100.0, "pitch": 0.0, "pitchmix": 0.0,
     "texture": 0.55, "density": 0.5, "onset": 0.5, "tone": 110.0,
     "feedback": 0.45, "space": 0.3, "mix": 0.82,
+    "arp_gate": 0.72, "arp_voice_mix": 0.82, "arp_length": 8.0,
+    "arp_swing": 0.0, "arp_octaves": 2.0, "arp_scale": 1.0,
+    "arp_direction": 0.0,
+    "ambient_capture_policy": 0.0, "ambient_voice_count": 8.0,
+    "ambient_particle_life": 1.0, "ambient_attack": 320.0,
+    "ambient_release": 1800.0, "ambient_width": 0.85,
+    "ambient_diffusion_depth": 0.72, "ambient_damping": 0.35,
+    "ambient_pitch_set": 3.0, "ambient_pitch_probability": 1.0,
+    "ambient_harmonic_level": 1.0, "ambient_pitch_range": 2.0,
+    "bloom_harmonic_interval": 12.0,
+    "tunnel_cycle_period": 12000.0, "tunnel_scan_direction": -1.0,
+    "tunnel_descent_interval": -12.0, "tunnel_resonance": 0.45,
+    "constellation_particle_rate": 1.0,
+    "constellation_reverse_chance": 0.5,
+    "mosaic_fragment_size": 1800.0, "mosaic_position_jitter": 1.0,
+    "mosaic_reverse_chance": 0.0,
+    "seq_length": 16.0, "seq_direction": 0.0, "seq_rotation": 0.0,
+    "seq_swing": 0.0,
+    "glide_start": -12.0, "glide_end": 12.0, "glide_direction": 0.0,
+    "glide_rate": 1.0, "glide_curve": 0.0, "glide_quantize": 1.0,
+    "glide_deviation": 0.0, "glide_overlap": 0.45,
+    "glide_stereo_phase": 0.2,
+    "micro_capture_position": 0.12, "micro_capture_jitter": 0.1,
+    "micro_reverse_chance": 0.0, "micro_pitch_set": 0.0,
+    "micro_repeat_count": 2.0, "micro_repeat_decay": 0.45,
+    "micro_pan": 0.0, "micro_spread": 1.0,
+    "blocks_length": 16.0, "blocks_size_jitter": 0.15,
+    "blocks_gate_attack": 5.0, "blocks_gate_release": 80.0,
+    "blocks_stereo_offset": 0.1, "blocks_reverse_chance": 0.0,
+    "blocks_pitch_chance": 0.25, "blocks_pitch_range": 12.0,
+    "blocks_swing": 0.0, "blocks_repeat_count": 3.0,
+    "blocks_repeat_spacing": 70.0, "blocks_repeat_decay": 0.4,
+    "interrupt_gate_depth": 0.9, "interrupt_gate_length": 0.72,
+    "interrupt_burst_count": 4.0, "interrupt_burst_rate": 70.0,
+    "interrupt_probability": 0.65, "interrupt_retrigger_policy": 1.0,
+    "interrupt_stereo_alternation": 0.35,
+    "interrupt_attack": 3.0, "interrupt_release": 28.0,
+    "interrupt_swing": 0.0,
+    "pattern_left_division": 0.5, "pattern_right_division": 0.75,
+    "pattern_tap_count": 4.0,
+    "pattern_tap_1_level": 1.0, "pattern_tap_1_pan": -0.75,
+    "pattern_tap_2_level": 0.78, "pattern_tap_2_pan": 0.75,
+    "pattern_tap_3_level": 0.58, "pattern_tap_3_pan": -0.25,
+    "pattern_tap_4_level": 0.42, "pattern_tap_4_pan": 0.25,
+    "pattern_length": 16.0, "pattern_rotation": 0.0,
+    "pattern_direction": 0.0, "pattern_swing": 0.0,
+    "pattern_diffusion": 0.2, "pattern_width": 0.85,
+    "pattern_damping": 0.35,
+    "warp_pitch_interval": 0.0, "warp_pitch_depth": 0.0,
+    "warp_delay_min": 80.0, "warp_delay_max": 620.0,
+    "warp_mod_rate": 0.22, "warp_mod_depth": 0.18,
+    "warp_mod_waveform": 0.0, "warp_resonance": 0.28,
+    "warp_stereo_phase": 0.25, "warp_width": 0.85,
+    "warp_damping": 0.32, "warp_drive": 0.18,
+    "warp_wow": 0.2, "warp_flutter": 0.08, "warp_makeup": 0.9,
+    "reverse_window": 420.0, "reverse_read_offset": 480.0,
+    "reverse_speed_ratio": 1.0, "reverse_direction": 1.0,
+    "reverse_crossfade": 90.0, "reverse_envelope": 0.15,
+    "reverse_stereo_offset": 18.0, "reverse_feedback_send": 0.35,
     "ambient_capture": 0.82, "ambient_time": 0.1875,
     "ambient_evolution": 0.5, "ambient_regenerate": 0.45,
     "ambient_seed": 1701.0,
@@ -670,17 +950,23 @@ class PocketcosmUI:
         self._lens: dict = {}
 
         self.state = dict(DEFAULTS)
+        self.effect_parameters = EffectParameterState()
         self._legacy_page_override = False
         self.page = 0
         self.router = RouteStack("play")
         self._legacy_page_override = False
         self.sound_browser_preset_bank = 0
+        self.legacy_page_index = 0
+        self.legacy_mem = {}
+        self.factory_page_index = 0
+        self.factory_slot = None
         self.loop_view = 0
         self.loop_layer = "a"
         self.loop_source_only_restore = None
         self.bank = 1
         self.bank_effect = [0, 0, 0, 0]
         self.effect_variation = [[0 for _ in effects] for effects in BANK_EFFECTS]
+        self.effect_parameters.capture((1, 0), 0, self.state)
         self.preset_bank = 0
         self.reference_mode = False
         self.reference_return_slot = int(self.state["preset_slot"])
@@ -696,6 +982,17 @@ class PocketcosmUI:
             os.environ.get("POCKETCOSM_LISTENING_REVIEWS", DEFAULT_LISTENING_REVIEW_PATH)
         )
         self.edit_view = 0
+        self.advanced_group_index = 0
+        self.deep_edit_selected_key = None
+        self.deep_edit_baseline = None
+        self.deep_edit_undo = None
+        self.deep_edit_clipboard = None
+        self.deep_edit_compare_snapshot = None
+        self.deep_edit_compare_active = False
+        self.arp_selected_step = 0
+        self.arp_selected_note = 0
+        self.seq_selected_step = 0
+        self.mask_undo = {}
         self.sub = [0, 0, 0, 0, 0, 0]  # remembered variant per engine
         self.subdiv = 1  # tempo subdivision index
         self.revstyle = 0  # reverb style index
@@ -745,6 +1042,7 @@ class PocketcosmUI:
         self.motion_was_active = False
         self.motion_discrete = None
         self.pending_motion_recall = None
+        self.pending_factory_recall = None
         self.pending_layer_recall = None
         self.pending_layer_print = None
         self.pending_project_audio = None
@@ -802,7 +1100,8 @@ class PocketcosmUI:
         if self.pending_recovery is not None:
             self.restore_recovery(self.pending_recovery)
         self.recovery_journal.checkpoint(
-            self.state, self.motion.to_dict(), self.current_project_id, clean=False
+            self.state, self.motion.to_dict(), self.current_project_id,
+            effects=self.effect_snapshot(), clean=False,
         )
 
         self.faceplate = self._build_faceplate()
@@ -912,9 +1211,18 @@ class PocketcosmUI:
         if key in PARAM_KEYS:
             self.motion_base[key] = value
         self.state[key] = value
+        effect_parameter_changed = False
+        if hasattr(self, "effect_parameters"):
+            identity = self.active_effect()
+            if identity is not None:
+                variation = max(0, min(3, round(self.state.get("effect_variation", 0))))
+                effect_parameter_changed = self.effect_parameters.set_bridge_value(
+                    identity, variation, key, value
+                )
         self.send(f"set {key} {value:.6g}")
         self.previous[key] = value
-        if hasattr(self, "autosave") and key in PROJECT_STATE_KEYS:
+        if (hasattr(self, "autosave")
+                and (key in PROJECT_STATE_KEYS or effect_parameter_changed)):
             self.autosave.mark_dirty(time.monotonic())
 
     def action(self, key):
@@ -935,10 +1243,160 @@ class PocketcosmUI:
         if hasattr(self, "autosave"):
             self.autosave.mark_dirty(time.monotonic())
 
+    def available_midi_destinations(self):
+        legacy_getter = getattr(self, "active_legacy_sound", None)
+        legacy = legacy_getter() if legacy_getter is not None else None
+        return (
+            midi_destinations_for_legacy(legacy)
+            if legacy is not None else midi_destinations_for_effect(self.active_effect())
+        )
+
+    def available_motion_targets(self):
+        """Return only modulation destinations owned by the active processor."""
+        legacy_getter = getattr(self, "active_legacy_sound", None)
+        legacy = legacy_getter() if legacy_getter is not None else None
+        targets = (
+            motion_targets_for_legacy(legacy)
+            if legacy is not None else motion_targets_for_effect(self.active_effect())
+        )
+        return targets or ("MIX",)
+
     def selected_midi_target(self):
-        return MIDI_DESTINATIONS[
-            max(0, min(self.midi_target_index, len(MIDI_DESTINATIONS) - 1))
+        destinations = self.available_midi_destinations()
+        return destinations[
+            max(0, min(self.midi_target_index, len(destinations) - 1))
         ][0]
+
+    def set_effect_parameter(self, key, value):
+        parameter = PARAMETER_BY_KEY.get(key)
+        identity = self.active_effect()
+        if parameter is None or identity is None or parameter.effect != effect_name(identity):
+            return False
+        self.set_value(parameter.bridge_key, parameter.clamp(value))
+        return True
+
+    def arp_pattern_state(self):
+        """Return the active ARP behaviour's reusable structured pattern."""
+        variation = self.active_variation((2, 2))
+        return StepPatternState(self.effect_parameters.pattern((2, 2), variation))
+
+    def store_arp_pattern(self, pattern, bridge_keys=None):
+        """Persist a pattern edit and send exactly the affected Pd controls."""
+        pattern = pattern if isinstance(pattern, StepPatternState) else StepPatternState(pattern)
+        variation = self.active_variation((2, 2))
+        self.effect_parameters.set_pattern((2, 2), variation, pattern.to_dict())
+        values = pattern.bridge_values()
+        selected = values if bridge_keys is None else {
+            key: values[key] for key in bridge_keys if key in values
+        }
+        for key, value in selected.items():
+            self.send(f"set {key} {float(value):.6g}")
+        if hasattr(self, "autosave"):
+            self.autosave.mark_dirty(time.monotonic())
+
+    def send_arp_pattern(self):
+        self.store_arp_pattern(self.arp_pattern_state())
+
+    def cycle_arp_parameter(self, key, count):
+        parameter = PARAMETER_BY_KEY[f"arp.{key}"]
+        current = round(self.state.get(parameter.bridge_key, parameter.default))
+        value = int(parameter.low) + (
+            current - int(parameter.low) + 1
+        ) % int(count)
+        self.set_effect_parameter(parameter.key, value)
+
+    def seq_pattern_state(self):
+        """Return the active SEQ behaviour's authored semitone pattern."""
+        variation = self.active_variation((0, 1))
+        return SeqPatternState(self.effect_parameters.pattern((0, 1), variation))
+
+    def store_seq_pattern(self, pattern, bridge_keys=None):
+        pattern = pattern if isinstance(pattern, SeqPatternState) else SeqPatternState(pattern)
+        variation = self.active_variation((0, 1))
+        self.effect_parameters.set_pattern((0, 1), variation, pattern.to_dict())
+        values = pattern.bridge_values()
+        selected = values if bridge_keys is None else {
+            key: values[key] for key in bridge_keys if key in values
+        }
+        for key, value in selected.items():
+            self.send(f"set {key} {float(value):.6g}")
+        if hasattr(self, "autosave"):
+            self.autosave.mark_dirty(time.monotonic())
+
+    def send_seq_pattern(self):
+        self.store_seq_pattern(self.seq_pattern_state())
+
+    def cycle_seq_parameter(self, name, choices):
+        parameter = PARAMETER_BY_KEY[f"seq.{name}"]
+        current = self.state.get(parameter.bridge_key, parameter.default)
+        index = min(range(len(choices)), key=lambda item: abs(choices[item] - current))
+        self.set_effect_parameter(parameter.key, choices[(index + 1) % len(choices)])
+
+    def mask_pattern_state(self):
+        """Project the active clocked effect into the shared enable-mask model."""
+        identity = self.active_effect()
+        variation = self.active_variation(identity)
+        undo_key = (*identity, variation) if identity is not None else ()
+        if identity == (2, 2):
+            native = self.arp_pattern_state()
+            document = native.to_dict()
+            return MaskPatternState({
+                "version": 1,
+                "steps": [step["enabled"] for step in native.steps],
+                "seed": document["seed"],
+                "undo_steps": self.mask_undo.get(undo_key, []),
+            })
+        if identity == (0, 1):
+            native = self.seq_pattern_state()
+            document = native.to_dict()
+            return MaskPatternState({
+                "version": 1,
+                "steps": [step["enabled"] for step in native.steps],
+                "seed": document["seed"],
+                "undo_steps": self.mask_undo.get(undo_key, []),
+            })
+        if identity in ((2, 0), (2, 1), (3, 0)):
+            return MaskPatternState(self.effect_parameters.pattern(identity, variation))
+        return None
+
+    def store_mask_pattern(self, mask):
+        """Write a shared mask back through its effect's authoritative format."""
+        identity = self.active_effect()
+        if identity not in ((0, 1), (2, 0), (2, 1), (2, 2), (3, 0)):
+            return False
+        mask = mask if isinstance(mask, MaskPatternState) else MaskPatternState(mask)
+        variation = self.active_variation(identity)
+        document = mask.to_dict()
+        self.mask_undo[(*identity, variation)] = document["undo_steps"]
+        if identity == (2, 2):
+            native = self.arp_pattern_state()
+            for index, enabled in enumerate(document["steps"]):
+                native.set_step(index, enabled=enabled)
+            native.set_seed(document["seed"])
+            self.store_arp_pattern(native)
+        elif identity == (0, 1):
+            native = self.seq_pattern_state()
+            for index, enabled in enumerate(document["steps"]):
+                native.set_step(index, enabled=enabled)
+            native.set_seed(document["seed"])
+            self.store_seq_pattern(native)
+        else:
+            name = effect_name(identity)
+            self.effect_parameters.set_pattern(identity, variation, document)
+            for key, value in mask.bridge_values(name).items():
+                self.send(f"set {key} {float(value):.6g}")
+            if hasattr(self, "autosave"):
+                self.autosave.mark_dirty(time.monotonic())
+        return True
+
+    def send_mask_pattern(self, identity=None):
+        identity = self.active_effect() if identity is None else identity
+        if identity not in ((2, 0), (2, 1), (3, 0)):
+            return
+        variation = self.active_variation(identity)
+        mask = MaskPatternState(self.effect_parameters.pattern(identity, variation))
+        for key, value in mask.bridge_values(effect_name(identity)).items():
+            self.send(f"set {key} {float(value):.6g}")
 
     def save_midi_mappings(self):
         project_path = None
@@ -976,6 +1434,15 @@ class PocketcosmUI:
         was_armed = self.midi.armed_target is not None
         current = dict(self.state)
         current["scene_morph"] = self.motion.morph
+        identity = self.active_effect()
+        if identity is not None:
+            document = self.effect_parameters.effect_dict(
+                identity, self.active_variation(identity)
+            )
+            payload = document["effects"].get(effect_name(identity), {})
+            current.update(payload.get("variations", {}).get(
+                str(self.active_variation(identity)), {}
+            ))
         outputs = self.midi.handle(event_type, number, value, channel, current)
         if was_armed and self.midi.armed_target is None:
             learned = self.midi.mapping_for(self.selected_midi_target())
@@ -991,7 +1458,9 @@ class PocketcosmUI:
                     self.motion.reset_smoothing()
                     self.autosave.mark_dirty(time.monotonic())
                 else:
-                    if target.startswith("ambient_") and target != "ambient_capture":
+                    if target in PARAMETER_BY_KEY:
+                        self.set_effect_parameter(target, mapped)
+                    elif target.startswith("ambient_") and target != "ambient_capture":
                         self.set_performance_value(target, mapped)
                     else:
                         self.set_value(target, mapped)
@@ -1267,6 +1736,13 @@ class PocketcosmUI:
             self.set_value("texture", 0.12 + amount * 0.83)
         elif key == "ambient_regenerate":
             self.set_value("feedback", min(0.97, amount))
+        legacy_getter = getattr(self, "active_legacy_sound", None)
+        legacy = legacy_getter() if legacy_getter is not None else None
+        if legacy is not None and legacy.family == "reverse":
+            if key == "grain":
+                self.set_value("reverse_window", max(120.0, min(2400.0, value)))
+            elif key == "delay":
+                self.set_value("reverse_read_offset", max(5.0, min(3000.0, value)))
         # Send the semantic value last: the legacy compatibility adapter also
         # watches grain/density/feedback, and must not cap the ambient control.
         self.set_value(key, value)
@@ -1290,13 +1766,65 @@ class PocketcosmUI:
         snapshot.update(self.motion_base)
         return snapshot
 
+    def effect_snapshot(self):
+        """Return validated namespaced effect/behaviour state for persistence."""
+        identity = self.active_effect()
+        if identity is not None:
+            self.effect_parameters.capture(identity, self.active_variation(identity),
+                                           self.session_snapshot())
+        return self.effect_parameters.to_dict()
+
     def save_motion_preset(self):
         try:
             self.motion_store.save_slot(
-                int(self.state["preset_slot"]), self.motion, self.session_snapshot()
+                int(self.state["preset_slot"]), self.motion, self.session_snapshot(),
+                effects=self.effect_snapshot(),
             )
         except OSError:
             self.flash("motion_error")
+
+    def recall_factory_v2(self, slot):
+        """Audition one immutable Factory V2 sound without touching user slots."""
+        slot = max(0, min(len(FACTORY_PRESETS) - 1, int(slot)))
+        self.remember_current_sound()
+        self.factory_slot = slot
+        self.action_value("factory_v2_recall", slot)
+        self.pending_factory_recall = (slot, time.monotonic() + 0.12)
+        self.flash("factory_v2_recall")
+        return True
+
+    def apply_factory_v2(self, slot):
+        """Apply deep topology after the compatible 30-value row has loaded."""
+        preset = factory_preset(slot)
+        identity = factory_identity(slot)
+        self.set_value("mode", preset.mode)
+        self.set_value("variant", preset.variant)
+        self.set_value("effect_variation", preset.variation if identity else 0)
+        self.sub[preset.mode] = preset.variant
+        if identity is not None:
+            bank, effect = identity
+            self.bank = bank
+            self.bank_effect[bank] = effect
+            self.effect_variation[bank][effect] = preset.variation
+            for key, value in factory_bridge_values(slot).items():
+                self.set_value(key, value)
+            self.effect_parameters.capture(
+                identity, preset.variation, self.state
+            )
+            pattern = factory_pattern(slot)
+            if pattern is not None:
+                self.effect_parameters.set_pattern(identity, preset.variation, pattern)
+                self._send_deep_pattern()
+        else:
+            for key, value in preset.parameters.items():
+                if key in self.state:
+                    self.set_value(key, value)
+        self.motion = MotionEngine()
+        self.motion_sent = {}
+        self.motion_discrete = None
+        self.motion_was_active = False
+        self.motion_base = {key: self.state[key] for key in PARAM_KEYS}
+        self.ensure_deep_edit_session(force=True)
 
     def recall_reference(self, slot):
         slot = int(slot)
@@ -1411,7 +1939,8 @@ class PocketcosmUI:
     def create_project(self, name):
         try:
             project = self.project_manager.create(
-                name, self.session_snapshot(), motion=self.motion.to_dict()
+                name, self.session_snapshot(), motion=self.motion.to_dict(),
+                effects=self.effect_snapshot(),
             )
             self.current_project_id = project["id"]
             self.refresh_projects(project["id"])
@@ -1428,7 +1957,8 @@ class PocketcosmUI:
             return
         try:
             self.project_manager.save(
-                project["id"], self.session_snapshot(), motion=self.motion.to_dict()
+                project["id"], self.session_snapshot(), motion=self.motion.to_dict(),
+                effects=self.effect_snapshot(),
             )
             self.current_project_id = project["id"]
             self.queue_project_audio("project_save", self.project_manager._path(project["id"]))
@@ -1450,6 +1980,24 @@ class PocketcosmUI:
                     self.set_value(key, value)
                 else:
                     self.state[key] = value
+            self.effect_parameters.load_dict(loaded.get("effects"))
+            identity = self.active_effect()
+            if identity is not None:
+                variation = self.active_variation(identity)
+                if not self.effect_parameters.has(identity, variation):
+                    self.effect_parameters.capture(identity, variation, self.state)
+                restored_values = {
+                    **default_bridge_values(identity),
+                    **self.effect_parameters.bridge_values(identity, variation),
+                }
+                for key, value in restored_values.items():
+                    self.set_value(key, value)
+                if identity == (2, 2):
+                    self.send_arp_pattern()
+                elif identity == (0, 1):
+                    self.send_seq_pattern()
+                elif identity in ((2, 0), (2, 1), (3, 0)):
+                    self.send_mask_pattern(identity)
             if self.state.get("loop_valid", 0.0) < 0.5:
                 self.action("clear")
             if self.state.get("layer2_valid", 0.0) < 0.5:
@@ -1550,6 +2098,24 @@ class PocketcosmUI:
                 self.state[key] = value
             else:
                 self.set_value(key, value)
+        self.effect_parameters.load_dict(payload.get("effects"))
+        identity = self.active_effect()
+        if identity is not None:
+            variation = self.active_variation(identity)
+            if not self.effect_parameters.has(identity, variation):
+                self.effect_parameters.capture(identity, variation, self.state)
+            restored_values = {
+                **default_bridge_values(identity),
+                **self.effect_parameters.bridge_values(identity, variation),
+            }
+            for key, value in restored_values.items():
+                self.set_value(key, value)
+            if identity == (2, 2):
+                self.send_arp_pattern()
+            elif identity == (0, 1):
+                self.send_seq_pattern()
+            elif identity in ((2, 0), (2, 1), (3, 0)):
+                self.send_mask_pattern(identity)
         replacement = MotionEngine()
         replacement.load_dict(payload.get("motion", {}))
         self.motion = replacement
@@ -1589,6 +2155,37 @@ class PocketcosmUI:
                 self.set_performance_value(key, value)
             else:
                 self.set_value(key, value)
+        effect_document = self.motion_store.load_effect_slot(slot)
+        if effect_document.get("effects"):
+            self.effect_parameters.load_dict(effect_document, merge=True)
+        identity = self.active_effect()
+        if identity is not None:
+            variation = self.active_variation(identity)
+            if not self.effect_parameters.has(identity, variation):
+                self.effect_parameters.capture(identity, variation, self.state)
+            restored_values = {
+                **default_bridge_values(identity),
+                **self.effect_parameters.bridge_values(identity, variation),
+            }
+            for key, value in restored_values.items():
+                self.set_value(key, value)
+            if identity == (2, 2):
+                self.send_arp_pattern()
+            elif identity == (0, 1):
+                self.send_seq_pattern()
+            elif identity in ((2, 0), (2, 1), (3, 0)):
+                self.send_mask_pattern(identity)
+        else:
+            legacy = self.active_legacy_sound()
+            restored = self.motion_store.load_legacy_slot(slot)
+            if not restored and legacy is not None:
+                restored = {
+                    key: value for key, value in
+                    migrate_legacy_preset(legacy, self.state).items()
+                    if key in LEGACY_STATE_KEYS
+                }
+            for key, value in restored.items():
+                self.set_value(key, value)
         self.motion = replacement
         self.motion_sent = {}
         self.motion_discrete = None
@@ -1596,7 +2193,9 @@ class PocketcosmUI:
         self.motion_base = {key: self.state[key] for key in PARAM_KEYS}
 
     def capture_motion_scene(self, name):
-        self.motion.capture_scene(name, self.motion_snapshot())
+        self.motion.capture_scene(
+            name, self.motion_snapshot(), effects=self.effect_snapshot()
+        )
         self.mark_motion_dirty()
         self.flash(f"scene_{name.lower()}")
 
@@ -1610,6 +2209,12 @@ class PocketcosmUI:
                 self.set_performance_value(key, value)
 
     def update_motion(self, now):
+        self.motion.constrain_targets(self.available_motion_targets())
+        if self.pending_factory_recall is not None:
+            slot, deadline = self.pending_factory_recall
+            if now >= deadline:
+                self.pending_factory_recall = None
+                self.apply_factory_v2(slot)
         if self.pending_motion_recall is not None:
             slot, deadline = self.pending_motion_recall
             if now >= deadline:
@@ -1633,13 +2238,34 @@ class PocketcosmUI:
             return
 
         discrete = self.motion.discrete_scene()
-        signature = tuple(sorted(discrete.items())) if discrete else None
+        scene_effects = self.motion.scene_effects()
+        signature = (
+            tuple(sorted(discrete.items())), repr(scene_effects)
+        ) if discrete else None
         if signature != self.motion_discrete:
             if discrete:
                 self.action("transition")
                 for key in ("mode", "variant", "effect_variation", "subdivision", "reverb_style"):
                     if key in discrete:
                         self.set_value(key, discrete[key])
+                if scene_effects.get("effects"):
+                    self.effect_parameters.load_dict(scene_effects, merge=True)
+                    identity = self.active_effect()
+                    if identity is not None:
+                        restored_values = {
+                            **default_bridge_values(identity),
+                            **self.effect_parameters.bridge_values(
+                                identity, self.active_variation(identity)
+                            ),
+                        }
+                        for key, value in restored_values.items():
+                            self.set_value(key, value)
+                        if identity == (2, 2):
+                            self.send_arp_pattern()
+                        elif identity == (0, 1):
+                            self.send_seq_pattern()
+                        elif identity in ((2, 0), (2, 1), (3, 0)):
+                            self.send_mask_pattern(identity)
             self.motion_discrete = signature
 
         mode = int(self.state["mode"]) % len(XY_SPECS)
@@ -1652,6 +2278,8 @@ class PocketcosmUI:
             xy_spec,
         )
         for key, value in effective.items():
+            if key == "arp_length":
+                value = round(value)
             previous = self.motion_sent.get(key)
             tolerance = 0.02 if key in ("grain", "delay", "bpm", "tone") else 0.0005
             self.state[key] = value
@@ -1708,6 +2336,7 @@ class PocketcosmUI:
                 else:
                     old_value = self.state.get(key)
                     is_motion_echo = False
+                    is_effect_parameter = False
                     if key in PARAM_KEYS:
                         sent = self.motion_sent.get(key)
                         is_motion_echo = (
@@ -1716,9 +2345,18 @@ class PocketcosmUI:
                         )
                         if not is_motion_echo:
                             self.motion_base[key] = value
+                            identity = self.active_effect()
+                            if identity is not None:
+                                variation = max(0, min(
+                                    3, round(self.state.get("effect_variation", 0))
+                                ))
+                                is_effect_parameter = self.effect_parameters.set_bridge_value(
+                                    identity, variation, key, value
+                                )
                     self.state[key] = value
                     self.previous[key] = value
-                    if (key in PROJECT_STATE_KEYS and not is_motion_echo
+                    if ((key in PROJECT_STATE_KEYS or is_effect_parameter)
+                            and not is_motion_echo
                             and (old_value is None or abs(float(old_value) - value) > 1e-7)):
                         self.autosave.mark_dirty(time.monotonic())
                     if (key in ("loop_record", "layer2_record", "overdub_active",
@@ -1778,6 +2416,10 @@ class PocketcosmUI:
         mode = int(self.state["mode"]) % len(ENGINE_NAMES)
         return bank_effect_for_engine(mode, self.state["variant"])
 
+    def active_legacy_sound(self):
+        """Return the selected compatibility engine, if this is not canonical."""
+        return legacy_sound_for_engine(self.state["mode"], self.state["variant"])
+
     def active_variation(self, identity=None):
         identity = self.active_effect() if identity is None else identity
         if identity is None or identity[0] not in VARIATION_NAMES_BY_BANK:
@@ -1788,8 +2430,18 @@ class PocketcosmUI:
     def remember_current_sound(self):
         identity = self.active_effect()
         if identity is None:
+            legacy = self.active_legacy_sound()
+            if legacy is not None:
+                if not hasattr(self, "legacy_mem"):
+                    self.legacy_mem = {}
+                self.legacy_mem[legacy.key] = {
+                    key: self.state[key] for key in PARAM_KEYS if key in self.state
+                }
             return
         values = {key: self.state[key] for key in PARAM_KEYS}
+        if not hasattr(self, "effect_parameters"):
+            self.effect_parameters = EffectParameterState()
+        self.effect_parameters.capture(identity, self.active_variation(identity), values)
         self.effect_mem[identity] = values
         if identity[0] in VARIATION_NAMES_BY_BANK:
             self.variation_mem[(*identity, self.active_variation(identity))] = values
@@ -1801,9 +2453,7 @@ class PocketcosmUI:
             self.bank = bank
             self.bank_effect[bank] = effect
             return
-        current = self.active_effect()
-        if current is not None:
-            self.remember_current_sound()
+        self.remember_current_sound()
         mode, variant = bank_effect_target(bank, effect)
         self.action("transition")
         self.set_value("mode", mode)
@@ -1813,25 +2463,56 @@ class PocketcosmUI:
         if bank in VARIATION_NAMES_BY_BANK:
             variation = self.effect_variation[bank][effect]
             self.set_value("effect_variation", variation)
-            values = self.variation_mem.get(
-                (bank, effect, variation),
-                VARIATION_MACROS_BY_BANK[bank][effect][variation],
-            )
+            stored_values = self.effect_parameters.bridge_values(target, variation)
+            if stored_values:
+                values = {**default_bridge_values(target), **stored_values}
+            else:
+                macro = self.variation_mem.get(
+                    (bank, effect, variation),
+                    VARIATION_MACROS_BY_BANK[bank][effect][variation],
+                )
+                values = {**default_bridge_values(target), **macro}
         else:
             self.set_value("effect_variation", 0)
             values = self.effect_mem.get(target, VARIANTS[mode][variant])
         for key, value in values.items():
             self.set_value(key, value)
+        if target == (2, 2) and hasattr(self, "send_arp_pattern"):
+            self.send_arp_pattern()
+        elif target == (0, 1) and hasattr(self, "send_seq_pattern"):
+            self.send_seq_pattern()
+        elif target in ((2, 0), (2, 1), (3, 0)):
+            self.send_mask_pattern(target)
         self.sub[mode] = variant
         self.bank = bank
         self.bank_effect[bank] = effect
+
+    def select_legacy_sound(self, index):
+        """Select one retained old DSP state without touching the preset file."""
+        index = max(0, min(len(LEGACY_SOUNDS) - 1, int(index)))
+        sound = LEGACY_SOUNDS[index]
+        if self.active_legacy_sound() == sound:
+            return
+        if not hasattr(self, "legacy_mem"):
+            self.legacy_mem = {}
+        self.remember_current_sound()
+        self.action("transition")
+        self.set_value("mode", sound.mode)
+        self.set_value("variant", sound.variant)
+        self.set_value("effect_variation", 0)
+        values = self.legacy_mem.get(sound.key)
+        if values is None:
+            values = {**legacy_defaults(sound), **VARIANTS[sound.mode][sound.variant]}
+        for key, value in values.items():
+            self.set_value(key, value)
+        self.sub[sound.mode] = sound.variant
 
     def select_bank(self, bank):
         """Change bank and recall its most recently selected canonical effect."""
         self.select_effect(bank, self.bank_effect[bank])
 
     def select_variation(self, variation):
-        """Select and restore one of four bank-specific DSP behaviors."""
+        """Restore a four-way DSP behavior or an honestly labelled macro."""
         identity = self.active_effect()
         if identity is None or identity[0] not in VARIATION_NAMES_BY_BANK:
             return
@@ -1844,12 +2525,25 @@ class PocketcosmUI:
         self.effect_variation[bank][effect] = variation
         self.action("transition")
         self.set_value("effect_variation", variation)
-        values = self.variation_mem.get(
-            (bank, effect, variation),
-            VARIATION_MACROS_BY_BANK[bank][effect][variation],
-        )
+        if not hasattr(self, "effect_parameters"):
+            self.effect_parameters = EffectParameterState()
+        stored_values = self.effect_parameters.bridge_values(identity, variation)
+        if stored_values:
+            values = {**default_bridge_values(identity), **stored_values}
+        else:
+            macro = self.variation_mem.get(
+                (bank, effect, variation),
+                VARIATION_MACROS_BY_BANK[bank][effect][variation],
+            )
+            values = {**default_bridge_values(identity), **macro}
         for key, value in values.items():
             self.set_value(key, value)
+        if identity == (2, 2) and hasattr(self, "send_arp_pattern"):
+            self.send_arp_pattern()
+        elif identity == (0, 1) and hasattr(self, "send_seq_pattern"):
+            self.send_seq_pattern()
+        elif identity in ((2, 0), (2, 1), (3, 0)):
+            self.send_mask_pattern(identity)
 
     def switch_engine(self, new):
         """Switch effect engine, remembering each engine's own sound."""
@@ -1889,6 +2583,18 @@ class PocketcosmUI:
             return f"{value:+.0f} st"
         if unit == "x":
             return f"{value:.2f}x"
+        if unit == "voices":
+            return f"{round(value)} voices"
+        if unit == "policy":
+            return CAPTURE_POLICIES[max(0, min(3, round(value)))]
+        if unit == "pitchset":
+            return AMBIENT_PITCH_SETS[max(0, min(4, round(value)))]
+        if unit == "pitchrange":
+            return AMBIENT_PITCH_RANGES[max(0, min(2, round(value)))]
+        if unit == "bipolar":
+            if abs(value) < 0.04:
+                return "STILL"
+            return f"{'FORWARD' if value > 0 else 'REVERSE'} {abs(value) * 100:.0f}%"
         if unit == "depth":
             return f"{value:.1f} st"
         if unit == "Hz":
@@ -2067,7 +2773,10 @@ class PocketcosmUI:
         pygame.draw.line(self.screen, BAR_BORDER, (0, 55), (WIDTH, 55), 2)
         route = self.router.current
         if title is not None:
-            self.text(title, (320, 28), "display", 18, INK, "center")
+            size = 18
+            while size > 12 and self.f("display", size).size(title)[0] > 430:
+                size -= 1
+            self.text(title, (320, 28), "display", size, INK, "center")
             return
         menu = shell_controls()[0]
         self.panel_control(menu, color=TEAL, label="MENU")
@@ -2350,6 +3059,7 @@ class PocketcosmUI:
 
     def motion_page_v2(self):
         view = MOTION_ROUTES.index(self.router.current)
+        self.motion.constrain_targets(self.available_motion_targets())
         controls = {control.key: control for control in motion_controls(view)}
         tab_colors = (TEAL, PURPLE, ORANGE)
         for index in range(3):
@@ -2453,10 +3163,11 @@ class PocketcosmUI:
         controls = {control.key: control for control in midi_controls()}
         self.panel_control(controls["midi_back"], color=BLUE)
         page_size = 4
-        page_count = max(1, math.ceil(len(MIDI_DESTINATIONS) / page_size))
+        destinations = self.available_midi_destinations()
+        page_count = max(1, math.ceil(len(destinations) / page_size))
         self.midi_page_index %= page_count
         start = self.midi_page_index * page_size
-        visible = MIDI_DESTINATIONS[start:start + page_size]
+        visible = destinations[start:start + page_size]
         type_colors = {"continuous": TEAL, "toggle": ORANGE,
                        "action": RED, "ui_action": PURPLE}
         for offset, destination in enumerate(visible):
@@ -2714,17 +3425,90 @@ class PocketcosmUI:
         self.header_v2("SOUNDS")
         bank, effect, variation = self.sound_labels()
         slot = int(self.state["preset_slot"]) + 1
-        colors = (TEAL, PURPLE, BANK_COLORS[self.bank], RED)
+        colors = (TEAL, PURPLE, BANK_COLORS[self.bank], GREEN, ORANGE, RED)
         sublabels = (
             f"{bank} / {effect} / {variation} · SLOT {slot}",
             "RECALL COMPLETE SOUNDS · EACH HAS ITS OWN EFFECT AND SETTINGS",
             "BANK → EFFECT → BEHAVIOR → EDIT",
+            "16 NEW DEEP-ENGINE SOUNDS · READ ONLY · COPY OR SAVE AFTER EDITING",
+            "SEVEN RETAINED ORIGINAL ENGINES · SELECT AND EDIT",
             "READ-ONLY LISTENING CANDIDATES",
         )
         for control, color, sublabel in zip(sound_home_controls()[2:], colors, sublabels):
             self.panel_control(control, color=color, sublabel=sublabel)
         self.panel_control(sound_home_controls()[0], color=BLUE)
         self.panel_control(sound_home_controls()[1], active=True, color=TEAL)
+
+    def factory_sounds_page_v2(self):
+        page_count = max(1, math.ceil(len(FACTORY_PRESETS) / 8))
+        self.factory_page_index = max(0, min(page_count - 1, self.factory_page_index))
+        controls = {
+            control.key: control for control in factory_sound_controls(
+                self.factory_page_index, len(FACTORY_PRESETS)
+            )
+        }
+        self.header_v2(
+            f"FACTORY V2 · PAGE {self.factory_page_index + 1}/{page_count} · READ ONLY"
+        )
+        self.panel_control(controls["browser_back"], color=BLUE)
+        self.panel_control(controls["browser_done"], active=True, color=TEAL)
+        for index, preset in enumerate(FACTORY_PRESETS):
+            control = controls.get(f"factory_{index}")
+            if control is None:
+                continue
+            identity = factory_identity(index)
+            if identity is None:
+                detail = "LEGACY REVERSE · DEEP COMPATIBILITY"
+                color = RED
+            else:
+                bank, effect = identity
+                behavior = VARIATION_NAMES_BY_BANK[bank][effect][preset.variation]
+                detail = f"{BANK_EFFECTS[bank][effect][0]} · {behavior}"
+                color = BANK_COLORS[bank]
+            self.panel_control(
+                control, active=self.factory_slot == index, color=color,
+                label=preset.name, sublabel=detail,
+            )
+        self.panel_control(
+            controls["factory_previous"], color=BLUE,
+            dead=self.factory_page_index == 0,
+        )
+        self.panel_control(
+            controls["factory_next"], color=BLUE,
+            dead=self.factory_page_index >= page_count - 1,
+        )
+
+    def legacy_sounds_page_v2(self):
+        page_count = (len(LEGACY_SOUNDS) + 3) // 4
+        self.legacy_page_index = max(0, min(page_count - 1, self.legacy_page_index))
+        controls = {
+            control.key: control for control in legacy_sound_controls(
+                self.legacy_page_index, len(LEGACY_SOUNDS)
+            )
+        }
+        self.header_v2(f"LEGACY SOUNDS · PAGE {self.legacy_page_index + 1}/{page_count}")
+        self.panel_control(controls["browser_back"], color=BLUE)
+        self.panel_control(controls["browser_done"], active=True, color=TEAL)
+        active = self.active_legacy_sound()
+        for index, sound in enumerate(LEGACY_SOUNDS):
+            control = controls.get(f"legacy_{index}")
+            if control is None:
+                continue
+            self.panel_control(
+                control, active=active == sound,
+                color=RED if sound.family == "reverse" else
+                      PURPLE if sound.family in ("glitch", "arp") else BLUE,
+                label=sound.label,
+                sublabel=f"{sound.description.upper()} · TAP TO SELECT AND EDIT",
+            )
+        self.panel_control(
+            controls["legacy_previous"], color=BLUE,
+            dead=self.legacy_page_index == 0,
+        )
+        self.panel_control(
+            controls["legacy_next"], color=BLUE,
+            dead=self.legacy_page_index >= page_count - 1,
+        )
 
     def sound_browser_page_v2(self):
         route = self.router.current
@@ -2739,7 +3523,9 @@ class PocketcosmUI:
         headings = {
             "sound_bank": "CHOOSE EFFECT · BANK",
             "sound_effect": f"CHOOSE EFFECT · {BANK_NAMES[bank]}",
-            "sound_variation": f"CHOOSE BEHAVIOR · {effects[effect]}",
+            "sound_variation": (
+                f"CHOOSE {variation_role((bank, effect))} · {effects[effect]}"
+            ),
             "sound_preset": f"PRESETS · CURRENT SLOT {int(self.state['preset_slot']) + 1}",
         }
         self.header_v2(headings[route])
@@ -2762,7 +3548,7 @@ class PocketcosmUI:
                 sublabel = "SELECT EFFECT"
             elif control.key.startswith("variation_"):
                 active = control.payload == variation
-                sublabel = "SELECT PERFORMANCE BEHAVIOR"
+                sublabel = f"SELECT {variation_role((bank, effect))}"
             elif control.key.startswith("preset_") and control.key not in (
                     "preset_save", "preset_advanced", "preset_bank"):
                 slot = int(control.payload)
@@ -2785,28 +3571,549 @@ class PocketcosmUI:
             self.panel_control(control, active=active, color=item_color,
                                sublabel=sublabel)
 
+    def advanced_sound_specs(self):
+        identity = self.active_effect()
+        legacy = self.active_legacy_sound() if identity is None else None
+        pages = tuple(
+            legacy_sliders_for_group(legacy, group) if legacy is not None
+            else edit_sliders_for_group(identity, group)
+            for group in ADVANCED_GROUPS
+        )
+        index = max(0, min(
+            len(ADVANCED_GROUPS) - 1, getattr(self, "advanced_group_index", 0)
+        ))
+        if not pages[index]:
+            index = next((candidate for candidate, specs in enumerate(pages) if specs), 0)
+            self.advanced_group_index = index
+        return pages, index, pages[index]
+
+    def deep_edit_context(self):
+        """Return the exact edit target and its copy/paste compatibility key."""
+        identity = self.active_effect()
+        if identity is not None:
+            variation = self.active_variation(identity)
+            return ("effect", identity, variation), ("effect", identity)
+        legacy = self.active_legacy_sound()
+        if legacy is not None:
+            return ("legacy", legacy.key), ("legacy", legacy.family)
+        return ("none",), ("none",)
+
+    def deep_edit_snapshot(self):
+        """Capture only the current sound's editable state and construction."""
+        pages, _index, _specs = self.advanced_sound_specs()
+        keys = tuple(dict.fromkeys(spec[0] for page in pages for spec in page))
+        values = {key: self.state[key] for key in keys if key in self.state}
+        values["subdivision"] = self.state.get("subdivision", 0.5)
+        values["reverb_style"] = self.state.get("reverb_style", 0.0)
+        target, compatibility = self.deep_edit_context()
+        pattern = None
+        identity = self.active_effect()
+        if identity is not None:
+            pattern = self.effect_parameters.pattern(
+                identity, self.active_variation(identity)
+            )
+        return {
+            "target": target,
+            "compatibility": compatibility,
+            "values": copy.deepcopy(values),
+            "pattern": copy.deepcopy(pattern),
+        }
+
+    def ensure_deep_edit_session(self, *, force=False):
+        """Start a compare baseline whenever a new sound/behaviour is edited."""
+        if not hasattr(self, "deep_edit_baseline"):
+            self.deep_edit_baseline = None
+            self.deep_edit_undo = None
+            self.deep_edit_clipboard = None
+            self.deep_edit_compare_snapshot = None
+            self.deep_edit_compare_active = False
+            self.deep_edit_selected_key = None
+        target, _compatibility = self.deep_edit_context()
+        if (force or self.deep_edit_baseline is None
+                or self.deep_edit_baseline.get("target") != target):
+            self.deep_edit_baseline = self.deep_edit_snapshot()
+            self.deep_edit_undo = None
+            self.deep_edit_compare_snapshot = None
+            self.deep_edit_compare_active = False
+            pages, _index, specs = self.advanced_sound_specs()
+            if specs:
+                self.deep_edit_selected_key = specs[0][0]
+
+    def open_advanced_editor(self):
+        self.advanced_group_index = 0
+        self.ensure_deep_edit_session(force=True)
+        self.router.push("advanced_sound")
+
+    def deep_edit_spec(self):
+        pages, _index, specs = self.advanced_sound_specs()
+        all_specs = [spec for page in pages for spec in page]
+        selected = getattr(self, "deep_edit_selected_key", None)
+        spec = next((item for item in all_specs if item[0] == selected), None)
+        if spec is None and specs:
+            spec = specs[0]
+        if spec is None and all_specs:
+            spec = all_specs[0]
+        if spec is not None:
+            self.deep_edit_selected_key = spec[0]
+        return spec
+
+    def _send_deep_pattern(self):
+        identity = self.active_effect()
+        if identity == (2, 2):
+            self.send_arp_pattern()
+        elif identity == (0, 1):
+            self.send_seq_pattern()
+        elif identity in ((2, 0), (2, 1), (3, 0)):
+            self.send_mask_pattern(identity)
+
+    def apply_deep_edit_snapshot(self, snapshot):
+        """Apply a compatible snapshot without changing effect selection."""
+        if not isinstance(snapshot, dict):
+            return False
+        _target, compatibility = self.deep_edit_context()
+        if snapshot.get("compatibility") != compatibility:
+            return False
+        pages, _index, _specs = self.advanced_sound_specs()
+        supported = {spec[0] for page in pages for spec in page}
+        supported.update(("subdivision", "reverb_style"))
+        for key, value in snapshot.get("values", {}).items():
+            if key not in supported:
+                continue
+            self.set_value(key, value)
+            if key == "subdivision":
+                self.subdiv = min(
+                    range(len(SUBDIVISIONS)),
+                    key=lambda index: abs(SUBDIVISIONS[index][1] - value),
+                )
+            elif key == "reverb_style":
+                self.revstyle = max(0, min(len(REVERB_STYLES) - 1, round(value)))
+        identity = self.active_effect()
+        if identity is not None and snapshot.get("pattern") is not None:
+            self.effect_parameters.set_pattern(
+                identity, self.active_variation(identity), snapshot["pattern"]
+            )
+            self._send_deep_pattern()
+        return True
+
+    def begin_deep_edit(self):
+        self.ensure_deep_edit_session()
+        if self.deep_edit_compare_active:
+            self.toggle_deep_compare()
+        self.deep_edit_undo = self.deep_edit_snapshot()
+
+    def reset_deep_parameter(self):
+        spec = self.deep_edit_spec()
+        if spec is None:
+            return False
+        key = spec[0]
+        identity = self.active_effect()
+        if identity is not None:
+            parameter = next(
+                (item for item in schema_for(identity) if item.bridge_key == key), None
+            )
+        else:
+            parameter = next(
+                (item for item in legacy_schema(self.active_legacy_sound())
+                 if item.bridge_key == key), None
+            )
+        if parameter is None:
+            return False
+        self.begin_deep_edit()
+        self.set_value(key, parameter.default)
+        return True
+
+    def reset_deep_effect(self):
+        self.begin_deep_edit()
+        identity = self.active_effect()
+        if identity is not None:
+            values = default_bridge_values(identity)
+        else:
+            legacy = self.active_legacy_sound()
+            if legacy is None:
+                return False
+            values = {
+                **legacy_defaults(legacy),
+                **VARIANTS[legacy.mode][legacy.variant],
+            }
+        pages, _index, _specs = self.advanced_sound_specs()
+        supported = {spec[0] for page in pages for spec in page}
+        for key, value in values.items():
+            if key in supported:
+                self.set_value(key, value)
+        if identity is not None and self.effect_parameters.pattern(
+                identity, self.active_variation(identity)) is not None:
+            self.effect_parameters.set_pattern(
+                identity, self.active_variation(identity), None
+            )
+            self._send_deep_pattern()
+        return True
+
+    def undo_deep_edit(self):
+        self.ensure_deep_edit_session()
+        if self.deep_edit_undo is None:
+            return False
+        current = self.deep_edit_snapshot()
+        if not self.apply_deep_edit_snapshot(self.deep_edit_undo):
+            return False
+        self.deep_edit_undo = current
+        self.deep_edit_compare_active = False
+        return True
+
+    def copy_deep_effect(self):
+        self.ensure_deep_edit_session()
+        self.deep_edit_clipboard = self.deep_edit_snapshot()
+        return True
+
+    def can_paste_deep_effect(self):
+        _target, compatibility = self.deep_edit_context()
+        clipboard = getattr(self, "deep_edit_clipboard", None)
+        return bool(clipboard and clipboard.get("compatibility") == compatibility)
+
+    def paste_deep_effect(self):
+        if not self.can_paste_deep_effect():
+            return False
+        self.begin_deep_edit()
+        return self.apply_deep_edit_snapshot(self.deep_edit_clipboard)
+
+    def toggle_deep_compare(self):
+        self.ensure_deep_edit_session()
+        if not self.deep_edit_compare_active:
+            self.deep_edit_compare_snapshot = self.deep_edit_snapshot()
+            if not self.apply_deep_edit_snapshot(self.deep_edit_baseline):
+                return False
+            self.deep_edit_compare_active = True
+        else:
+            if not self.apply_deep_edit_snapshot(self.deep_edit_compare_snapshot):
+                return False
+            self.deep_edit_compare_active = False
+        return True
+
     def advanced_sound_page_v2(self):
+        self.ensure_deep_edit_session()
         labels = self.sound_labels()
-        self.header_v2(f"EDIT · {labels[1]} / {labels[2]}")
-        specs = edit_sliders_for_effect(self.active_effect())
+        pages, group_index, specs = self.advanced_sound_specs()
+        self.header_v2(
+            f"EDIT · {labels[1]} / {labels[2]} · {ADVANCED_GROUPS[group_index]}"
+        )
+        is_arp = self.active_effect() == (2, 2)
+        is_seq = self.active_effect() == (0, 1)
+        is_mask = self.active_effect() in ((2, 0), (2, 1), (3, 0))
+        has_builder = is_arp or is_seq or is_mask
         controls = {
-            control.key: control for control in advanced_sound_controls(len(specs))
+            control.key: control for control in advanced_sound_group_controls(
+                len(specs), include_builder=has_builder,
+                group_count=len(ADVANCED_GROUPS),
+                builder_label=("BUILD ARP" if is_arp else
+                               "BUILD SEQ" if is_seq else "EDIT MASK"),
+            )
         }
         self.panel_control(controls["browser_back"], color=BLUE)
         self.panel_control(controls["browser_done"], active=True, color=TEAL)
+        for index, group in enumerate(ADVANCED_GROUPS):
+            count = len(pages[index])
+            self.panel_control(
+                controls[f"advanced_group_{index}"],
+                active=index == group_index,
+                color=ADVANCED_GROUP_COLORS[index] if count else MUTED,
+                label="OUTPUT" if group == "SHARED" else group,
+                sublabel=("1 CONTROL" if count == 1 else
+                          f"{count} CONTROLS" if count else "NOT USED"),
+            )
         for index, spec in enumerate(specs):
             self.fader(self.control_rect(controls[f"advanced_{index}"]), spec[4],
                        self.state[spec[0]], spec[2], spec[3], spec[1], spec[5], spec[6])
         self.panel_control(controls["advanced_demo"], active=self.state["demo"] >= 0.5,
                            color=GREEN)
+        if has_builder:
+            self.panel_control(controls["advanced_builder"], active=True, color=ORANGE,
+                               sublabel="16-STEP CONSTRUCTION")
         self.panel_control(controls["advanced_sync"], active=True, color=GOLD,
                            label=SUBDIVISIONS[self.subdiv][0], sublabel="SYNC")
         self.panel_control(controls["advanced_verb"], active=True, color=PURPLE,
                            label=REVERB_STYLES[self.revstyle][0], sublabel="REVERB")
-        self.panel_control(controls["advanced_clock"],
-                           active=self.state["midiclock"] >= 0.5, color=BLUE)
+        self.panel_control(
+            controls["advanced_tools"], color=BLUE,
+            sublabel="RESET · UNDO · COPY · COMPARE",
+        )
         self.panel_control(controls["advanced_save"], color=ORANGE,
                            sublabel=f"SLOT {int(self.state['preset_slot']) + 1}")
+
+    def advanced_tools_page_v2(self):
+        self.ensure_deep_edit_session()
+        labels = self.sound_labels()
+        self.header_v2(f"EDIT TOOLS · {labels[1]} / {labels[2]}")
+        controls = {control.key: control for control in advanced_tool_controls()}
+        self.panel_control(controls["browser_back"], color=BLUE)
+        self.panel_control(controls["browser_done"], active=True, color=TEAL)
+        spec = self.deep_edit_spec()
+        if spec is None:
+            parameter_label, value_text, help_text = "NO PARAMETER", "—", ""
+        else:
+            key, parameter_label, low, high, _color, unit, curve = spec
+            value_text = self.fmt(self.state[key], low, high, unit, curve)
+            help_text = parameter_help(key, parameter_label)
+        self.panel_control(
+            controls["tool_parameter"], active=True, color=TEAL,
+            label=f"{parameter_label}  ·  {value_text}",
+            sublabel=help_text[:88],
+        )
+        self.panel_control(controls["tool_reset_parameter"], color=ORANGE,
+                           dead=spec is None, sublabel="SELECTED CONTROL")
+        self.panel_control(controls["tool_reset_effect"], color=RED,
+                           sublabel="ALL EDITS · UNDO AVAILABLE")
+        self.panel_control(
+            controls["tool_undo"], color=BLUE,
+            dead=self.deep_edit_undo is None,
+            sublabel="TOGGLE LAST EDIT / REDO",
+        )
+        self.panel_control(
+            controls["tool_copy"], color=PURPLE,
+            active=self.deep_edit_clipboard is not None,
+            sublabel="CURRENT BEHAVIOUR + PATTERN",
+        )
+        self.panel_control(
+            controls["tool_paste"], color=PURPLE,
+            dead=not self.can_paste_deep_effect(),
+            sublabel="MATCHING EFFECT OR LEGACY FAMILY",
+        )
+        self.panel_control(
+            controls["tool_compare"], color=GREEN,
+            active=self.deep_edit_compare_active,
+            label="EDITED" if self.deep_edit_compare_active else "COMPARE",
+            sublabel=("TAP TO RETURN TO EDIT" if self.deep_edit_compare_active
+                      else "TOGGLE ENTRY STATE / CURRENT EDIT"),
+        )
+        self.panel_control(
+            controls["tool_clock"], color=GOLD,
+            active=self.state["midiclock"] >= 0.5,
+            label="MIDI CLOCK ON" if self.state["midiclock"] >= 0.5 else "MIDI CLOCK OFF",
+            sublabel="EXTERNAL CLOCK OVERRIDES INTERNAL SWING",
+        )
+
+    def arp_note_offsets(self, pattern=None):
+        pattern = pattern or self.arp_pattern_state()
+        scale = max(0, min(len(ARP_SCALE_NAMES) - 1, round(self.state["arp_scale"])))
+        return tuple(pattern.user_notes) if scale == len(ARP_SCALE_NAMES) - 1 \
+            else ARP_SCALE_OFFSETS[scale]
+
+    def arp_pattern_page_v2(self):
+        self.header_v2("ARP BUILDER · PATTERN")
+        controls = {control.key: control for control in arp_pattern_controls()}
+        self.panel_control(controls["browser_back"], color=BLUE)
+        self.panel_control(controls["browser_done"], active=True, color=TEAL)
+        pattern = self.arp_pattern_state()
+        scale = max(0, min(len(ARP_SCALE_NAMES) - 1, round(self.state["arp_scale"])))
+        direction = max(0, min(
+            len(ARP_DIRECTION_NAMES) - 1, round(self.state["arp_direction"])
+        ))
+        settings = (
+            ("arp_scale", ARP_SCALE_NAMES[scale], "SCALE / CHORD", GREEN),
+            ("arp_direction", ARP_DIRECTION_NAMES[direction], "DIRECTION", PURPLE),
+            ("arp_length", str(round(self.state["arp_length"])), "STEPS", GOLD),
+            ("arp_octaves", f"{round(self.state['arp_octaves'])} OCT", "RANGE", BLUE),
+        )
+        for key, label, sublabel, color in settings:
+            self.panel_control(controls[key], active=True, color=color,
+                               label=label, sublabel=sublabel)
+        offsets = self.arp_note_offsets(pattern)
+        length = max(1, min(16, round(self.state["arp_length"])))
+        for index, step in enumerate(pattern.steps):
+            active = index < length and step["enabled"]
+            note = offsets[step["note"] % len(offsets)]
+            detail = f"{note:+d}st · {round(step['probability'] * 100)}%"
+            if step["ratchet"] > 1:
+                detail += f" · ×{step['ratchet']}"
+            self.panel_control(
+                controls[f"arp_step_{index}"], active=active,
+                color=ORANGE if step["accent"] else (TEAL if active else MUTED),
+                label=str(index + 1), sublabel=detail,
+            )
+        gate_spec = ("arp_gate", "GATE", 0.05, 1, TEAL, "%", "lin")
+        voice_spec = ("arp_voice_mix", "ARP VOICE", 0, 1, BLUE, "%", "lin")
+        self.fader(self.control_rect(controls["arp_gate"]), gate_spec[4],
+                   self.state["arp_gate"], gate_spec[2], gate_spec[3],
+                   gate_spec[1], gate_spec[5], gate_spec[6])
+        self.fader(self.control_rect(controls["arp_voice"]), voice_spec[4],
+                   self.state["arp_voice_mix"], voice_spec[2], voice_spec[3],
+                   voice_spec[1], voice_spec[5], voice_spec[6])
+        self.panel_control(controls["arp_swing"], color=GOLD,
+                           label=f"{round(self.state['arp_swing'] * 100)}%",
+                           sublabel="SWING")
+        self.panel_control(controls["arp_notes"], color=GREEN)
+        self.panel_control(controls["arp_onset_reset"], color=PURPLE,
+                           active=pattern.to_dict()["onset_reset"],
+                           sublabel="RESET ON ATTACK")
+        self.panel_control(controls["arp_reset"], color=BLUE)
+        self.panel_control(controls["arp_seed"], color=ORANGE,
+                           sublabel=str(pattern.to_dict()["seed"]))
+        self.panel_control(controls["arp_mask"], color=PURPLE,
+                           sublabel="QUICK ENABLES")
+
+    def arp_step_page_v2(self):
+        self.header_v2("ARP BUILDER · STEP")
+        controls = {control.key: control for control in arp_step_controls()}
+        self.panel_control(controls["browser_back"], color=BLUE)
+        self.panel_control(controls["browser_done"], active=True, color=TEAL)
+        pattern = self.arp_pattern_state()
+        index = max(0, min(15, self.arp_selected_step))
+        step = pattern.steps[index]
+        self.panel_control(controls["arp_step_previous"], color=BLUE)
+        self.panel_control(controls["arp_step_status"], active=step["enabled"], color=TEAL,
+                           label=f"STEP {index + 1}",
+                           sublabel="ACTIVE" if step["enabled"] else "MUTED")
+        self.panel_control(controls["arp_step_next"], color=BLUE)
+        offsets = self.arp_note_offsets(pattern)
+        for note_index in range(8):
+            offset = offsets[note_index % len(offsets)]
+            self.panel_control(
+                controls[f"arp_step_note_{note_index}"],
+                active=step["note"] == note_index, color=GREEN,
+                label=f"{offset:+d} st", sublabel=f"NOTE {note_index + 1}",
+            )
+        self.panel_control(controls["arp_step_enabled"], active=step["enabled"], color=TEAL,
+                           label="STEP ON" if step["enabled"] else "STEP OFF")
+        self.panel_control(controls["arp_step_accent"], active=step["accent"], color=ORANGE)
+        self.panel_control(controls["arp_step_probability"], color=PURPLE,
+                           label=f"{round(step['probability'] * 100)}%",
+                           sublabel="PROBABILITY · TAP TO CYCLE")
+        self.panel_control(controls["arp_step_ratchet"], color=GOLD,
+                           label=f"×{step['ratchet']}",
+                           sublabel="RATCHET · TAP TO CYCLE")
+
+    def seq_pattern_page_v2(self):
+        self.header_v2("MICRO LOOP · SEQ BUILDER")
+        controls = {control.key: control for control in seq_pattern_controls()}
+        self.panel_control(controls["browser_back"], color=BLUE)
+        self.panel_control(controls["browser_done"], active=True, color=TEAL)
+        pattern = self.seq_pattern_state()
+        length = max(1, min(16, round(self.state["seq_length"])))
+        direction = max(0, min(
+            len(SEQ_DIRECTION_NAMES) - 1, round(self.state["seq_direction"])
+        ))
+        settings = (
+            ("seq_length", str(length), "STEPS", GOLD),
+            ("seq_direction", SEQ_DIRECTION_NAMES[direction], "DIRECTION", PURPLE),
+            ("seq_rotation", f"{round(self.state['seq_rotation']):+d}", "ROTATE", BLUE),
+            ("seq_swing", f"{round(self.state['seq_swing'] * 100)}%", "SWING", ORANGE),
+        )
+        for key, label, sublabel, color in settings:
+            self.panel_control(controls[key], active=True, color=color,
+                               label=label, sublabel=sublabel)
+        for index, step in enumerate(pattern.steps):
+            active = index < length and step["enabled"]
+            detail = f"{step['pitch']:+d}st · {round(step['probability'] * 100)}%"
+            if step["ratchet"] > 1:
+                detail += f" · ×{step['ratchet']}"
+            self.panel_control(
+                controls[f"seq_step_{index}"], active=active,
+                color=ORANGE if step["accent"] else (TEAL if active else MUTED),
+                label=str(index + 1), sublabel=detail,
+            )
+        size_spec = ("grain", "STEP SIZE", 40, 900, TEAL, "ms", "log")
+        pitch_spec = ("pitch", "TRANSPOSE", -24, 24, BLUE, "st", "lin")
+        for key, spec in (("seq_step_length", size_spec),
+                          ("seq_transpose", pitch_spec)):
+            self.fader(self.control_rect(controls[key]), spec[4], self.state[spec[0]],
+                       spec[2], spec[3], spec[1], spec[5], spec[6])
+        self.panel_control(controls["seq_reset"], color=ORANGE,
+                           sublabel="FACTORY PATTERN")
+        self.panel_control(controls["seq_transport_reset"], color=BLUE,
+                           sublabel="STEP ONE")
+        self.panel_control(controls["seq_seed"], color=PURPLE,
+                           sublabel=str(pattern.to_dict()["seed"]))
+        self.panel_control(controls["seq_mask"], color=PURPLE,
+                           sublabel="QUICK ENABLES")
+
+    def seq_step_page_v2(self):
+        self.header_v2("MICRO LOOP · EDIT SEQ STEP")
+        controls = {control.key: control for control in seq_step_controls()}
+        self.panel_control(controls["browser_back"], color=BLUE)
+        self.panel_control(controls["browser_done"], active=True, color=TEAL)
+        pattern = self.seq_pattern_state()
+        index = max(0, min(15, self.seq_selected_step))
+        step = pattern.steps[index]
+        self.panel_control(controls["seq_step_previous"], color=BLUE)
+        self.panel_control(controls["seq_step_status"], active=step["enabled"], color=TEAL,
+                           label=f"STEP {index + 1} · {step['pitch']:+d} st",
+                           sublabel="ACTIVE" if step["enabled"] else "MUTED")
+        self.panel_control(controls["seq_step_next"], color=BLUE)
+        for note_index, pitch in enumerate((-12, -7, -5, 0, 5, 7, 12, 24)):
+            self.panel_control(
+                controls[f"seq_step_pitch_{note_index}"],
+                active=step["pitch"] == pitch, color=GREEN,
+                label=f"{pitch:+d} st", sublabel="PITCH",
+            )
+        self.panel_control(controls["seq_step_pitch_down"], color=BLUE,
+                           sublabel="SEMITONE")
+        self.panel_control(controls["seq_step_pitch_up"], color=BLUE,
+                           sublabel="SEMITONE")
+        self.panel_control(controls["seq_step_enabled"], active=step["enabled"], color=TEAL,
+                           label="STEP ON" if step["enabled"] else "STEP OFF")
+        self.panel_control(controls["seq_step_accent"], active=step["accent"], color=ORANGE)
+        self.panel_control(controls["seq_step_probability"], color=PURPLE,
+                           label=f"{round(step['probability'] * 100)}%",
+                           sublabel="PROBABILITY · TAP TO CYCLE")
+        self.panel_control(controls["seq_step_ratchet"], color=GOLD,
+                           label=f"×{step['ratchet']}",
+                           sublabel="RATCHET · TAP TO CYCLE")
+
+    def step_mask_page_v2(self):
+        labels = self.sound_labels()
+        self.header_v2(f"STEP MASK · {labels[1]}")
+        controls = {control.key: control for control in step_mask_controls()}
+        self.panel_control(controls["browser_back"], color=BLUE)
+        self.panel_control(controls["browser_done"], active=True, color=TEAL)
+        mask = self.mask_pattern_state()
+        if mask is None:
+            return
+        document = mask.to_dict()
+        self.panel_control(controls["mask_randomize"], color=ORANGE,
+                           sublabel=f"SEED {document['seed']}")
+        self.panel_control(controls["mask_undo"], active=mask.can_undo,
+                           color=BLUE, sublabel="LAST REGENERATE")
+        self.panel_control(controls["mask_reset"], color=GREEN,
+                           sublabel="ENABLE 16")
+        self.panel_control(controls["mask_playhead"], color=PURPLE,
+                           sublabel="STEP ONE")
+        playhead = round(self.state.get("pattern_step", 0)) % 16
+        for index, enabled in enumerate(mask.steps):
+            self.panel_control(
+                controls[f"mask_step_{index}"], active=enabled,
+                color=ORANGE if index == playhead else (TEAL if enabled else MUTED),
+                label=str(index + 1),
+                sublabel="ON" if enabled else "OFF",
+            )
+        for key, label, color in (
+            ("mask_all", "ALL ON", GREEN), ("mask_even", "EVEN", GOLD),
+            ("mask_odd", "ODD", BLUE), ("mask_invert", "INVERT", PURPLE),
+        ):
+            self.panel_control(controls[key], color=color, label=label)
+
+    def arp_notes_page_v2(self):
+        self.header_v2("ARP BUILDER · USER NOTES")
+        controls = {control.key: control for control in arp_note_controls()}
+        self.panel_control(controls["browser_back"], color=BLUE)
+        self.panel_control(controls["browser_done"], active=True, color=TEAL)
+        pattern = self.arp_pattern_state()
+        for index in range(8):
+            enabled = index < len(pattern.user_notes)
+            value = pattern.user_notes[index] if enabled else 0
+            self.panel_control(
+                controls[f"arp_user_note_{index}"],
+                active=enabled and index == self.arp_selected_note,
+                color=GREEN if enabled else MUTED,
+                label=f"{value:+d} st" if enabled else "OFF",
+                sublabel=f"NOTE {index + 1}",
+            )
+        self.panel_control(controls["arp_note_down"], color=BLUE)
+        self.panel_control(controls["arp_note_up"], color=BLUE)
+        self.panel_control(controls["arp_note_count"], color=GOLD,
+                           label=str(len(pattern.user_notes)), sublabel="NOTE COUNT")
+        self.panel_control(controls["arp_note_reset"], color=ORANGE,
+                           sublabel="DEFAULT CHORD")
+        chord = "  ".join(f"{note:+d}" for note in pattern.user_notes)
+        self.panel_control(controls["arp_note_preview"], active=True, color=GREEN,
+                           label=chord, sublabel="SEMITONE OFFSETS FROM ROOT")
 
     def menu_page_v2(self):
         self.header_v2("MENU")
@@ -3480,6 +4787,7 @@ class PocketcosmUI:
 
     def mod_page(self):
         L = self.mod_layout()
+        self.motion.constrain_targets(self.available_motion_targets())
         for index, (rect, label) in enumerate(zip(
                 L["tabs"], ("ROUTES", "GESTURE", "SCENES", "MIDI"))):
             self.lamp(rect, (TEAL, PURPLE, ORANGE, BLUE)[index],
@@ -3571,10 +4879,11 @@ class PocketcosmUI:
 
         else:
             page_size = 4
-            page_count = max(1, math.ceil(len(MIDI_DESTINATIONS) / page_size))
+            destinations = self.available_midi_destinations()
+            page_count = max(1, math.ceil(len(destinations) / page_size))
             self.midi_page_index %= page_count
             start = self.midi_page_index * page_size
-            visible = MIDI_DESTINATIONS[start:start + page_size]
+            visible = destinations[start:start + page_size]
             type_colors = {"continuous": TEAL, "toggle": ORANGE,
                            "action": RED, "ui_action": PURPLE}
             for offset, (rect, destination) in enumerate(zip(L["midi_rows"], visible)):
@@ -3654,8 +4963,26 @@ class PocketcosmUI:
             self.sound_home_page_v2()
         elif route in SOUND_ROUTES[1:]:
             self.sound_browser_page_v2()
+        elif route == "factory_sounds":
+            self.factory_sounds_page_v2()
+        elif route == "legacy_sounds":
+            self.legacy_sounds_page_v2()
         elif route == "advanced_sound":
             self.advanced_sound_page_v2()
+        elif route == "advanced_tools":
+            self.advanced_tools_page_v2()
+        elif route == "arp_pattern":
+            self.arp_pattern_page_v2()
+        elif route == "arp_step":
+            self.arp_step_page_v2()
+        elif route == "arp_notes":
+            self.arp_notes_page_v2()
+        elif route == "seq_pattern":
+            self.seq_pattern_page_v2()
+        elif route == "seq_step":
+            self.seq_step_page_v2()
+        elif route == "step_mask":
+            self.step_mask_page_v2()
         elif route == "loop_tools":
             self.loop_tools_page_v2()
         elif route in ("source_detail", "fx_detail", "layer_a_detail",
@@ -3695,7 +5022,10 @@ class PocketcosmUI:
         k, label, lo, hi, c, unit, curve = spec
         amount = max(0.0, min(1.0, (x - rect.x) / rect.width))
         value = self.denormalized(lo, hi, amount, curve)
-        if k in ("bpm", "pitch", "tone"):
+        if k in ("bpm", "pitch", "tone", "arp_length", "arp_octaves",
+                 "arp_scale", "arp_direction", "ambient_capture_policy",
+                 "ambient_voice_count", "ambient_pitch_set",
+                 "ambient_pitch_range"):
             value = round(value)
         if k.startswith("ambient_"):
             self.set_performance_value(k, value)
@@ -3864,7 +5194,9 @@ class PocketcosmUI:
                 if control.key.startswith("motion_source_"):
                     self.motion.cycle_route_source(int(control.payload))
                 elif control.key.startswith("motion_target_"):
-                    self.motion.cycle_route_target(int(control.payload))
+                    self.motion.cycle_route_target(
+                        int(control.payload), self.available_motion_targets()
+                    )
                 elif control.key.startswith("motion_depth_"):
                     rect = self.control_rect(control)
                     self.drag = ("motion_depth", rect, int(control.payload))
@@ -3912,7 +5244,7 @@ class PocketcosmUI:
                     self.drag = ("scene_morph", rect, None)
                     self.update_scene_morph(rect, pos[0])
                 elif control.key == "scene_expression":
-                    self.motion.cycle_expression_target()
+                    self.motion.cycle_expression_target(self.available_motion_targets())
                     self.mark_motion_dirty()
                 elif control.key == "scene_clear":
                     self.motion.scenes = {"A": None, "B": None}
@@ -4051,8 +5383,59 @@ class PocketcosmUI:
                 self.set_root_route(self.router.root)
             elif control.key == "sound_references":
                 self.enter_reference_mode()
+            elif control.payload == "advanced_sound":
+                self.open_advanced_editor()
             else:
                 self.router.push(control.payload)
+            return True
+
+        if route == "legacy_sounds":
+            controls = {
+                control.key: control for control in legacy_sound_controls(
+                    self.legacy_page_index, len(LEGACY_SOUNDS)
+                )
+            }
+            control = controls_at(controls.values(), pos)
+            if control is None:
+                return False
+            page_count = (len(LEGACY_SOUNDS) + 3) // 4
+            if control.key == "browser_back":
+                self.router.back()
+            elif control.key == "browser_done":
+                self.router.return_to_root()
+                self.set_root_route(self.router.root)
+            elif control.key == "legacy_previous":
+                self.legacy_page_index = max(0, self.legacy_page_index - 1)
+            elif control.key == "legacy_next":
+                self.legacy_page_index = min(page_count - 1, self.legacy_page_index + 1)
+            elif control.key.startswith("legacy_"):
+                self.select_legacy_sound(int(control.payload))
+                self.open_advanced_editor()
+            return True
+
+        if route == "factory_sounds":
+            controls = {
+                control.key: control for control in factory_sound_controls(
+                    self.factory_page_index, len(FACTORY_PRESETS)
+                )
+            }
+            control = controls_at(controls.values(), pos)
+            if control is None:
+                return False
+            page_count = max(1, math.ceil(len(FACTORY_PRESETS) / 8))
+            if control.key == "browser_back":
+                self.router.back()
+            elif control.key == "browser_done":
+                self.router.return_to_root()
+                self.set_root_route(self.router.root)
+            elif control.key == "factory_previous":
+                self.factory_page_index = max(0, self.factory_page_index - 1)
+            elif control.key == "factory_next":
+                self.factory_page_index = min(
+                    page_count - 1, self.factory_page_index + 1
+                )
+            elif control.key.startswith("factory_"):
+                self.recall_factory_v2(int(control.payload))
             return True
 
         if route in SOUND_ROUTES[1:]:
@@ -4081,7 +5464,7 @@ class PocketcosmUI:
                 self.router.push("sound_variation")
             elif control.key.startswith("variation_"):
                 self.select_variation(int(control.payload))
-                self.router.push("advanced_sound")
+                self.open_advanced_editor()
             elif control.key == "preset_bank":
                 self.sound_browser_preset_bank ^= 1
             elif control.key.startswith("preset_") and control.key not in (
@@ -4098,14 +5481,113 @@ class PocketcosmUI:
                 self.save_motion_preset()
                 self.save_layer_preset()
             elif control.key == "preset_advanced":
-                self.router.push("advanced_sound")
+                self.open_advanced_editor()
             return True
 
         if route == "advanced_sound":
-            specs = edit_sliders_for_effect(self.active_effect())
+            pages, _group_index, specs = self.advanced_sound_specs()
+            is_arp = self.active_effect() == (2, 2)
+            is_seq = self.active_effect() == (0, 1)
+            is_mask = self.active_effect() in ((2, 0), (2, 1), (3, 0))
+            has_builder = is_arp or is_seq or is_mask
             controls = {
-                control.key: control for control in advanced_sound_controls(len(specs))
+                control.key: control for control in advanced_sound_group_controls(
+                    len(specs), include_builder=has_builder,
+                    group_count=len(ADVANCED_GROUPS),
+                    builder_label=("BUILD ARP" if is_arp else
+                                   "BUILD SEQ" if is_seq else "EDIT MASK"),
+                )
             }
+            control = controls_at(controls.values(), pos)
+            if control is None:
+                return False
+            if control.key == "browser_back":
+                if self.deep_edit_compare_active:
+                    self.toggle_deep_compare()
+                self.router.back()
+            elif control.key == "browser_done":
+                if self.deep_edit_compare_active:
+                    self.toggle_deep_compare()
+                self.router.return_to_root()
+                self.set_root_route(self.router.root)
+            elif control.key.startswith("advanced_group_"):
+                index = int(control.payload)
+                if pages[index]:
+                    self.advanced_group_index = index
+                    self.deep_edit_selected_key = pages[index][0][0]
+            elif control.key.startswith("advanced_") and control.key[9:].isdigit():
+                index = int(control.key[9:])
+                spec = specs[index]
+                self.begin_deep_edit()
+                self.deep_edit_selected_key = spec[0]
+                rect = self.control_rect(control)
+                self.drag = ("fader", rect, spec)
+                self._fader_value(rect, spec, pos[0])
+            elif control.key == "advanced_builder":
+                self.begin_deep_edit()
+                if is_arp:
+                    self.send_arp_pattern()
+                    self.router.push("arp_pattern")
+                elif is_seq:
+                    self.send_seq_pattern()
+                    self.router.push("seq_pattern")
+                elif is_mask:
+                    self.send_mask_pattern()
+                    self.router.push("step_mask")
+            elif control.key == "advanced_demo":
+                self.toggle("demo")
+            elif control.key == "advanced_sync":
+                self.begin_deep_edit()
+                self.subdiv = (self.subdiv + 1) % len(SUBDIVISIONS)
+                self.set_value("subdivision", SUBDIVISIONS[self.subdiv][1])
+            elif control.key == "advanced_verb":
+                self.begin_deep_edit()
+                self.revstyle = (self.revstyle + 1) % len(REVERB_STYLES)
+                self.set_value("reverb_style", REVERB_STYLES[self.revstyle][1])
+            elif control.key == "advanced_tools":
+                self.router.push("advanced_tools")
+            elif control.key == "advanced_save":
+                if self.deep_edit_compare_active:
+                    self.toggle_deep_compare()
+                self.action("preset_save")
+                self.flash("preset_save")
+                self.save_motion_preset()
+                self.save_layer_preset()
+            return True
+
+        if route == "advanced_tools":
+            controls = {control.key: control for control in advanced_tool_controls()}
+            control = controls_at(controls.values(), pos)
+            if control is None:
+                return False
+            if control.key == "browser_back":
+                if self.deep_edit_compare_active:
+                    self.toggle_deep_compare()
+                self.router.back()
+            elif control.key == "browser_done":
+                if self.deep_edit_compare_active:
+                    self.toggle_deep_compare()
+                self.router.return_to_root()
+                self.set_root_route(self.router.root)
+            elif control.key == "tool_reset_parameter":
+                self.reset_deep_parameter()
+            elif control.key == "tool_reset_effect":
+                self.reset_deep_effect()
+            elif control.key == "tool_undo":
+                self.undo_deep_edit()
+            elif control.key == "tool_copy":
+                self.copy_deep_effect()
+            elif control.key == "tool_paste":
+                self.paste_deep_effect()
+            elif control.key == "tool_compare":
+                self.toggle_deep_compare()
+            elif control.key == "tool_clock":
+                self.begin_deep_edit()
+                self.toggle("midiclock")
+            return True
+
+        if route == "arp_pattern":
+            controls = {control.key: control for control in arp_pattern_controls()}
             control = controls_at(controls.values(), pos)
             if control is None:
                 return False
@@ -4114,27 +5596,269 @@ class PocketcosmUI:
             elif control.key == "browser_done":
                 self.router.return_to_root()
                 self.set_root_route(self.router.root)
-            elif control.key.startswith("advanced_") and control.key[9:].isdigit():
-                index = int(control.key[9:])
-                spec = specs[index]
+            elif control.key == "arp_scale":
+                self.cycle_arp_parameter("scale", len(ARP_SCALE_NAMES))
+            elif control.key == "arp_direction":
+                self.cycle_arp_parameter("direction", len(ARP_DIRECTION_NAMES))
+            elif control.key == "arp_length":
+                self.cycle_arp_parameter("pattern_length", 16)
+            elif control.key == "arp_octaves":
+                self.cycle_arp_parameter("octave_range", 4)
+            elif control.key.startswith("arp_step_") and control.key[9:].isdigit():
+                self.arp_selected_step = int(control.payload)
+                self.router.push("arp_step")
+            elif control.key in ("arp_gate", "arp_voice"):
+                spec = (
+                    ("arp_gate", "GATE", 0.05, 1, TEAL, "%", "lin")
+                    if control.key == "arp_gate" else
+                    ("arp_voice_mix", "ARP VOICE", 0, 1, BLUE, "%", "lin")
+                )
                 rect = self.control_rect(control)
                 self.drag = ("fader", rect, spec)
                 self._fader_value(rect, spec, pos[0])
-            elif control.key == "advanced_demo":
-                self.toggle("demo")
-            elif control.key == "advanced_sync":
-                self.subdiv = (self.subdiv + 1) % len(SUBDIVISIONS)
-                self.set_value("subdivision", SUBDIVISIONS[self.subdiv][1])
-            elif control.key == "advanced_verb":
-                self.revstyle = (self.revstyle + 1) % len(REVERB_STYLES)
-                self.set_value("reverb_style", REVERB_STYLES[self.revstyle][1])
-            elif control.key == "advanced_clock":
-                self.toggle("midiclock")
-            elif control.key == "advanced_save":
-                self.action("preset_save")
-                self.flash("preset_save")
-                self.save_motion_preset()
-                self.save_layer_preset()
+            elif control.key == "arp_swing":
+                choices = (0.0, 0.08, 0.16, 0.25, 0.33, 0.5, 0.67, 0.75)
+                current = min(range(len(choices)), key=lambda i: abs(
+                    choices[i] - self.state["arp_swing"]
+                ))
+                self.set_effect_parameter("arp.swing", choices[(current + 1) % len(choices)])
+            elif control.key == "arp_notes":
+                self.router.push("arp_notes")
+            elif control.key == "arp_mask":
+                self.router.push("step_mask")
+            elif control.key == "arp_onset_reset":
+                pattern = self.arp_pattern_state()
+                pattern.toggle_onset_reset()
+                self.store_arp_pattern(pattern, ("arp_onset_reset",))
+            elif control.key == "arp_reset":
+                self.action("arp_reset")
+                self.flash("arp_reset")
+            elif control.key == "arp_seed":
+                pattern = self.arp_pattern_state()
+                seed = pattern.to_dict()["seed"]
+                pattern.set_seed((seed * 25173 + 13849) % 65536)
+                self.store_arp_pattern(pattern, ("arp_seed",))
+                self.action("arp_reset")
+            return True
+
+        if route == "arp_step":
+            controls = {control.key: control for control in arp_step_controls()}
+            control = controls_at(controls.values(), pos)
+            if control is None:
+                return False
+            if control.key == "browser_back":
+                self.router.back()
+                return True
+            if control.key == "browser_done":
+                self.router.return_to_root()
+                self.set_root_route(self.router.root)
+                return True
+            if control.key == "arp_step_previous":
+                self.arp_selected_step = (self.arp_selected_step - 1) % 16
+                return True
+            if control.key == "arp_step_next":
+                self.arp_selected_step = (self.arp_selected_step + 1) % 16
+                return True
+            pattern = self.arp_pattern_state()
+            index = self.arp_selected_step
+            step = pattern.steps[index]
+            if control.key.startswith("arp_step_note_"):
+                pattern.set_step(index, note=int(control.payload))
+            elif control.key == "arp_step_enabled":
+                pattern.set_step(index, enabled=not step["enabled"])
+            elif control.key == "arp_step_accent":
+                pattern.set_step(index, accent=not step["accent"])
+            elif control.key == "arp_step_probability":
+                choices = (1.0, 0.75, 0.5, 0.25, 0.0)
+                current = min(range(len(choices)), key=lambda i: abs(
+                    choices[i] - step["probability"]
+                ))
+                pattern.set_step(index, probability=choices[(current + 1) % len(choices)])
+            elif control.key == "arp_step_ratchet":
+                pattern.set_step(index, ratchet=step["ratchet"] % 4 + 1)
+            else:
+                return True
+            self.store_arp_pattern(pattern, (f"arp_step_{index}",))
+            return True
+
+        if route == "arp_notes":
+            controls = {control.key: control for control in arp_note_controls()}
+            control = controls_at(controls.values(), pos)
+            if control is None:
+                return False
+            if control.key == "browser_back":
+                self.router.back()
+            elif control.key == "browser_done":
+                self.router.return_to_root()
+                self.set_root_route(self.router.root)
+            else:
+                pattern = self.arp_pattern_state()
+                if control.key.startswith("arp_user_note_"):
+                    index = int(control.payload)
+                    if index < len(pattern.user_notes):
+                        self.arp_selected_note = index
+                elif control.key == "arp_note_down":
+                    index = min(self.arp_selected_note, len(pattern.user_notes) - 1)
+                    pattern.set_user_note(index, pattern.user_notes[index] - 1)
+                    self.store_arp_pattern(pattern, (f"arp_note_{index}",))
+                elif control.key == "arp_note_up":
+                    index = min(self.arp_selected_note, len(pattern.user_notes) - 1)
+                    pattern.set_user_note(index, pattern.user_notes[index] + 1)
+                    self.store_arp_pattern(pattern, (f"arp_note_{index}",))
+                elif control.key == "arp_note_count":
+                    count = 4 + (len(pattern.user_notes) - 3) % 5
+                    pattern.set_user_note_count(count)
+                    self.arp_selected_note = min(self.arp_selected_note, count - 1)
+                    self.store_arp_pattern(pattern)
+                elif control.key == "arp_note_reset":
+                    pattern.reset_notes()
+                    self.arp_selected_note = 0
+                    self.store_arp_pattern(pattern)
+            return True
+
+        if route == "seq_pattern":
+            controls = {control.key: control for control in seq_pattern_controls()}
+            control = controls_at(controls.values(), pos)
+            if control is None:
+                return False
+            if control.key == "browser_back":
+                self.router.back()
+            elif control.key == "browser_done":
+                self.router.return_to_root()
+                self.set_root_route(self.router.root)
+            elif control.key == "seq_length":
+                self.cycle_seq_parameter("pattern_length", tuple(range(1, 17)))
+            elif control.key == "seq_direction":
+                self.cycle_seq_parameter("direction", tuple(range(4)))
+            elif control.key == "seq_rotation":
+                self.cycle_seq_parameter("rotation", tuple(range(16)))
+            elif control.key == "seq_swing":
+                self.cycle_seq_parameter(
+                    "swing", (0.0, 0.08, 0.16, 0.25, 0.33, 0.5, 0.67, 0.75)
+                )
+            elif control.key.startswith("seq_step_") and control.key[9:].isdigit():
+                self.seq_selected_step = int(control.payload)
+                self.router.push("seq_step")
+            elif control.key in ("seq_step_length", "seq_transpose"):
+                spec = (
+                    ("grain", "STEP SIZE", 40, 900, TEAL, "ms", "log")
+                    if control.key == "seq_step_length" else
+                    ("pitch", "TRANSPOSE", -24, 24, BLUE, "st", "lin")
+                )
+                rect = self.control_rect(control)
+                self.drag = ("fader", rect, spec)
+                self._fader_value(rect, spec, pos[0])
+            elif control.key == "seq_reset":
+                pattern = self.seq_pattern_state()
+                pattern.reset_steps()
+                self.store_seq_pattern(pattern)
+                self.action("seq_reset")
+            elif control.key == "seq_transport_reset":
+                self.action("seq_reset")
+                self.flash("seq_reset")
+            elif control.key == "seq_seed":
+                pattern = self.seq_pattern_state()
+                seed = pattern.to_dict()["seed"]
+                pattern.set_seed((seed * 25173 + 13849) % 65536)
+                self.store_seq_pattern(pattern, ("seq_seed",))
+                self.action("seq_reset")
+            elif control.key == "seq_mask":
+                self.router.push("step_mask")
+            return True
+
+        if route == "seq_step":
+            controls = {control.key: control for control in seq_step_controls()}
+            control = controls_at(controls.values(), pos)
+            if control is None:
+                return False
+            if control.key == "browser_back":
+                self.router.back()
+                return True
+            if control.key == "browser_done":
+                self.router.return_to_root()
+                self.set_root_route(self.router.root)
+                return True
+            if control.key == "seq_step_previous":
+                self.seq_selected_step = (self.seq_selected_step - 1) % 16
+                return True
+            if control.key == "seq_step_next":
+                self.seq_selected_step = (self.seq_selected_step + 1) % 16
+                return True
+            pattern = self.seq_pattern_state()
+            index = self.seq_selected_step
+            step = pattern.steps[index]
+            if control.key.startswith("seq_step_pitch_") and control.payload is not None:
+                pattern.set_step(index, pitch=int(control.payload))
+            elif control.key == "seq_step_pitch_down":
+                pattern.set_step(index, pitch=step["pitch"] - 1)
+            elif control.key == "seq_step_pitch_up":
+                pattern.set_step(index, pitch=step["pitch"] + 1)
+            elif control.key == "seq_step_enabled":
+                pattern.set_step(index, enabled=not step["enabled"])
+            elif control.key == "seq_step_accent":
+                pattern.set_step(index, accent=not step["accent"])
+            elif control.key == "seq_step_probability":
+                choices = (1.0, 0.75, 0.5, 0.25, 0.0)
+                current = min(range(len(choices)), key=lambda item: abs(
+                    choices[item] - step["probability"]
+                ))
+                pattern.set_step(index, probability=choices[(current + 1) % len(choices)])
+            elif control.key == "seq_step_ratchet":
+                pattern.set_step(index, ratchet=step["ratchet"] % 4 + 1)
+            else:
+                return True
+            self.store_seq_pattern(pattern, (f"seq_step_{index}",))
+            return True
+
+        if route == "step_mask":
+            controls = {control.key: control for control in step_mask_controls()}
+            control = controls_at(controls.values(), pos)
+            if control is None:
+                return False
+            if control.key == "browser_back":
+                self.router.back()
+                return True
+            if control.key == "browser_done":
+                self.router.return_to_root()
+                self.set_root_route(self.router.root)
+                return True
+            mask = self.mask_pattern_state()
+            if mask is None:
+                return True
+            if control.key.startswith("mask_step_"):
+                index = int(control.payload)
+                mask.set_step(index, not mask.steps[index])
+            elif control.key == "mask_randomize":
+                mask.randomize()
+            elif control.key == "mask_undo":
+                mask.undo()
+            elif control.key in ("mask_reset", "mask_all"):
+                mask.transform("all")
+            elif control.key == "mask_even":
+                mask.transform("even")
+            elif control.key == "mask_odd":
+                mask.transform("odd")
+            elif control.key == "mask_invert":
+                mask.transform("invert")
+            elif control.key == "mask_playhead":
+                action = {
+                    (0, 1): "seq_reset", (2, 0): "blocks_reset",
+                    (2, 1): "interrupt_reset", (2, 2): "arp_reset",
+                    (3, 0): "pattern_reset",
+                }.get(self.active_effect())
+                if action:
+                    self.action(action)
+                return True
+            else:
+                return True
+            self.store_mask_pattern(mask)
+            action = {
+                (0, 1): "seq_reset", (2, 0): "blocks_reset",
+                (2, 1): "interrupt_reset", (2, 2): "arp_reset",
+                (3, 0): "pattern_reset",
+            }.get(self.active_effect())
+            if action:
+                self.action(action)
             return True
 
         if route == "menu":
@@ -4180,15 +5904,16 @@ class PocketcosmUI:
                 self.router.back()
                 return True
             page_size = 4
+            destinations = self.available_midi_destinations()
             if control.key.startswith("midi_row_"):
                 index = self.midi_page_index * page_size + int(control.payload)
-                if index < len(MIDI_DESTINATIONS):
+                if index < len(destinations):
                     self.midi_target_index = index
             elif control.key == "midi_page":
-                page_count = max(1, math.ceil(len(MIDI_DESTINATIONS) / page_size))
+                page_count = max(1, math.ceil(len(destinations) / page_size))
                 self.midi_page_index = (self.midi_page_index + 1) % page_count
                 self.midi_target_index = min(
-                    self.midi_page_index * page_size, len(MIDI_DESTINATIONS) - 1)
+                    self.midi_page_index * page_size, len(destinations) - 1)
             else:
                 target = self.selected_midi_target()
                 index = int(control.payload)
@@ -4754,7 +6479,9 @@ class PocketcosmUI:
                         return
                 for index, rect in enumerate(L["targets"]):
                     if rect.collidepoint(pos):
-                        self.motion.cycle_route_target(index)
+                        self.motion.cycle_route_target(
+                            index, self.available_motion_targets()
+                        )
                         self.mark_motion_dirty()
                         return
                 for index, rect in enumerate(L["depths"]):
@@ -4807,7 +6534,7 @@ class PocketcosmUI:
                     self.drag = ("scene_morph", L["morph"], None)
                     self.update_scene_morph(L["morph"], pos[0])
                 elif L["expression"].collidepoint(pos):
-                    self.motion.cycle_expression_target()
+                    self.motion.cycle_expression_target(self.available_motion_targets())
                     self.mark_motion_dirty()
                 elif L["clear_scenes"].collidepoint(pos):
                     self.motion.scenes = {"A": None, "B": None}
@@ -4816,17 +6543,18 @@ class PocketcosmUI:
                     self.mark_motion_dirty()
             else:
                 page_size = 4
+                destinations = self.available_midi_destinations()
                 start = self.midi_page_index * page_size
                 for offset, rect in enumerate(L["midi_rows"]):
                     index = start + offset
-                    if rect.collidepoint(pos) and index < len(MIDI_DESTINATIONS):
+                    if rect.collidepoint(pos) and index < len(destinations):
                         self.midi_target_index = index
                         return
                 if L["midi_page"].collidepoint(pos):
-                    page_count = max(1, math.ceil(len(MIDI_DESTINATIONS) / page_size))
+                    page_count = max(1, math.ceil(len(destinations) / page_size))
                     self.midi_page_index = (self.midi_page_index + 1) % page_count
                     self.midi_target_index = min(
-                        self.midi_page_index * page_size, len(MIDI_DESTINATIONS) - 1
+                        self.midi_page_index * page_size, len(destinations) - 1
                     )
                     return
                 target = self.selected_midi_target()
@@ -4837,7 +6565,9 @@ class PocketcosmUI:
                         self.midi_message = "MIDI LEARN CANCELLED"
                     else:
                         self.midi.arm(target)
-                        self.midi_message = f"MOVE A CONTROL FOR {MIDI_DESTINATIONS[self.midi_target_index][1]}"
+                        self.midi_message = (
+                            f"MOVE A CONTROL FOR {destinations[self.midi_target_index][1]}"
+                        )
                 elif actions[1].collidepoint(pos):
                     self.midi.cycle_mode(target)
                     self.save_midi_mappings()
@@ -5090,7 +6820,7 @@ class PocketcosmUI:
             try:
                 self.recovery_journal.checkpoint(
                     self.session_snapshot(), self.motion.to_dict(),
-                    self.current_project_id, clean=False,
+                    self.current_project_id, effects=self.effect_snapshot(), clean=False,
                 )
             except OSError:
                 self.flash("recovery_error")
@@ -5151,7 +6881,7 @@ class PocketcosmUI:
             try:
                 self.recovery_journal.checkpoint(
                     self.session_snapshot(), self.motion.to_dict(),
-                    self.current_project_id, clean=True,
+                    self.current_project_id, effects=self.effect_snapshot(), clean=True,
                 )
             except OSError:
                 pass
